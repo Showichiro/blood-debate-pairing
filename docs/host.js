@@ -1028,7 +1028,7 @@ export async function start(opts = {}) {
     const nextW = posFinite(surface.clientWidth)
     const nextH = fixedHeight || posFinite(surface.clientHeight)
     const rawDpr = typeof devicePixelRatio === 'number' ? posFinite(devicePixelRatio) : 0
-    const nextS = Math.min(rawDpr || 1, 3)
+    const nextS = Math.min(rawDpr || 1, 2)
     if (!nextW || !nextH || (nextW === width && nextH === height && nextS === scale)) return
     width = nextW
     height = nextH
@@ -1152,6 +1152,34 @@ export async function start(opts = {}) {
     listen(surface, 'pointerleave', () => { if (pointer === null) send(ev.move, 0, -16, -16) })
     listen(surface, 'lostpointercapture', onPointerCancel)
     listen(surface, 'pointercancel', onPointerCancel)
+    let touchScrollId = null, touchLastY = 0, touchDragging = false
+    listen(surface, 'touchstart', e => {
+      if (e.touches.length !== 1 || isInputElement(e.target)) { touchScrollId = null; touchDragging = false; return }
+      const t = e.touches[0]
+      touchScrollId = t.identifier
+      touchLastY = t.clientY
+      touchDragging = false
+    }, { passive: true })
+    listen(surface, 'touchmove', e => {
+      if (touchScrollId === null || tornDown || ui.dead) return
+      const t = [...e.touches].find(x => x.identifier === touchScrollId)
+      if (!t) return
+      const dy = t.clientY - touchLastY
+      if (!touchDragging && Math.abs(dy) < 4) return
+      const sy = clampI32(dy * 16)
+      if (sy === 0) return
+      const pt = readPoint(t)
+      if (dispatchScroll(pt, 0, sy)) {
+        touchDragging = true
+        touchLastY = t.clientY
+        e.preventDefault()
+      } else {
+        touchLastY = t.clientY
+      }
+    }, { passive: false })
+    const clearTouchScroll = () => { touchScrollId = null; touchDragging = false }
+    listen(surface, 'touchend', clearTouchScroll, { passive: true })
+    listen(surface, 'touchcancel', clearTouchScroll, { passive: true })
     listen(surface, 'wheel', e => {
       if (tornDown || ui.dead || e.defaultPrevented || e.ctrlKey || e.metaKey) return
       if (!Number.isFinite(e.deltaX) || !Number.isFinite(e.deltaY)) return

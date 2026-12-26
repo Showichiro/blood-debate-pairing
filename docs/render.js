@@ -861,7 +861,8 @@ function buildStrokeBuckets(data, count, clipCount, part) {
 }
 
 export async function renderer(back, fail, overlay = null) {
-  if (typeof navigator !== 'undefined' && navigator.gpu) {
+  const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1))
+  if (!isIOS && typeof navigator !== 'undefined' && navigator.gpu) {
     let device = null
     let destroyed = false
     try {
@@ -885,8 +886,15 @@ export async function renderer(back, fail, overlay = null) {
         if (!destroyed) fail(Error('Graphics device lost. Reload to reconnect.'))
       })
       let overlayDirty = false
+      let backCfgW = back.width, backCfgH = back.height
+      let ovCfgW = overlay ? overlay.width : 0, ovCfgH = overlay ? overlay.height : 0
+      if (overlay) overlay.style.display = 'none'
       const draw = (frame, w, h, scale, targets = null) => {
         if (destroyed) return false
+        if (back.width !== backCfgW || back.height !== backCfgH) {
+          backCfgW = back.width; backCfgH = back.height
+          gpu.configure({ device, format, viewFormats: [target], alphaMode: 'premultiplied' })
+        }
         const baseInk = targets?.baseInk ?? null
         const overlayInk = targets?.overlayInk ?? null
         const showShapes = targets?.showShapes !== false
@@ -966,6 +974,12 @@ export async function renderer(back, fail, overlay = null) {
         const baseRuns = baseInk ? scanRuns(frame.runs, false) : null
         const baseInterleave = needsInterleave(baseShapes, baseBandMax, baseRuns)
         if (overlayGpu) {
+          const needOv = ovShapes > 0 || overlayDirty
+          overlay.style.display = needOv ? '' : 'none'
+          if (needOv && (overlay.width !== ovCfgW || overlay.height !== ovCfgH)) {
+            ovCfgW = overlay.width; ovCfgH = overlay.height
+            overlayGpu.configure({ device, format, viewFormats: [target], alphaMode: 'premultiplied' })
+          }
           const ovRuns = overlayInk ? scanRuns(frame.runs, true) : null
           const ovInterleave = needsInterleave(ovShapes, ovBandMax, ovRuns)
           const doBase = showShapes && showLabels && baseInterleave
@@ -1145,7 +1159,7 @@ export async function renderer(back, fail, overlay = null) {
     if (ovCtx) {
       const baseRuns = baseInk ? scanRuns(frame.runs, false) : null
       const ovRuns = overlayInk ? scanRuns(frame.runs, true) : null
-      const baseInterleave = needsInterleave(baseShapeCount, baseBandMax, baseRuns)
+      const baseInterleave = isIOS || needsInterleave(baseShapeCount, baseBandMax, baseRuns)
       const ovInterleave = needsInterleave(ovShapeCount, ovBandMax, ovRuns)
       if (showShapes && showLabels && baseInterleave) {
         if (baseDirty) {
