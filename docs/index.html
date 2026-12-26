@@ -5,10 +5,10 @@
 <title>Tabula — ディベート対戦表</title>
 <style>
   * { box-sizing:border-box }
-  :root { color-scheme:dark; font:15px/1.5 system-ui,-apple-system,sans-serif; color:#F1F5F9; background:#0B1120 }
+  :root { color-scheme:dark; font:15px/1.5 system-ui,-apple-system,sans-serif; color:#F4F4F5; background:#09090B }
   body { margin:0; padding:16px; min-height:100svh; display:grid; grid-template-columns:minmax(0,1fr); align-content:start }
   main { width:min(100%,860px); min-width:0; justify-self:center }
-  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 780px); height:min(calc(100dvh - 32px), 780px); min-height:540px; overflow:hidden; border-radius:12px; outline:1px solid #334155; background:#0F172A; box-shadow:0 10px 30px #02061799; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
+  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 780px); height:min(calc(100dvh - 32px), 780px); min-height:540px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
   canvas,#access,#access-overlay,:is(#access,#access-overlay) button { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
   #back { z-index:1 }
   #labels { z-index:2 }
@@ -16,18 +16,18 @@
   #overlay { z-index:4 }
   #overlay-labels { z-index:5 }
   #access-overlay { z-index:6 }
-  :is(#access,#access-overlay) input { position:absolute; top:0; left:0; pointer-events:auto; user-select:text; touch-action:auto; background:transparent; border:0; padding:0 10px; font:13px system-ui; color:#F1F5F9; caret-color:#818CF8; border-radius:6px; min-width:0; box-sizing:border-box; outline:none }
-  :is(#access,#access-overlay):not(.blood-focus) input:focus-visible, :is(#access,#access-overlay).no-shapes input:focus-visible { outline:1.5px solid #818CF8; outline-offset:2px }
+  :is(#access,#access-overlay) input { position:absolute; top:0; left:0; pointer-events:auto; user-select:text; touch-action:auto; background:transparent; border:0; padding:0 10px; font:13px system-ui; color:#F4F4F5; caret-color:#F4F4F5; border-radius:5px; min-width:0; box-sizing:border-box; outline:none }
+  :is(#access,#access-overlay):not(.blood-focus) input:focus-visible, :is(#access,#access-overlay).no-shapes input:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
   @media (forced-colors:active) { :is(#access,#access-overlay) input:focus { outline:2px solid Highlight } }
-  :is(#access,#access-overlay) button { background:none; padding:0; border:none; border-radius:6px; color:transparent }
-  :is(#access,#access-overlay) button:focus-visible { outline:1.5px solid #818CF8; outline-offset:-5px; border-radius:12px }
+  :is(#access,#access-overlay) button { background:none; padding:0; border:none; border-radius:5px; color:transparent }
+  :is(#access,#access-overlay) button:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:-4px; border-radius:5px }
   @media (forced-colors:none) { :is(#access,#access-overlay).blood-focus:not(.no-shapes) button:focus-visible { outline:none } }
   :is(#access,#access-overlay).pointer-focus :is(input,button):focus { outline:none }
-  #error { margin:12px 0 0; color:#FCA5A5; font-size:13px; overflow-wrap:anywhere }
+  #error { margin:12px 0 0; color:#F87171; font-size:13px; overflow-wrap:anywhere }
   @media(max-width:480px) {
     html, body { height:100svh; height:100dvh; overflow:hidden; overscroll-behavior:none }
     body { padding:8px; min-height:0 }
-    #surface { height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:420px; border-radius:10px }
+    #surface { height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:420px; border-radius:8px }
   }
 </style>
 <main>
@@ -38,5 +38,5 @@
   </div>
   <p id="error" role="alert" hidden></p>
 </main>
-<script type="module" src="host.js?v=b6104e2c7d"></script>
+<script type="module" src="host.js?v=b21a0f0543"></script>
 </html>
