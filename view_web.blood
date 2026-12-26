@@ -599,19 +599,19 @@ fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
                         fixed_btn(mut v, "lk${m}", lock_lbl, 72.0, lock_kind, false, .ToggleLock(m))
                     }
                     v.row("mr2_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
-                        fixed_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 94.0, .Secondary, s.locked[m], .CycleAff(m))
-                        v.text_box("vs${m}", "v", .Fixed { pt: 12.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 94.0, .Secondary, s.locked[m], .CycleNeg(m))
-                        v.row("jbox${m}", ui.Box { w: .Fixed { pt: 96.0 }, gap: 2.0, align: .Center }) { mut v =>
+                        fixed_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 90.0, .Secondary, s.locked[m], .CycleAff(m))
+                        v.text_box("vs${m}", "v", .Fixed { pt: 10.0 }, .Hug, muted_c)
+                        fixed_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 90.0, .Secondary, s.locked[m], .CycleNeg(m))
+                        v.row("jbox${m}", ui.Box { w: .Fixed { pt: 92.0 }, gap: 2.0, align: .Center }) { mut v =>
                             if s.judges_per_match == 1 {
-                                fixed_btn(mut v, "j0_${m}", "J:${JUDGE_NAMES[s.j1[m].to_u64()]}", 96.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
+                                fixed_btn(mut v, "j0_${m}", "J:${JUDGE_NAMES[s.j1[m].to_u64()]}", 92.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
                             } else if s.judges_per_match == 2 {
-                                fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 47.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
-                                fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 47.0, .Secondary, s.locked[m], .CycleJudge(m, 1))
+                                fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 45.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
+                                fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 45.0, .Secondary, s.locked[m], .CycleJudge(m, 1))
                             } else {
-                                fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 30.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
-                                fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 30.0, .Secondary, s.locked[m], .CycleJudge(m, 1))
-                                fixed_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 30.0, .Secondary, s.locked[m], .CycleJudge(m, 2))
+                                fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 29.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
+                                fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 29.0, .Secondary, s.locked[m], .CycleJudge(m, 1))
+                                fixed_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 29.0, .Secondary, s.locked[m], .CycleJudge(m, 2))
                             }
                         }
                     }
@@ -845,12 +845,12 @@ fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 let ng_kind: ui.kit.ButtonKind = if s.ng_active[k] { .Primary } else { .Secondary }
                 if compact {
                     v.row("ngr${k}", ui.Box { gap: 4.0, style: row_pad, align: .Center }) { mut v =>
-                        fixed_btn(mut v, "ngt${k}", ng_lbl, 58.0, ng_kind, false, .ToggleNg(k))
-                        fixed_btn(mut v, "ngj${k}", "J:${JUDGE_NAMES[s.ng_judge[k].to_u64()]}", 58.0, .Secondary, false, .CycleNgJudge(k))
-                        v.text_box("ngx${k}", "×", .Fixed { pt: 14.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ngtm${k}", TEAM_NAMES[s.ng_team[k].to_u64()], 96.0, .Secondary, false, .CycleNgTeam(k))
+                        fixed_btn(mut v, "ngt${k}", ng_lbl, 54.0, ng_kind, false, .ToggleNg(k))
+                        fixed_btn(mut v, "ngj${k}", "J:${JUDGE_NAMES[s.ng_judge[k].to_u64()]}", 54.0, .Secondary, false, .CycleNgJudge(k))
+                        v.text_box("ngx${k}", "×", .Fixed { pt: 12.0 }, .Hug, muted_c)
+                        fixed_btn(mut v, "ngtm${k}", TEAM_NAMES[s.ng_team[k].to_u64()], 92.0, .Secondary, false, .CycleNgTeam(k))
                         v.space()
-                        fixed_btn(mut v, "ngrm${k}", "削除", 58.0, .Danger, false, .RemoveNg(k))
+                        fixed_btn(mut v, "ngrm${k}", "削除", 54.0, .Danger, false, .RemoveNg(k))
                     }
                 } else {
                     v.row("ngr${k}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
@@ -887,7 +887,7 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 v.row("set-jp-b", ui.Box { gap: 6.0 }) { mut v =>
                     for cnt in 1..=3u8 {
                         let k: ui.kit.ButtonKind = if s.judges_per_match == cnt { .Primary } else { .Secondary }
-                        fixed_btn(mut v, "jp${cnt}", "${cnt}人", 96.0, k, false, .SetJudgesPerMatch(cnt))
+                        fixed_btn(mut v, "jp${cnt}", "${cnt}人", 92.0, k, false, .SetJudgesPerMatch(cnt))
                     }
                 }
             }
@@ -897,7 +897,7 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 v.row("set-mp-b", ui.Box { gap: 6.0 }) { mut v =>
                     for mc in 2..=4u8 {
                         let k: ui.kit.ButtonKind = if s.matches_per_team == mc { .Primary } else { .Secondary }
-                        fixed_btn(mut v, "mp${mc}", "${mc}試合", 96.0, k, false, .SetMatchesPerTeam(mc))
+                        fixed_btn(mut v, "mp${mc}", "${mc}試合", 92.0, k, false, .SetMatchesPerTeam(mc))
                     }
                 }
             }
@@ -908,9 +908,9 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
                     let k1: ui.kit.ButtonKind = if s.search_iters == 1000 { .Primary } else { .Secondary }
                     let k2: ui.kit.ButtonKind = if s.search_iters == 2500 { .Primary } else { .Secondary }
                     let k3: ui.kit.ButtonKind = if s.search_iters == 5000 { .Primary } else { .Secondary }
-                    fixed_btn(mut v, "it1000", "1000回", 96.0, k1, false, .SetSearchIters(1000))
-                    fixed_btn(mut v, "it2500", "2500回", 96.0, k2, false, .SetSearchIters(2500))
-                    fixed_btn(mut v, "it5000", "5000回", 96.0, k3, false, .SetSearchIters(5000))
+                    fixed_btn(mut v, "it1000", "1000回", 92.0, k1, false, .SetSearchIters(1000))
+                    fixed_btn(mut v, "it2500", "2500回", 92.0, k2, false, .SetSearchIters(2500))
+                    fixed_btn(mut v, "it5000", "5000回", 92.0, k3, false, .SetSearchIters(5000))
                 }
             }
         } else {
@@ -1043,13 +1043,13 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 v.row("tabs-r1", ui.Box { gap: 6.0 }) { mut v =>
                     for ti in 0..3u8 {
                         let kind: ui.kit.ButtonKind = if s.tab == ti { .Primary } else { .Secondary }
-                        fixed_btn(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], 104.0, kind, false, .SetTab(ti))
+                        fixed_btn(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], 100.0, kind, false, .SetTab(ti))
                     }
                 }
                 v.row("tabs-r2", ui.Box { gap: 6.0 }) { mut v =>
                     for ti in 3..5u8 {
                         let kind: ui.kit.ButtonKind = if s.tab == ti { .Primary } else { .Secondary }
-                        fixed_btn(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], 104.0, kind, false, .SetTab(ti))
+                        fixed_btn(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], 100.0, kind, false, .SetTab(ti))
                     }
                 }
             }
@@ -1078,6 +1078,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
             } else {
                 draw_guide(compact, mut v)
             }
+            v.spacer("scroll-pad", .Fixed { pt: 1.0 }, .Fixed { pt: 8.0 })
         }
     }
 }

@@ -1096,7 +1096,14 @@ export async function start(opts = {}) {
     }, () => lastInputWasPointer)
     setText('status', `Blood / Wasm / ${kind}`)
     setText('renderer', kind === 'WebGPU' ? 'WebGPU uses the shared WGSL shader' : 'Canvas 2D draws the shapes here')
+    let touchScrollId = null, touchStartX = 0, touchStartY = 0, touchLastY = 0, touchLastT = 0, touchVelY = 0, touchDragging = false, touchAnchorPt = null, touchMomentumRaf = 0, suppressTouchUntil = 0
+    const stopTouchMomentum = () => { if (touchMomentumRaf) { cancelAnimationFrame(touchMomentumRaf); touchMomentumRaf = 0 } }
+    cleanups.push(stopTouchMomentum)
     const onPointerUp = e => {
+      if (e.pointerType === 'touch' && (touchDragging || performance.now() < suppressTouchUntil)) {
+        if (pointer !== null && pointer === e.pointerId) { releasePointer(); send(ev.cancel) }
+        return
+      }
       if (pointer === null || pointer !== e.pointerId) return
       releasePointer()
       if (!point(ev.up, e)) send(ev.cancel)
@@ -1146,40 +1153,77 @@ export async function start(opts = {}) {
     })
     listen(surface, 'pointermove', e => {
       if (isInputElement(e.target)) return
+      if (e.pointerType === 'touch' && (touchDragging || performance.now() < suppressTouchUntil)) return
       if (e.isPrimary && (pointer === null || e.pointerId === pointer)) point(ev.move, e)
     })
     listen(surface, 'pointerup', onPointerUp)
     listen(surface, 'pointerleave', () => { if (pointer === null) send(ev.move, 0, -16, -16) })
     listen(surface, 'lostpointercapture', onPointerCancel)
     listen(surface, 'pointercancel', onPointerCancel)
-    let touchScrollId = null, touchLastY = 0, touchDragging = false
     listen(surface, 'touchstart', e => {
+      stopTouchMomentum()
       if (e.touches.length !== 1 || isInputElement(e.target)) { touchScrollId = null; touchDragging = false; return }
       const t = e.touches[0]
       touchScrollId = t.identifier
+      touchStartX = t.clientX
+      touchStartY = t.clientY
       touchLastY = t.clientY
+      touchLastT = performance.now()
+      touchVelY = 0
       touchDragging = false
-    }, { passive: true })
+      touchAnchorPt = readPoint(t)
+    }, { passive: false })
     listen(surface, 'touchmove', e => {
       if (touchScrollId === null || tornDown || ui.dead) return
       const t = [...e.touches].find(x => x.identifier === touchScrollId)
       if (!t) return
-      const dy = t.clientY - touchLastY
-      if (!touchDragging && Math.abs(dy) < 4) return
+      if (e.cancelable) e.preventDefault()
+      const now = performance.now()
+      let dy = t.clientY - touchLastY
+      if (!touchDragging) {
+        const totalDist = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY)
+        if (totalDist < 8) return
+        touchDragging = true
+        if (pointer !== null) { releasePointer(); send(ev.cancel) }
+        dy = t.clientY - touchStartY
+      }
+      const dt = Math.max(1, now - touchLastT)
+      touchVelY = 0.7 * (dy / dt) + 0.3 * touchVelY
+      touchLastY = t.clientY
+      touchLastT = now
       const sy = clampI32(dy * 16)
       if (sy === 0) return
-      const pt = readPoint(t)
-      if (dispatchScroll(pt, 0, sy)) {
-        touchDragging = true
-        touchLastY = t.clientY
-        e.preventDefault()
-      } else {
-        touchLastY = t.clientY
-      }
+      const pt = touchAnchorPt || readPoint(t)
+      dispatchScroll(pt, 0, sy)
     }, { passive: false })
-    const clearTouchScroll = () => { touchScrollId = null; touchDragging = false }
-    listen(surface, 'touchend', clearTouchScroll, { passive: true })
-    listen(surface, 'touchcancel', clearTouchScroll, { passive: true })
+    const finishTouchScroll = (runMomentum) => {
+      const wasDragging = touchDragging
+      const vel0 = touchVelY
+      const pt = touchAnchorPt
+      touchScrollId = null
+      touchDragging = false
+      touchVelY = 0
+      if (!wasDragging) return
+      suppressTouchUntil = performance.now() + 120
+      if (pointer !== null) { releasePointer(); send(ev.cancel) }
+      if (!runMomentum || !pt || Math.abs(vel0) < 0.12) return
+      let vel = Math.max(-3.5, Math.min(3.5, vel0))
+      let prevT = performance.now()
+      const tickMomentum = (now) => {
+        touchMomentumRaf = 0
+        if (tornDown || ui.dead || touchScrollId !== null) return
+        const dt = Math.min(32, Math.max(4, now - prevT))
+        prevT = now
+        const sy = clampI32(vel * dt * 16)
+        if (sy === 0 || Math.abs(vel) < 0.03) return
+        if (!dispatchScroll(pt, 0, sy)) return
+        vel *= Math.pow(0.92, dt / 16)
+        if (Math.abs(vel) >= 0.03) touchMomentumRaf = requestAnimationFrame(tickMomentum)
+      }
+      touchMomentumRaf = requestAnimationFrame(tickMomentum)
+    }
+    listen(surface, 'touchend', () => finishTouchScroll(true), { passive: true })
+    listen(surface, 'touchcancel', () => finishTouchScroll(false), { passive: true })
     listen(surface, 'wheel', e => {
       if (tornDown || ui.dead || e.defaultPrevented || e.ctrlKey || e.metaKey) return
       if (!Number.isFinite(e.deltaX) || !Number.isFinite(e.deltaY)) return

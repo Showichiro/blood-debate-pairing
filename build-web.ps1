@@ -83,8 +83,9 @@ $renderJs = Patch-Text $renderJs `
 [System.IO.File]::WriteAllText($renderPath, $renderJs, $utf8NoBom)
 
 # Patch host.js:
-# 1. Cap canvas backing-store DPR at 2 (keeps 720px tall surface <= 1440px, avoiding iOS 2048px tile limits & halving GPU RAM).
-# 2. Forward vertical touch drags inside #surface to EV.scroll so Blood's v.scroll scrolls natively on touchscreens.
+# 1. Cap canvas backing-store DPR at 2 (keeps tall surfaces <= 1440px, avoiding iOS 2048px tile limits & halving GPU RAM).
+# 2. Full iOS Safari touch-drag scrolling with slop detection (8px), EV_BLUR press cancellation, anchor point retention,
+#    synthetic-click suppression after drag, and smooth damped momentum inertia, while preserving taps on buttons.
 $hostPath = Join-Path $OutDir 'host.js'
 $hostJs = [System.IO.File]::ReadAllText($hostPath)
 $hostJs = Patch-Text $hostJs `
@@ -93,8 +94,18 @@ $hostJs = Patch-Text $hostJs `
     'host.js DPR cap'
 
 $hostJs = Patch-Text $hostJs `
+    "    const onPointerUp = e => {`n      if (pointer === null || pointer !== e.pointerId) return`n      releasePointer()`n      if (!point(ev.up, e)) send(ev.cancel)`n    }" `
+    "    let touchScrollId = null, touchStartX = 0, touchStartY = 0, touchLastY = 0, touchLastT = 0, touchVelY = 0, touchDragging = false, touchAnchorPt = null, touchMomentumRaf = 0, suppressTouchUntil = 0`n    const stopTouchMomentum = () => { if (touchMomentumRaf) { cancelAnimationFrame(touchMomentumRaf); touchMomentumRaf = 0 } }`n    cleanups.push(stopTouchMomentum)`n    const onPointerUp = e => {`n      if (e.pointerType === 'touch' && (touchDragging || performance.now() < suppressTouchUntil)) {`n        if (pointer !== null && pointer === e.pointerId) { releasePointer(); send(ev.cancel) }`n        return`n      }`n      if (pointer === null || pointer !== e.pointerId) return`n      releasePointer()`n      if (!point(ev.up, e)) send(ev.cancel)`n    }" `
+    'host.js touch-safe pointerup'
+
+$hostJs = Patch-Text $hostJs `
+    "    listen(surface, 'pointermove', e => {`n      if (isInputElement(e.target)) return`n      if (e.isPrimary && (pointer === null || e.pointerId === pointer)) point(ev.move, e)`n    })" `
+    "    listen(surface, 'pointermove', e => {`n      if (isInputElement(e.target)) return`n      if (e.pointerType === 'touch' && (touchDragging || performance.now() < suppressTouchUntil)) return`n      if (e.isPrimary && (pointer === null || e.pointerId === pointer)) point(ev.move, e)`n    })" `
+    'host.js touch-safe pointermove'
+
+$hostJs = Patch-Text $hostJs `
     "    listen(surface, 'wheel', e => {" `
-    "    let touchScrollId = null, touchLastY = 0, touchDragging = false`n    listen(surface, 'touchstart', e => {`n      if (e.touches.length !== 1 || isInputElement(e.target)) { touchScrollId = null; touchDragging = false; return }`n      const t = e.touches[0]`n      touchScrollId = t.identifier`n      touchLastY = t.clientY`n      touchDragging = false`n    }, { passive: true })`n    listen(surface, 'touchmove', e => {`n      if (touchScrollId === null || tornDown || ui.dead) return`n      const t = [...e.touches].find(x => x.identifier === touchScrollId)`n      if (!t) return`n      const dy = t.clientY - touchLastY`n      if (!touchDragging && Math.abs(dy) < 4) return`n      const sy = clampI32(dy * 16)`n      if (sy === 0) return`n      const pt = readPoint(t)`n      if (dispatchScroll(pt, 0, sy)) {`n        touchDragging = true`n        touchLastY = t.clientY`n        e.preventDefault()`n      } else {`n        touchLastY = t.clientY`n      }`n    }, { passive: false })`n    const clearTouchScroll = () => { touchScrollId = null; touchDragging = false }`n    listen(surface, 'touchend', clearTouchScroll, { passive: true })`n    listen(surface, 'touchcancel', clearTouchScroll, { passive: true })`n    listen(surface, 'wheel', e => {" `
+    "    listen(surface, 'touchstart', e => {`n      stopTouchMomentum()`n      if (e.touches.length !== 1 || isInputElement(e.target)) { touchScrollId = null; touchDragging = false; return }`n      const t = e.touches[0]`n      touchScrollId = t.identifier`n      touchStartX = t.clientX`n      touchStartY = t.clientY`n      touchLastY = t.clientY`n      touchLastT = performance.now()`n      touchVelY = 0`n      touchDragging = false`n      touchAnchorPt = readPoint(t)`n    }, { passive: false })`n    listen(surface, 'touchmove', e => {`n      if (touchScrollId === null || tornDown || ui.dead) return`n      const t = [...e.touches].find(x => x.identifier === touchScrollId)`n      if (!t) return`n      if (e.cancelable) e.preventDefault()`n      const now = performance.now()`n      let dy = t.clientY - touchLastY`n      if (!touchDragging) {`n        const totalDist = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY)`n        if (totalDist < 8) return`n        touchDragging = true`n        if (pointer !== null) { releasePointer(); send(ev.cancel) }`n        dy = t.clientY - touchStartY`n      }`n      const dt = Math.max(1, now - touchLastT)`n      touchVelY = 0.7 * (dy / dt) + 0.3 * touchVelY`n      touchLastY = t.clientY`n      touchLastT = now`n      const sy = clampI32(dy * 16)`n      if (sy === 0) return`n      const pt = touchAnchorPt || readPoint(t)`n      dispatchScroll(pt, 0, sy)`n    }, { passive: false })`n    const finishTouchScroll = (runMomentum) => {`n      const wasDragging = touchDragging`n      const vel0 = touchVelY`n      const pt = touchAnchorPt`n      touchScrollId = null`n      touchDragging = false`n      touchVelY = 0`n      if (!wasDragging) return`n      suppressTouchUntil = performance.now() + 120`n      if (pointer !== null) { releasePointer(); send(ev.cancel) }`n      if (!runMomentum || !pt || Math.abs(vel0) < 0.12) return`n      let vel = Math.max(-3.5, Math.min(3.5, vel0))`n      let prevT = performance.now()`n      const tickMomentum = (now) => {`n        touchMomentumRaf = 0`n        if (tornDown || ui.dead || touchScrollId !== null) return`n        const dt = Math.min(32, Math.max(4, now - prevT))`n        prevT = now`n        const sy = clampI32(vel * dt * 16)`n        if (sy === 0 || Math.abs(vel) < 0.03) return`n        if (!dispatchScroll(pt, 0, sy)) return`n        vel *= Math.pow(0.92, dt / 16)`n        if (Math.abs(vel) >= 0.03) touchMomentumRaf = requestAnimationFrame(tickMomentum)`n      }`n      touchMomentumRaf = requestAnimationFrame(tickMomentum)`n    }`n    listen(surface, 'touchend', () => finishTouchScroll(true), { passive: true })`n    listen(surface, 'touchcancel', () => finishTouchScroll(false), { passive: true })`n    listen(surface, 'wheel', e => {" `
     'host.js touch scroll forwarding'
 
 [System.IO.File]::WriteAllText($hostPath, $hostJs, $utf8NoBom)
@@ -113,7 +124,7 @@ $html = @"
   :root { color-scheme:dark; font:15px/1.5 system-ui,-apple-system,sans-serif; color:#edeef0; background:#101012 }
   body { margin:0; padding:16px; min-height:100svh; display:grid; grid-template-columns:minmax(0,1fr); align-content:start }
   main { width:min(100%,860px); min-width:0; justify-self:center }
-  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 780px); min-height:540px; overflow:hidden; border-radius:12px; outline:1px solid #ffffff14; background:#111113; box-shadow:0 6px 24px #0004; user-select:none; touch-action:pan-y; cursor:pointer }
+  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 780px); height:min(calc(100dvh - 32px), 780px); min-height:540px; overflow:hidden; border-radius:12px; outline:1px solid #ffffff14; background:#111113; box-shadow:0 6px 24px #0004; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
   canvas,#access,#access-overlay,:is(#access,#access-overlay) button { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
   #back { z-index:1 }
   #labels { z-index:2 }
@@ -130,8 +141,9 @@ $html = @"
   :is(#access,#access-overlay).pointer-focus :is(input,button):focus { outline:none }
   #error { margin:12px 0 0; color:#ffb6b5; font-size:13px; overflow-wrap:anywhere }
   @media(max-width:480px) {
-    body { padding:8px }
-    #surface { height:calc(100svh - 16px); min-height:480px; border-radius:10px }
+    html, body { height:100svh; height:100dvh; overflow:hidden; overscroll-behavior:none }
+    body { padding:8px; min-height:0 }
+    #surface { height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:420px; border-radius:10px }
   }
 </style>
 <main>
