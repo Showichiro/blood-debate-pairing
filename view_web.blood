@@ -116,9 +116,10 @@ pub enum Msg {
     ResetSample,
     ToggleLock(u64),
     SwapSides(u64),
-    CycleAff(u64),
-    CycleNeg(u64),
-    CycleJudge(u64, u8),
+    OpenPicker(u64, u8),
+    ClosePicker,
+    PickTeam(u64, u8, u8),
+    PickJudge(u64, u8, u8),
     ToggleTeam(u64),
     ToggleJudge(u64),
     CycleJudgeMaxR(u64),
@@ -140,6 +141,10 @@ pub struct Model {
     viewer_mode: bool = false
     show_help: bool = false
     show_advanced: bool = false
+    // Dropdown picker state: kind 0=Aff, 1=Neg, 2=J1, 3=J2, 4=J3
+    picker_open: bool = false
+    picker_match: u64 = 0
+    picker_kind: u8 = 0
     // Viewer quick filters: 0 = すべて, 1..N = 対象インデックス+1
     viewer_round: u8 = 0
     viewer_team: u8 = 0
@@ -193,6 +198,20 @@ fn judge_of(s: Model, m: u64, slot: u8) -> u8 {
     if slot == 0 { s.j1[m] } else if slot == 1 { s.j2[m] } else { s.j3[m] }
 }
 
+fn set_judge(mut s: Model, m: u64, slot: u8, val: u8) {
+    if slot == 0 { s.j1[m] = val }
+    else if slot == 1 { s.j2[m] = val }
+    else { s.j3[m] = val }
+}
+
+fn team_side_of(s: Model, m: u64, side: u8) -> u8 {
+    if side == 0 { s.aff[m] } else { s.neg[m] }
+}
+
+fn set_team_side(mut s: Model, m: u64, side: u8, val: u8) {
+    if side == 0 { s.aff[m] = val } else { s.neg[m] = val }
+}
+
 fn is_ng(s: Model, j: u8, t: u8) -> bool {
     for k in 0..s.ng_count {
         if s.ng_active[k] && s.ng_judge[k] == j && s.ng_team[k] == t {
@@ -204,26 +223,6 @@ fn is_ng(s: Model, j: u8, t: u8) -> bool {
 
 fn mode_weight(mode: u8, base: i64) -> i64 {
     if mode == 2 { base * 20 } else if mode == 1 { base } else { 0 }
-}
-
-fn next_active_team(s: Model, cur: u8) -> u8 {
-    for step in 1..=TEAM_COUNT {
-        let cand = (cur.to_u64() + step) % TEAM_COUNT
-        if s.team_active[cand] {
-            return cand.to_u8()
-        }
-    }
-    cur
-}
-
-fn next_active_judge(s: Model, cur: u8) -> u8 {
-    for step in 1..=JUDGE_COUNT {
-        let cand = (cur.to_u64() + step) % JUDGE_COUNT
-        if s.judge_active[cand] {
-            return cand.to_u8()
-        }
-    }
-    cur
 }
 
 /// 0 = 全員, 1..=TEAM_COUNT = 参加中チームを順送りして最後に 0 へ戻る
@@ -524,7 +523,7 @@ fn count_locked(s: Model) -> u64 {
     c
 }
 
-/// ランダム探索 + 局所スワップでロックされていない枠を最適化する。
+/// 制約考慮型ラウンド初期化 + マルチリスタート近傍探索（焼きなまし付き）でロック外の枠を最適化する。
 fn optimize(mut s: Model) {
     let active_teams: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
     let tc: u64 = 0
@@ -542,133 +541,515 @@ fn optimize(mut s: Model) {
             jc += 1
         }
     }
-    if tc < 2 || jc < s.judges_per_match.to_u64() {
+    let jp = s.judges_per_match
+    if tc < 2 || jc < jp.to_u64() {
         return ()
     }
 
     let rounds = s.matches_per_team.to_u64()
     let mc = active_match_count(s)
 
-    for r in 0..rounds {
-        let base = r * 4
-        let pool: [u8; 9] = active_teams
-        for i in 0..tc {
-            s.seed = next_rand(s.seed)
-            let j = i + (s.seed % (tc - i))
-            let tmp = pool[i]
-            pool[i] = pool[j]
-            pool[j] = tmp
+    let all_um: [u64; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let all_uc: u64 = 0
+    for m in 0..mc {
+        if !s.locked[m] {
+            all_um[all_uc] = m
+            all_uc += 1
         }
-        let cursor: u64 = 0
-        for rm in 0..4u64 {
-            let m = base + rm
-            if !s.locked[m] {
-                s.aff[m] = pool[cursor % tc]
-                cursor += 1
-                s.neg[m] = pool[cursor % tc]
-                cursor += 1
+    }
+    if all_uc == 0 {
+        s.gen_count += 1
+        return ()
+    }
+
+    let base_iters = s.search_iters / 6
+    let iters_per_restart = if base_iters < 500 { 500 } else { base_iters }
+    let seed = next_rand(s.seed)
+
+    let best_s = s
+    let best_has = false
+    let best_h: u64 = 999999
+    let best_p: i64 = 999999999999
+
+    for _restart in 0..6u64 {
+        // 1. Per-round constraint-aware initialization excluding locked teams/judges & out-of-round judges
+        for r in 0..rounds {
+            let base = r * 4
+            let r_num = (r + 1).to_u8()
+            let used_team: [bool; 9] = [false, false, false, false, false, false, false, false, false]
+            let used_judge: [bool; 13] = [false, false, false, false, false, false, false, false, false, false, false, false, false]
+
+            for rm in 0..4u64 {
+                let m = base + rm
+                if m < mc && s.locked[m] {
+                    let la = s.aff[m].to_u64()
+                    let ln = s.neg[m].to_u64()
+                    if la < TEAM_COUNT { used_team[la] = true }
+                    if ln < TEAM_COUNT { used_team[ln] = true }
+                    for slot in 0..jp {
+                        let lj = judge_of(s, m, slot).to_u64()
+                        if lj < JUDGE_COUNT { used_judge[lj] = true }
+                    }
+                }
+            }
+
+            let avail_teams: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let avail_tc: u64 = 0
+            for i in 0..TEAM_COUNT {
+                if s.team_active[i] && !used_team[i] {
+                    avail_teams[avail_tc] = i.to_u8()
+                    avail_tc += 1
+                }
+            }
+            if avail_tc > 1 {
+                for i in 0..avail_tc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (avail_tc - i))
+                    let tmp = avail_teams[i]
+                    avail_teams[i] = avail_teams[j]
+                    avail_teams[j] = tmp
+                }
+            }
+
+            let fallback_teams: [u8; 9] = active_teams
+            if tc > 1 {
+                for i in 0..tc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (tc - i))
+                    let tmp = fallback_teams[i]
+                    fallback_teams[i] = fallback_teams[j]
+                    fallback_teams[j] = tmp
+                }
+            }
+
+            let tcur: u64 = 0
+            for rm in 0..4u64 {
+                let m = base + rm
+                if m < mc && !s.locked[m] {
+                    s.aff[m] = if tcur < avail_tc { avail_teams[tcur] } else { fallback_teams[(tcur - avail_tc) % tc] }
+                    tcur += 1
+                    s.neg[m] = if tcur < avail_tc { avail_teams[tcur] } else { fallback_teams[(tcur - avail_tc) % tc] }
+                    tcur += 1
+                }
+            }
+
+            let avail_judges: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let avail_jc: u64 = 0
+            let elig_judges: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let elig_jc: u64 = 0
+            for i in 0..JUDGE_COUNT {
+                if s.judge_active[i] && s.judge_max_r[i] >= r_num {
+                    elig_judges[elig_jc] = i.to_u8()
+                    elig_jc += 1
+                    if !used_judge[i] {
+                        avail_judges[avail_jc] = i.to_u8()
+                        avail_jc += 1
+                    }
+                }
+            }
+            if avail_jc > 1 {
+                for i in 0..avail_jc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (avail_jc - i))
+                    let tmp = avail_judges[i]
+                    avail_judges[i] = avail_judges[j]
+                    avail_judges[j] = tmp
+                }
+            }
+            if elig_jc > 1 {
+                for i in 0..elig_jc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (elig_jc - i))
+                    let tmp = elig_judges[i]
+                    elig_judges[i] = elig_judges[j]
+                    elig_judges[j] = tmp
+                }
+            }
+
+            let jcur: u64 = 0
+            for rm in 0..4u64 {
+                let m = base + rm
+                if m < mc && !s.locked[m] {
+                    for slot in 0..jp {
+                        let nj = if jcur < avail_jc {
+                            avail_judges[jcur]
+                        } else if elig_jc > 0 {
+                            elig_judges[(jcur - avail_jc) % elig_jc]
+                        } else {
+                            active_judges[jcur % jc]
+                        }
+                        jcur += 1
+                        set_judge(mut s, m, slot, nj)
+                    }
+                }
+            }
+            if jp < 3 {
+                for rm in 0..4u64 {
+                    let m = base + rm
+                    if m < mc && !s.locked[m] {
+                        for slot in jp..3u8 {
+                            let nj = if avail_jc > 0 {
+                                avail_judges[jcur % avail_jc]
+                            } else if elig_jc > 0 {
+                                elig_judges[jcur % elig_jc]
+                            } else {
+                                active_judges[jcur % jc]
+                            }
+                            jcur += 1
+                            set_judge(mut s, m, slot, nj)
+                        }
+                    }
+                }
             }
         }
-        let jpool: [u8; 13] = active_judges
-        for i in 0..jc {
-            s.seed = next_rand(s.seed)
-            let j = i + (s.seed % (jc - i))
-            let tmp = jpool[i]
-            jpool[i] = jpool[j]
-            jpool[j] = tmp
+
+        let cur_h = count_hard_violations(s)
+        let cur_p = total_penalty(s)
+        if !best_has || cur_h < best_h || (cur_h == best_h && cur_p < best_p) {
+            best_has = true
+            best_h = cur_h
+            best_p = cur_p
+            best_s = s
         }
-        let jcur: u64 = 0
-        for rm in 0..4u64 {
-            let m = base + rm
-            if !s.locked[m] {
-                s.j1[m] = jpool[jcur % jc]; jcur += 1
-                s.j2[m] = jpool[jcur % jc]; jcur += 1
-                s.j3[m] = jpool[jcur % jc]; jcur += 1
+        if best_h == 0 && best_p == 0 {
+            break
+        }
+
+        // 2. Rich 5-move neighborhood search with early simulated annealing
+        let cool_limit = (iters_per_restart * 65) / 100
+        for iter in 0..iters_per_restart {
+            if best_h == 0 && best_p == 0 {
+                break
+            }
+            let temp: i64 = if cool_limit > 0 && iter < cool_limit {
+                ((12000 * (cool_limit - iter)) / cool_limit).to_i64()
+            } else {
+                0
+            }
+
+            seed = next_rand(seed)
+            let raw_move = seed % 5
+
+            // Check Move 4 applicability first when raw_move == 4; fall back to Move 0 if no unused active team in round r
+            let do_move = raw_move
+            let chosen_r: u64 = 0
+            let unused_teams: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let unused_tc: u64 = 0
+            if raw_move == 4 {
+                seed = next_rand(seed)
+                chosen_r = seed % rounds
+                let base4 = chosen_r * 4
+                let in_round: [bool; 9] = [false, false, false, false, false, false, false, false, false]
+                for rm in 0..4u64 {
+                    let mm = base4 + rm
+                    if mm < mc {
+                        let ta = s.aff[mm].to_u64()
+                        let tn = s.neg[mm].to_u64()
+                        if ta < TEAM_COUNT { in_round[ta] = true }
+                        if tn < TEAM_COUNT { in_round[tn] = true }
+                    }
+                }
+                for i in 0..TEAM_COUNT {
+                    if s.team_active[i] && !in_round[i] {
+                        unused_teams[unused_tc] = i.to_u8()
+                        unused_tc += 1
+                    }
+                }
+                if unused_tc == 0 {
+                    do_move = 0
+                }
+            }
+
+            if do_move == 0 {
+                // Move 0: Swap ANY two team slots (aff or neg) between two unlocked matches in the same round
+                seed = next_rand(seed)
+                let r = seed % rounds
+                let base = r * 4
+                let um: [u64; 4] = [0, 0, 0, 0]
+                let uc: u64 = 0
+                for rm in 0..4u64 {
+                    let mm = base + rm
+                    if mm < mc && !s.locked[mm] {
+                        um[uc] = mm
+                        uc += 1
+                    }
+                }
+                if uc < 2 { continue }
+                seed = next_rand(seed)
+                let i1 = seed % uc
+                seed = next_rand(seed)
+                let i2 = (i1 + 1 + (seed % (uc - 1))) % uc
+                let m1 = um[i1]
+                let m2 = um[i2]
+                seed = next_rand(seed)
+                let side1 = (seed % 2).to_u8()
+                seed = next_rand(seed)
+                let side2 = ((seed >> 1) % 2).to_u8()
+                let t1 = team_side_of(s, m1, side1)
+                let t2 = team_side_of(s, m2, side2)
+                if t1 == t2 { continue }
+                set_team_side(mut s, m1, side1, t2)
+                set_team_side(mut s, m2, side2, t1)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_s = s
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_team_side(mut s, m1, side1, t1)
+                    set_team_side(mut s, m2, side2, t2)
+                }
+            } else if do_move == 1 {
+                // Move 1: Flip aff and neg within one unlocked match
+                seed = next_rand(seed)
+                let m = all_um[seed % all_uc]
+                let oa = s.aff[m]
+                let on_t = s.neg[m]
+                if oa == on_t { continue }
+                s.aff[m] = on_t
+                s.neg[m] = oa
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_s = s
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    s.aff[m] = oa
+                    s.neg[m] = on_t
+                }
+            } else if do_move == 2 {
+                // Move 2: Swap ANY judge slot (0..jp) between two unlocked matches in the same round
+                seed = next_rand(seed)
+                let r = seed % rounds
+                let base = r * 4
+                let um: [u64; 4] = [0, 0, 0, 0]
+                let uc: u64 = 0
+                for rm in 0..4u64 {
+                    let mm = base + rm
+                    if mm < mc && !s.locked[mm] {
+                        um[uc] = mm
+                        uc += 1
+                    }
+                }
+                if uc < 2 { continue }
+                seed = next_rand(seed)
+                let i1 = seed % uc
+                seed = next_rand(seed)
+                let i2 = (i1 + 1 + (seed % (uc - 1))) % uc
+                let m1 = um[i1]
+                let m2 = um[i2]
+                seed = next_rand(seed)
+                let slot1 = (seed % jp.to_u64()).to_u8()
+                seed = next_rand(seed)
+                let slot2 = (seed % jp.to_u64()).to_u8()
+                let o1 = judge_of(s, m1, slot1)
+                let o2 = judge_of(s, m2, slot2)
+                if o1 == o2 { continue }
+                set_judge(mut s, m1, slot1, o2)
+                set_judge(mut s, m2, slot2, o1)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_s = s
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_judge(mut s, m1, slot1, o1)
+                    set_judge(mut s, m2, slot2, o2)
+                }
+            } else if do_move == 3 {
+                // Move 3: Replace a judge in an unlocked match slot (0..jp) with a random eligible judge for that round
+                seed = next_rand(seed)
+                let m = all_um[seed % all_uc]
+                let r_num = match_round(m)
+                let base = (m / 4) * 4
+                let locked_j: [bool; 13] = [false, false, false, false, false, false, false, false, false, false, false, false, false]
+                let any_j: [bool; 13] = [false, false, false, false, false, false, false, false, false, false, false, false, false]
+                for rm in 0..4u64 {
+                    let mm = base + rm
+                    if mm < mc {
+                        let is_lk = s.locked[mm]
+                        for s2 in 0..jp {
+                            let jx = judge_of(s, mm, s2).to_u64()
+                            if jx < JUDGE_COUNT {
+                                any_j[jx] = true
+                                if is_lk { locked_j[jx] = true }
+                            }
+                        }
+                    }
+                }
+                let free_elig: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let free_jc: u64 = 0
+                let nl_elig: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let nl_jc: u64 = 0
+                for i in 0..JUDGE_COUNT {
+                    if s.judge_active[i] && s.judge_max_r[i] >= r_num && !locked_j[i] {
+                        nl_elig[nl_jc] = i.to_u8()
+                        nl_jc += 1
+                        if !any_j[i] {
+                            free_elig[free_jc] = i.to_u8()
+                            free_jc += 1
+                        }
+                    }
+                }
+                if nl_jc == 0 { continue }
+                seed = next_rand(seed)
+                let slot = (seed % jp.to_u64()).to_u8()
+                seed = next_rand(seed)
+                let nj = if free_jc > 0 { free_elig[seed % free_jc] } else { nl_elig[seed % nl_jc] }
+                let old = judge_of(s, m, slot)
+                if nj == old { continue }
+                set_judge(mut s, m, slot, nj)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_s = s
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_judge(mut s, m, slot, old)
+                }
+            } else {
+                // Move 4: Replace an unlocked match's aff or neg with an unused active team in chosen_r
+                let base = chosen_r * 4
+                let um: [u64; 4] = [0, 0, 0, 0]
+                let uc: u64 = 0
+                for rm in 0..4u64 {
+                    let mm = base + rm
+                    if mm < mc && !s.locked[mm] {
+                        um[uc] = mm
+                        uc += 1
+                    }
+                }
+                if uc == 0 || unused_tc == 0 { continue }
+                seed = next_rand(seed)
+                let m = um[seed % uc]
+                seed = next_rand(seed)
+                let side = (seed % 2).to_u8()
+                seed = next_rand(seed)
+                let nt = unused_teams[seed % unused_tc]
+                let old_t = team_side_of(s, m, side)
+                if nt == old_t { continue }
+                set_team_side(mut s, m, side, nt)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_s = s
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_team_side(mut s, m, side, old_t)
+                }
             }
         }
     }
 
-    let best_p = total_penalty(s)
-    for _iter in 0..s.search_iters {
-        if best_p == 0 { break }
-        s.seed = next_rand(s.seed)
-        let move_kind = s.seed % 4
-        if move_kind == 0 {
-            s.seed = next_rand(s.seed)
-            let r = s.seed % rounds
-            s.seed = next_rand(s.seed)
-            let m1 = r * 4 + (s.seed % 4)
-            s.seed = next_rand(s.seed)
-            let m2 = r * 4 + (s.seed % 4)
-            if m1 == m2 || s.locked[m1] || s.locked[m2] { continue }
-            let old_a = s.aff[m1]
-            let old_b = s.neg[m2]
-            s.aff[m1] = old_b
-            s.neg[m2] = old_a
-            let np = total_penalty(s)
-            if np <= best_p {
-                best_p = np
-            } else {
-                s.aff[m1] = old_a
-                s.neg[m2] = old_b
-            }
-        } else if move_kind == 1 {
-            s.seed = next_rand(s.seed)
-            let m = s.seed % mc
-            if s.locked[m] { continue }
-            let oa = s.aff[m]
-            let on_t = s.neg[m]
-            s.aff[m] = on_t
-            s.neg[m] = oa
-            let np = total_penalty(s)
-            if np <= best_p {
-                best_p = np
-            } else {
-                s.aff[m] = oa
-                s.neg[m] = on_t
-            }
-        } else if move_kind == 2 {
-            s.seed = next_rand(s.seed)
-            let r = s.seed % rounds
-            s.seed = next_rand(s.seed)
-            let m1 = r * 4 + (s.seed % 4)
-            s.seed = next_rand(s.seed)
-            let m2 = r * 4 + (s.seed % 4)
-            if m1 == m2 || s.locked[m1] || s.locked[m2] { continue }
-            s.seed = next_rand(s.seed)
-            let slot = (s.seed % s.judges_per_match.to_u64()).to_u8()
-            let o1 = judge_of(s, m1, slot)
-            let o2 = judge_of(s, m2, slot)
-            if slot == 0 { s.j1[m1] = o2; s.j1[m2] = o1 }
-            else if slot == 1 { s.j2[m1] = o2; s.j2[m2] = o1 }
-            else { s.j3[m1] = o2; s.j3[m2] = o1 }
-            let np = total_penalty(s)
-            if np <= best_p {
-                best_p = np
-            } else {
-                if slot == 0 { s.j1[m1] = o1; s.j1[m2] = o2 }
-                else if slot == 1 { s.j2[m1] = o1; s.j2[m2] = o2 }
-                else { s.j3[m1] = o1; s.j3[m2] = o2 }
-            }
-        } else {
-            s.seed = next_rand(s.seed)
-            let m = s.seed % mc
-            if s.locked[m] { continue }
-            s.seed = next_rand(s.seed)
-            let slot = (s.seed % s.judges_per_match.to_u64()).to_u8()
-            s.seed = next_rand(s.seed)
-            let nj = active_judges[s.seed % jc]
-            let old = judge_of(s, m, slot)
-            if slot == 0 { s.j1[m] = nj } else if slot == 1 { s.j2[m] = nj } else { s.j3[m] = nj }
-            let np = total_penalty(s)
-            if np <= best_p {
-                best_p = np
-            } else {
-                if slot == 0 { s.j1[m] = old } else if slot == 1 { s.j2[m] = old } else { s.j3[m] = old }
-            }
-        }
+    if best_has {
+        let prev_gen = s.gen_count
+        s = best_s
+        s.seed = seed
+        s.gen_count = prev_gen + 1
+    } else {
+        s.seed = seed
+        s.gen_count += 1
     }
-    s.gen_count += 1
 }
 
 fn constraint_mode_label(mode: u8) -> str {
@@ -808,12 +1189,13 @@ fn fixed_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, tone: BtnTone, d
     fixed_btn_h(mut v, key, label, w, 27.0, 11.5, tone, disabled, move msg)
 }
 
-/// 対戦表のフラットな枠なしインタラクティブセル（静止時は透明・ホバーで #1E1E24・5px 角R）
-fn ghost_cell_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, left_align: bool, disabled: bool, move msg: Msg) {
+/// 対戦表のプルダウン開閉セル（アンロック時は ▾ インジケータを表示し、開いている枠はハイライト）
+fn dropdown_cell_btn(mut v: ui.View<Msg>, key: str, name: str, w: f32, left_align: bool, is_open: bool, disabled: bool, move msg: Msg) {
+    let face = if is_open { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
     let font = if left_align {
-        ui.Font.sized(12.0, ui.FACE_MEDIUM)
+        ui.Font.sized(12.0, face)
     } else {
-        ui.Font.aligned(12.0, ui.FACE_MEDIUM, .Center)
+        ui.Font.aligned(12.0, face, .Center)
     }
     let pad = ui.Insets.xy(if w < 52.0 { 2.0 } else { 6.0 }, 3.0)
     if disabled {
@@ -827,24 +1209,126 @@ fn ghost_cell_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, left_align:
         v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: 27.0 }, align: .Center }) { mut v =>
             v.describe(ui.DISABLED, "")
             let lst = v.style(ui.Style { font: font, color: .Some(c_text_sec()) })
-            v.text_box("lbl", label, .Fill, .Hug, lst)
+            v.text_box("lbl", name, .Fill, .Hug, lst)
         }
         return ()
     }
+    let caret = if is_open { "▴" } else { "▾" }
+    let label = if w < 54.0 { "${name}${caret}" } else { "${name} ${caret}" }
+    let bg = if is_open { c_bg_active() } else { ui.Color.clear() }
+    let hov = if is_open { c_bg_pressed() } else { c_bg_hover() }
+    let bd = if is_open { c_border_active() } else { c_border() }
+    let bw: f32 = if is_open { 1.0 } else { 1.0 }
     let id = v.scope_id().child(key)
     let st = v.style(ui.Style {
         font: font
-        bg: .Some(ui.Color.clear())
-        hover_bg: .Some(c_bg_hover())
+        bg: .Some(bg)
+        hover_bg: .Some(hov)
         pressed_bg: .Some(c_bg_pressed())
         color: .Some(c_text_main())
-        border_w: 0.0
-        border: .Some(ui.Color.clear())
+        border_w: bw
+        border: .Some(bd)
         radius: 5.0
         pad: pad
         focus_for: id
     })
     v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: 27.0 }, st, move msg)
+}
+
+/// プルダウン候補グリッド内の選択ボタン（選択中 ✓ / 同R使用中 ディム表示 / 利用可能）
+fn picker_item_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, is_selected: bool, is_dimmed: bool, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    let bg = if is_selected {
+        ui.Color.from_rgb(0x272730u32, 1.0)
+    } else if is_dimmed {
+        c_bg_surface()
+    } else {
+        ui.Color.from_rgb(0x1F1F25u32, 1.0)
+    }
+    let hov = if is_selected {
+        ui.Color.from_rgb(0x2F2F3Au32, 1.0)
+    } else if is_dimmed {
+        ui.Color.from_rgb(0x1C1C22u32, 1.0)
+    } else {
+        ui.Color.from_rgb(0x27272Fu32, 1.0)
+    }
+    let bd = if is_selected {
+        ui.Color.from_rgb(0x52525Eu32, 1.0)
+    } else if is_dimmed {
+        c_border()
+    } else {
+        c_border_control()
+    }
+    let fg = if is_selected {
+        c_text_main()
+    } else if is_dimmed {
+        c_text_dim()
+    } else {
+        c_text_main()
+    }
+    let face = if is_selected {
+        ui.FACE_SEMIBOLD
+    } else if is_dimmed {
+        ui.FACE_REGULAR
+    } else {
+        ui.FACE_MEDIUM
+    }
+    let st = v.style(ui.Style {
+        font: ui.Font.sized(font_pt, face)
+        bg: .Some(bg)
+        hover_bg: .Some(hov)
+        pressed_bg: .Some(c_bg_pressed())
+        color: .Some(fg)
+        border_w: 1.0
+        border: .Some(bd)
+        radius: 5.0
+        pad: ui.Insets.xy(7.0, 4.0)
+        focus_for: id
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+fn team_used_elsewhere_in_round(s: Model, m: u64, side: u8, ti: u8) -> bool {
+    if side == 0 && s.neg[m] == ti { return true }
+    if side == 1 && s.aff[m] == ti { return true }
+    let r = match_round(m)
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m { continue }
+        if match_round(other) == r && (s.aff[other] == ti || s.neg[other] == ti) {
+            return true
+        }
+    }
+    false
+}
+
+fn judge_used_elsewhere_in_round(s: Model, m: u64, slot: u8, ji: u8) -> bool {
+    let jp = s.judges_per_match
+    for s2 in 0..jp {
+        if s2 != slot && judge_of(s, m, s2) == ji {
+            return true
+        }
+    }
+    let r = match_round(m)
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m { continue }
+        if match_round(other) == r {
+            for s2 in 0..jp {
+                if judge_of(s, other, s2) == ji {
+                    return true
+                }
+            }
+        }
+    }
+    false
+}
+
+fn compact_team_aff_short(aff_code: u8) -> str {
+    if aff_code == 1 { "A所属" }
+    else if aff_code == 2 { "B所属" }
+    else if aff_code == 3 { "C所属" }
+    else { "—" }
 }
 
 /// セグメントタブレール内のタブボタン（4px 角R・選択中は #222228 + #34343E border + #F4F4F5）
@@ -946,13 +1430,13 @@ fn draw_help_panel(compact: bool, mut v: ui.View<Msg>) {
         if compact {
             v.text_box("h1", "1. マスタ・設定を準備", .Fill, .Hug, step_st)
             v.text_box("h1b", "参加チーム・稼働ジャッジ・制約モードを確認します。", .Fill, .Hug, body_st)
-            v.text_box("h2", "2. 自動生成と個別調整", .Fill, .Hug, step_st)
-            v.text_box("h2b", "「自動生成」で最適化。枠タップで変更、「固定」で維持。", .Fill, .Hug, body_st)
+            v.text_box("h2", "2. 自動生成とプルダウン調整", .Fill, .Hug, step_st)
+            v.text_box("h2b", "「自動生成」で最適化。枠タップで候補選択、「固定」で維持。", .Fill, .Hug, body_st)
             v.text_box("h3", "3. 閲覧モードで安全に確認", .Fill, .Hug, step_st)
             v.text_box("h3b", "右上「閲覧」で誤操作なしのラウンド別カードに切り替わります。", .Fill, .Hug, body_st)
         } else {
             v.text_box("h1", "1. マスタ・設定: 参加チーム・稼働ジャッジ（参加可能R・固有NG）と制約優先度を設定します。", .Fill, .Hug, body_st)
-            v.text_box("h2", "2. 編成・微調整: 「自動生成」で一括最適化し、各枠のクリック変更・「反転」・「固定」で仕上げます。", .Fill, .Hug, body_st)
+            v.text_box("h2", "2. 編成・微調整: 「自動生成」で一括最適化し、各枠のプルダウン選択・「反転」・「固定」で仕上げます。", .Fill, .Hug, body_st)
             v.text_box("h3", "3. 閲覧モード: 右上の「閲覧」を押すと編集操作をすべて隠し、出場者・ジャッジ向けの確認画面になります。", .Fill, .Hug, body_st)
         }
     }
@@ -1112,7 +1596,145 @@ fn match_row_style(mut v: ui.View<Msg>, compact: bool, is_mobile_card: bool, har
     }
 }
 
-fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
+/// 選択中の試合行の直下に展開するインライン・プルダウンカード（#18181C 背景・1px #3F3F46 枠・6px 角R）
+fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Msg>) {
+    let wrap_px: f32 = if compact { 6.0 } else { 10.0 }
+    let card_px: f32 = if compact { 8.0 } else { 10.0 }
+    let wrap_st = v.style(ui.Style {
+        bg: .Some(c_bg_rail())
+        pad: ui.Insets.xy(wrap_px, 8.0)
+    })
+    let drop_st = v.style(ui.Style {
+        radius: 6.0
+        corners: .Rounded
+        bg: .Some(ui.Color.from_rgb(0x18181Cu32, 1.0))
+        border_w: 1.0
+        border: .Some(ui.Color.from_rgb(0x3F3F46u32, 1.0))
+        pad: ui.Insets.all(card_px)
+    })
+    let title_st = v.style(ui.Style {
+        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
+        color: .Some(c_text_main())
+    })
+    let empty_st = v.style(ui.Style {
+        font: ui.Font.sized(11.5, ui.FACE_REGULAR)
+        color: .Some(c_text_muted())
+    })
+
+    let r_num = match_round(m)
+    let rm_num = match_room(m)
+    let kind = s.picker_kind
+    let hdr_txt = if kind == 0 {
+        "R${r_num}-${rm_num} · Aff チームを選択"
+    } else if kind == 1 {
+        "R${r_num}-${rm_num} · Neg チームを選択"
+    } else if s.judges_per_match == 1 {
+        "R${r_num}-${rm_num} · ジャッジを選択"
+    } else {
+        "R${r_num}-${rm_num} · ジャッジ${(kind - 1)}を選択"
+    }
+
+    let inner_raw = cw - 4.0 - (wrap_px * 2.0) - (card_px * 2.0)
+    let inner_w = if inner_raw < 240.0 { 240.0 } else { inner_raw }
+    let cols: u64 = if compact { 2 } else { 3 }
+    let gap_x: f32 = if compact { 6.0 } else { 8.0 }
+    let item_w = if compact {
+        (inner_w - gap_x) * 0.5
+    } else {
+        (inner_w - (gap_x * 2.0)) / 3.0
+    }
+    let item_h: f32 = if compact { 29.0 } else { 30.0 }
+    let item_pt: f32 = if compact { 10.5 } else { 11.5 }
+
+    slate_divider(mut v, "pkd${m}")
+    v.col("pkw${m}", ui.Box { style: wrap_st }) { mut v =>
+        v.col("pkc${m}", ui.Box { gap: 7.0, style: drop_st }) { mut v =>
+            v.row("pkh${m}", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                v.text_box("pkt${m}", hdr_txt, .Fixed { pt: if compact { 220.0 } else { 340.0 } }, .Hug, title_st)
+                v.space()
+                fixed_btn_h(mut v, "pkx${m}", "閉じる", 60.0, 24.0, 11.0, .Secondary, false, .ClosePicker)
+            }
+            slate_divider(mut v, "pkdiv${m}")
+
+            if kind <= 1 {
+                let side = kind
+                let cur_t = team_side_of(s, m, side)
+                let items: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let cnt: u64 = 0
+                for ti in 0..TEAM_COUNT {
+                    if s.team_active[ti] {
+                        items[cnt] = ti.to_u8()
+                        cnt += 1
+                    }
+                }
+                if cnt == 0 {
+                    v.text_box("pke${m}", "参加中のチームがありません（「マスタ」タブでONにしてください）", .Fill, .Hug, empty_st)
+                } else {
+                    let row_cnt = (cnt + cols - 1) / cols
+                    for ri in 0..row_cnt {
+                        v.row("pkr_${m}_${ri}", ui.Box { gap: gap_x, align: .Center }) { mut v =>
+                            for ci in 0..cols {
+                                let idx = ri * cols + ci
+                                if idx < cnt {
+                                    let ti = items[idx]
+                                    let is_sel = cur_t == ti
+                                    let is_used = !is_sel && team_used_elsewhere_in_round(s, m, side, ti)
+                                    let prefix = if is_sel { "✓ " } else { "" }
+                                    let suffix = if is_used { " (使用中)" } else { "" }
+                                    let aff_code = TEAM_AFF[ti.to_u64()]
+                                    let aff_lbl = if compact && is_used {
+                                        compact_team_aff_short(aff_code)
+                                    } else {
+                                        AFF_NAMES[aff_code.to_u64()]
+                                    }
+                                    let lbl = "${prefix}${TEAM_NAMES[ti.to_u64()]} · ${aff_lbl}${suffix}"
+                                    picker_item_btn(mut v, "pki_${m}_${idx}", lbl, item_w, item_h, item_pt, is_sel, is_used, .PickTeam(m, side, ti))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                let slot = kind - 2
+                let cur_j = judge_of(s, m, slot)
+                let items: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let cnt: u64 = 0
+                for ji in 0..JUDGE_COUNT {
+                    if s.judge_active[ji] {
+                        items[cnt] = ji.to_u8()
+                        cnt += 1
+                    }
+                }
+                if cnt == 0 {
+                    v.text_box("pke${m}", "稼働中のジャッジがありません（「マスタ」タブでONにしてください）", .Fill, .Hug, empty_st)
+                } else {
+                    let row_cnt = (cnt + cols - 1) / cols
+                    for ri in 0..row_cnt {
+                        v.row("pkr_${m}_${ri}", ui.Box { gap: gap_x, align: .Center }) { mut v =>
+                            for ci in 0..cols {
+                                let idx = ri * cols + ci
+                                if idx < cnt {
+                                    let ji = items[idx]
+                                    let is_sel = cur_j == ji
+                                    let is_used = !is_sel && judge_used_elsewhere_in_round(s, m, slot, ji)
+                                    let is_rout = !is_sel && r_num > s.judge_max_r[ji.to_u64()]
+                                    let prefix = if is_sel { "✓ " } else { "" }
+                                    let suffix = if is_used { " (使用中)" } else { "" }
+                                    let aff_lbl = AFF_NAMES[JUDGE_AFF[ji.to_u64()].to_u64()]
+                                    let win_lbl = max_r_label(s.judge_max_r[ji.to_u64()])
+                                    let lbl = "${prefix}${JUDGE_NAMES[ji.to_u64()]} · ${aff_lbl} · ${win_lbl}${suffix}"
+                                    picker_item_btn(mut v, "pki_${m}_${idx}", lbl, item_w, item_h, item_pt, is_sel, is_used || is_rout, .PickJudge(m, slot, ji))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     let header_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD), color: .Some(c_text_sec()) })
     let slot_lock_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
     let muted_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_REGULAR), color: .Some(c_text_subtle()) })
@@ -1133,7 +1755,7 @@ fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
             v.space()
             v.text_box("sched-sum", summary_txt, .Fixed { pt: 92.0 }, .Hug, summary_st)
         }
-        v.text_box("sched-hint", "枠をタップで変更・固定した枠は自動生成で維持", .Fill, .Hug, muted_st)
+        v.text_box("sched-hint", "枠をタップしてプルダウン選択・固定枠は自動生成で維持", .Fill, .Hug, muted_st)
 
         v.col("sched-card", ui.Box { style: card }) { mut v =>
             for m in 0..mc {
@@ -1156,37 +1778,77 @@ fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 } else {
                     (c_ok_text(), c_ok_bg(), c_ok_border())
                 }
-                let rk_st = if s.locked[m] { slot_lock_st } else { header_st }
-                let lock_lbl = if s.locked[m] { "固定中" } else { "固定" }
-                let lock_tone: BtnTone = if s.locked[m] { .Active } else { .Quiet }
-                let row_st = match_row_style(mut v, true, true, hard_code, soft_code, s.locked[m])
+                let is_lk = s.locked[m]
+                let rk_st = if is_lk { slot_lock_st } else { header_st }
+                let lock_lbl = if is_lk { "固定中" } else { "固定" }
+                let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
+                let row_st = match_row_style(mut v, true, true, hard_code, soft_code, is_lk)
+
+                let row_pk = s.picker_open && s.picker_match == m && !is_lk
+                let af_open = row_pk && s.picker_kind == 0
+                let ng_open = row_pk && s.picker_kind == 1
+                let j0_open = row_pk && s.picker_kind == 2
+                let j1_open = row_pk && s.picker_kind == 3
+                let j2_open = row_pk && s.picker_kind == 4
+
+                let af_lbl = if is_lk {
+                    TEAM_NAMES[s.aff[m].to_u64()]
+                } else if af_open {
+                    "${TEAM_NAMES[s.aff[m].to_u64()]} ▴"
+                } else {
+                    "${TEAM_NAMES[s.aff[m].to_u64()]} ▾"
+                }
+                let ng_lbl = if is_lk {
+                    TEAM_NAMES[s.neg[m].to_u64()]
+                } else if ng_open {
+                    "${TEAM_NAMES[s.neg[m].to_u64()]} ▴"
+                } else {
+                    "${TEAM_NAMES[s.neg[m].to_u64()]} ▾"
+                }
+                let af_tone: BtnTone = if af_open { .Active } else { .SubtlePill }
+                let ng_tone: BtnTone = if ng_open { .Active } else { .SubtlePill }
+                let j0_tone: BtnTone = if j0_open { .Active } else { .SubtlePill }
+                let j1_tone: BtnTone = if j1_open { .Active } else { .SubtlePill }
+                let j2_tone: BtnTone = if j2_open { .Active } else { .SubtlePill }
 
                 v.col("mr${m}", ui.Box { gap: 5.0, style: row_st }) { mut v =>
                     v.row("mr1_${m}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
                         v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 46.0 }, .Hug, rk_st)
                         status_pill(mut v, "mk${m}", mark, 52.0, 20.0, m_fg, m_bg, m_bd)
                         v.space()
-                        fixed_btn(mut v, "sw${m}", "反転", 62.0, .Quiet, s.locked[m], .SwapSides(m))
+                        fixed_btn(mut v, "sw${m}", "反転", 62.0, .Quiet, is_lk, .SwapSides(m))
                         fixed_btn(mut v, "lk${m}", lock_lbl, 70.0, lock_tone, false, .ToggleLock(m))
                     }
                     v.row("mr2_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
-                        fixed_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 92.0, .SubtlePill, s.locked[m], .CycleAff(m))
-                        v.text_box("vs${m}", "v", .Fixed { pt: 12.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 92.0, .SubtlePill, s.locked[m], .CycleNeg(m))
+                        fixed_btn(mut v, "af${m}", af_lbl, 95.0, af_tone, is_lk, .OpenPicker(m, 0))
+                        v.text_box("vs${m}", "v", .Fixed { pt: 10.0 }, .Hug, muted_c)
+                        fixed_btn(mut v, "ng${m}", ng_lbl, 95.0, ng_tone, is_lk, .OpenPicker(m, 1))
                         v.space()
                         v.row("jbox${m}", ui.Box { w: .Fixed { pt: 92.0 }, gap: 2.0, align: .Center }) { mut v =>
+                            let jn0 = JUDGE_NAMES[s.j1[m].to_u64()]
+                            let jn1 = JUDGE_NAMES[s.j2[m].to_u64()]
+                            let jn2 = JUDGE_NAMES[s.j3[m].to_u64()]
                             if s.judges_per_match == 1 {
-                                fixed_btn(mut v, "j0_${m}", "J:${JUDGE_NAMES[s.j1[m].to_u64()]}", 92.0, .SubtlePill, s.locked[m], .CycleJudge(m, 0))
+                                let jl0 = if is_lk { "J:${jn0}" } else if j0_open { "J:${jn0} ▴" } else { "J:${jn0} ▾" }
+                                fixed_btn(mut v, "j0_${m}", jl0, 92.0, j0_tone, is_lk, .OpenPicker(m, 2))
                             } else if s.judges_per_match == 2 {
-                                fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 45.0, .SubtlePill, s.locked[m], .CycleJudge(m, 0))
-                                fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 45.0, .SubtlePill, s.locked[m], .CycleJudge(m, 1))
+                                let jl0 = if is_lk { jn0 } else if j0_open { "${jn0} ▴" } else { "${jn0} ▾" }
+                                let jl1 = if is_lk { jn1 } else if j1_open { "${jn1} ▴" } else { "${jn1} ▾" }
+                                fixed_btn(mut v, "j0_${m}", jl0, 45.0, j0_tone, is_lk, .OpenPicker(m, 2))
+                                fixed_btn(mut v, "j1_${m}", jl1, 45.0, j1_tone, is_lk, .OpenPicker(m, 3))
                             } else {
-                                fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 29.0, .SubtlePill, s.locked[m], .CycleJudge(m, 0))
-                                fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 29.0, .SubtlePill, s.locked[m], .CycleJudge(m, 1))
-                                fixed_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 29.0, .SubtlePill, s.locked[m], .CycleJudge(m, 2))
+                                let jl0 = if is_lk { jn0 } else if j0_open { "${jn0}▴" } else { "${jn0}▾" }
+                                let jl1 = if is_lk { jn1 } else if j1_open { "${jn1}▴" } else { "${jn1}▾" }
+                                let jl2 = if is_lk { jn2 } else if j2_open { "${jn2}▴" } else { "${jn2}▾" }
+                                fixed_btn(mut v, "j0_${m}", jl0, 29.0, j0_tone, is_lk, .OpenPicker(m, 2))
+                                fixed_btn(mut v, "j1_${m}", jl1, 29.0, j1_tone, is_lk, .OpenPicker(m, 3))
+                                fixed_btn(mut v, "j2_${m}", jl2, 29.0, j2_tone, is_lk, .OpenPicker(m, 4))
                             }
                         }
                     }
+                }
+                if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
+                    draw_match_picker(s, m, true, cw, mut v)
                 }
             }
         }
@@ -1200,7 +1862,7 @@ fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
         v.text_box("sched-sum", summary_txt, .Fixed { pt: 160.0 }, .Hug, summary_st)
     }
 
-    v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックで個別変更できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
+    v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックしてプルダウンから選択できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
 
     v.col("sched-card", ui.Box { style: card }) { mut v =>
         let hdr_pad = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0), bg: .Some(c_bg_rail()) })
@@ -1233,25 +1895,27 @@ fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
             } else {
                 (c_ok_text(), c_ok_bg(), c_ok_border())
             }
-            let rk_st = if s.locked[m] { slot_lock_st } else { header_st }
-            let lock_lbl = if s.locked[m] { "固定中" } else { "固定" }
-            let lock_tone: BtnTone = if s.locked[m] { .Active } else { .Quiet }
-            let row_st = match_row_style(mut v, false, false, hard_code, soft_code, s.locked[m])
+            let is_lk = s.locked[m]
+            let rk_st = if is_lk { slot_lock_st } else { header_st }
+            let lock_lbl = if is_lk { "固定中" } else { "固定" }
+            let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
+            let row_st = match_row_style(mut v, false, false, hard_code, soft_code, is_lk)
+            let row_pk = s.picker_open && s.picker_match == m && !is_lk
 
             v.row("mr${m}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
                 v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 56.0 }, .Hug, rk_st)
-                ghost_cell_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 128.0, true, s.locked[m], .CycleAff(m))
-                ghost_cell_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 128.0, true, s.locked[m], .CycleNeg(m))
+                dropdown_cell_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 128.0, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
+                dropdown_cell_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 128.0, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
                 v.row("jbox${m}", ui.Box { w: .Fixed { pt: 148.0 }, gap: 4.0, align: .Center }) { mut v =>
                     if s.judges_per_match == 1 {
-                        ghost_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 148.0, true, s.locked[m], .CycleJudge(m, 0))
+                        dropdown_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 148.0, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
                     } else if s.judges_per_match == 2 {
-                        ghost_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 72.0, false, s.locked[m], .CycleJudge(m, 0))
-                        ghost_cell_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 72.0, false, s.locked[m], .CycleJudge(m, 1))
+                        dropdown_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 72.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                        dropdown_cell_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 72.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
                     } else {
-                        ghost_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 46.0, false, s.locked[m], .CycleJudge(m, 0))
-                        ghost_cell_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 46.0, false, s.locked[m], .CycleJudge(m, 1))
-                        ghost_cell_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 46.0, false, s.locked[m], .CycleJudge(m, 2))
+                        dropdown_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 46.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                        dropdown_cell_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 46.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                        dropdown_cell_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 46.0, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
                     }
                 }
                 v.row("mkw${m}", ui.Box { w: .Fixed { pt: 68.0 }, align: .Center }) { mut v =>
@@ -1260,9 +1924,12 @@ fn draw_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
                     v.space()
                 }
                 v.row("op${m}", ui.Box { w: .Fixed { pt: 168.0 }, gap: 8.0, align: .Center }) { mut v =>
-                    fixed_btn(mut v, "sw${m}", "反転", 78.0, .Quiet, s.locked[m], .SwapSides(m))
+                    fixed_btn(mut v, "sw${m}", "反転", 78.0, .Quiet, is_lk, .SwapSides(m))
                     fixed_btn(mut v, "lk${m}", lock_lbl, 78.0, lock_tone, false, .ToggleLock(m))
                 }
+            }
+            if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
+                draw_match_picker(s, m, false, cw, mut v)
             }
         }
     }
@@ -1747,7 +2414,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 }
             } else {
                 if s.tab == 0 {
-                    draw_schedule(s, compact, mut v)
+                    draw_schedule(s, compact, cw, mut v)
                 } else if s.tab == 1 {
                     draw_stats(s, compact, mut v)
                 } else if s.tab == 2 {
@@ -1763,9 +2430,13 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
 
 pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .SetTab(t) => s.tab = t
+        .SetTab(t) => {
+            s.tab = t
+            s.picker_open = false
+        }
         .ToggleViewerMode => {
             s.viewer_mode = !s.viewer_mode
+            s.picker_open = false
             if s.viewer_mode && s.tab > 1 {
                 s.tab = 0
             }
@@ -1780,7 +2451,10 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.viewer_team = 0
             s.viewer_judge = 0
         }
-        .AutoGenerate => optimize(mut s)
+        .AutoGenerate => {
+            s.picker_open = false
+            optimize(mut s)
+        }
         .ResetSample => {
             let tab = s.tab
             let adv = s.show_advanced
@@ -1790,7 +2464,12 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.show_advanced = adv
             s.show_help = help
         }
-        .ToggleLock(m) => s.locked[m] = !s.locked[m]
+        .ToggleLock(m) => {
+            s.locked[m] = !s.locked[m]
+            if s.locked[m] && s.picker_open && s.picker_match == m {
+                s.picker_open = false
+            }
+        }
         .SwapSides(m) => {
             if !s.locked[m] {
                 let a = s.aff[m]
@@ -1799,22 +2478,31 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
                 s.neg[m] = a
             }
         }
-        .CycleAff(m) => {
-            if !s.locked[m] {
-                s.aff[m] = next_active_team(s, s.aff[m])
+        .OpenPicker(m, kind) => {
+            if m < active_match_count(s) && !s.locked[m] {
+                if s.picker_open && s.picker_match == m && s.picker_kind == kind {
+                    s.picker_open = false
+                } else {
+                    s.picker_open = true
+                    s.picker_match = m
+                    s.picker_kind = kind
+                }
             }
         }
-        .CycleNeg(m) => {
-            if !s.locked[m] {
-                s.neg[m] = next_active_team(s, s.neg[m])
-            }
+        .ClosePicker => {
+            s.picker_open = false
         }
-        .CycleJudge(m, slot) => {
-            if !s.locked[m] {
-                if slot == 0 { s.j1[m] = next_active_judge(s, s.j1[m]) }
-                else if slot == 1 { s.j2[m] = next_active_judge(s, s.j2[m]) }
-                else { s.j3[m] = next_active_judge(s, s.j3[m]) }
+        .PickTeam(m, side, team_idx) => {
+            if m < active_match_count(s) && !s.locked[m] && team_idx.to_u64() < TEAM_COUNT {
+                set_team_side(mut s, m, side, team_idx)
             }
+            s.picker_open = false
+        }
+        .PickJudge(m, slot, judge_idx) => {
+            if m < active_match_count(s) && !s.locked[m] && judge_idx.to_u64() < JUDGE_COUNT {
+                set_judge(mut s, m, slot, judge_idx)
+            }
+            s.picker_open = false
         }
         .ToggleTeam(ti) => {
             s.team_active[ti] = !s.team_active[ti]
@@ -1869,9 +2557,13 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             let cur = s.constraints[ci]
             s.constraints[ci] = if cur == 0 { 2 } else { cur - 1 }
         }
-        .SetJudgesPerMatch(n) => s.judges_per_match = n
+        .SetJudgesPerMatch(n) => {
+            s.judges_per_match = n
+            s.picker_open = false
+        }
         .SetMatchesPerTeam(n) => {
             s.matches_per_team = n
+            s.picker_open = false
             if s.viewer_round > n { s.viewer_round = 0 }
         }
         .SetSearchIters(n) => s.search_iters = n
