@@ -1,12 +1,12 @@
-/// ディベート対戦表作成ツール — Blood Wasm Web UI
+/// ディベート対戦表作成ツール — Blood Wasm Web UI (Phase 2)
 /// Google スプレッドシートの 5 シート（対戦表・集計・マスタ・設定・使い方）を
 /// 1 ファイルの純 Blood + ui.web として実装。
 namespace preview
 
 const TEAM_COUNT: u64 = 9
 const JUDGE_COUNT: u64 = 13
-const MATCH_COUNT: u64 = 12
-const NG_COUNT: u64 = 2
+const MAX_MATCHES: u64 = 16
+const MAX_NG: u64 = 6
 const CONSTRAINT_COUNT: u64 = 8
 
 const TEAM_NAMES: [str; 9] = [
@@ -33,16 +33,6 @@ const JUDGE_AFF: [u8; 13] = [
     1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 ]
 
-// 0 = all rounds; D (index 3) is only available up to R1
-const JUDGE_MAX_R: [u8; 13] = [
-    9, 9, 9, 1, 9, 9, 9, 9, 9, 9, 9, 9, 9,
-]
-
-// NG pairs: (judge_idx, team_idx)
-const NG_JUDGES: [u8; 2] = [0, 2]
-const NG_TEAMS: [u8; 2] = [5, 0]
-const NG_LABELS: [str; 2] = ["A × 一般A", "C × サークルA1"]
-
 const CONSTRAINT_LABELS: [str; 8] = [
     "物理的重複の回避（並行枠）",
     "同門対決の回避（チーム・ジャッジ）",
@@ -67,40 +57,62 @@ pub enum Msg {
     ResetSample,
     ToggleLock(u64),
     SwapSides(u64),
+    CycleAff(u64),
+    CycleNeg(u64),
+    CycleJudge(u64, u8),
     ToggleTeam(u64),
     ToggleJudge(u64),
+    CycleJudgeMaxR(u64),
+    ToggleNg(u64),
+    CycleNgJudge(u64),
+    CycleNgTeam(u64),
+    AddNg,
+    RemoveNg(u64),
     CycleConstraint(u64),
     SetJudgesPerMatch(u8),
+    SetMatchesPerTeam(u8),
+    SetSearchIters(u64),
 }
 
 /// 各試合スロット (aff, neg, j1, j2, j3) はインデックスで保持する。
 @derive(Copy)
 pub struct Model {
     tab: u8 = 0
-    judges_per_match: u8 = 3
+    judges_per_match: u8 = 1
+    matches_per_team: u8 = 3
+    search_iters: u64 = 2500
     seed: u64 = 123456789
     gen_count: u64 = 0
-    // Initial pairings from the Google Sheet "対戦表"
-    aff: [u8; 12] = [1, 3, 4, 7, 1, 6, 0, 2, 5, 7, 3, 2]
-    neg: [u8; 12] = [6, 2, 0, 5, 5, 4, 7, 3, 0, 6, 1, 4]
-    j1: [u8; 12]  = [9, 6, 8, 1, 2, 7, 10, 5, 1, 0, 9, 6]
-    j2: [u8; 12]  = [3, 2, 5, 7, 8, 9, 1, 11, 4, 11, 7, 10]
-    j3: [u8; 12]  = [12, 4, 11, 10, 4, 0, 6, 12, 12, 5, 8, 2]
-    locked: [bool; 12] = [false, false, false, false, false, false, false, false, false, false, false, false]
-    // Active flags from "マスタ"
+    // Initial pairings from the Google Sheet "対戦表" (R1..R3) + R4 preset slots
+    aff: [u8; 16] = [1, 3, 4, 7, 1, 6, 0, 2, 5, 7, 3, 2, 0, 2, 4, 1]
+    neg: [u8; 16] = [6, 2, 0, 5, 5, 4, 7, 3, 0, 6, 1, 4, 3, 5, 6, 7]
+    j1: [u8; 16]  = [9, 6, 8, 1, 2, 7, 10, 5, 1, 0, 9, 6, 4, 7, 10, 1]
+    j2: [u8; 16]  = [3, 2, 5, 7, 8, 9, 1, 11, 4, 11, 7, 10, 5, 8, 11, 2]
+    j3: [u8; 16]  = [12, 4, 11, 10, 4, 0, 6, 12, 12, 5, 8, 2, 6, 9, 12, 6]
+    locked: [bool; 16] = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
+    // Active flags & max round from "マスタ" (9 = 全R, 1..3 = 〜R1..〜R3)
     team_active: [bool; 9] = [true, true, true, true, true, true, true, true, false]
     judge_active: [bool; 13] = [true, true, true, true, true, true, true, true, true, true, true, true, true]
+    judge_max_r: [u8; 13] = [9, 9, 9, 1, 9, 9, 9, 9, 9, 9, 9, 9, 9]
+    // Editable NG rules (initial 2 from Google Sheet: A × 一般A, C × サークルA1)
+    ng_count: u64 = 2
+    ng_judge: [u8; 6] = [0, 2, 1, 4, 5, 6]
+    ng_team: [u8; 6] = [5, 0, 5, 0, 3, 7]
+    ng_active: [bool; 6] = [true, true, false, false, false, false]
     // Constraint modes from "設定": 2=ハード, 1=ソフト, 0=無視
     constraints: [u8; 8] = [2, 2, 2, 2, 1, 2, 1, 1]
 }
 
-fn next_rand(mut seed: u64) -> u64 {
-    // Simple deterministic LCG (wrapping math via explicit mask)
+fn next_rand(seed: u64) -> u64 {
     let x = seed ^ (seed << 13)
     let y = x ^ (x >> 7)
     let z = y ^ (y << 17)
-    seed = if z == 0 { 88172645463325252 } else { z }
-    seed
+    if z == 0 { 88172645463325252 } else { z }
+}
+
+fn active_match_count(s: Model) -> u64 {
+    let cnt = s.matches_per_team.to_u64() * 4
+    if cnt > MAX_MATCHES { MAX_MATCHES } else { cnt }
 }
 
 fn match_round(idx: u64) -> u8 {
@@ -115,9 +127,9 @@ fn judge_of(s: Model, m: u64, slot: u8) -> u8 {
     if slot == 0 { s.j1[m] } else if slot == 1 { s.j2[m] } else { s.j3[m] }
 }
 
-fn is_ng(j: u8, t: u8) -> bool {
-    for k in 0..NG_COUNT {
-        if NG_JUDGES[k] == j && NG_TEAMS[k] == t {
+fn is_ng(s: Model, j: u8, t: u8) -> bool {
+    for k in 0..s.ng_count {
+        if s.ng_active[k] && s.ng_judge[k] == j && s.ng_team[k] == t {
             return true
         }
     }
@@ -128,6 +140,33 @@ fn mode_weight(mode: u8, base: i64) -> i64 {
     if mode == 2 { base * 20 } else if mode == 1 { base } else { 0 }
 }
 
+fn next_active_team(s: Model, cur: u8) -> u8 {
+    for step in 1..=TEAM_COUNT {
+        let cand = (cur.to_u64() + step) % TEAM_COUNT
+        if s.team_active[cand] {
+            return cand.to_u8()
+        }
+    }
+    cur
+}
+
+fn next_active_judge(s: Model, cur: u8) -> u8 {
+    for step in 1..=JUDGE_COUNT {
+        let cand = (cur.to_u64() + step) % JUDGE_COUNT
+        if s.judge_active[cand] {
+            return cand.to_u8()
+        }
+    }
+    cur
+}
+
+fn max_r_label(mr: u8) -> str {
+    if mr == 1 { "〜R1" }
+    else if mr == 2 { "〜R2" }
+    else if mr == 3 { "〜R3" }
+    else { "全R" }
+}
+
 /// 1 試合あたりの違反・ソフトペナルティを計算する。
 fn match_penalty(s: Model, m: u64) -> i64 {
     let p: i64 = 0
@@ -135,6 +174,12 @@ fn match_penalty(s: Model, m: u64) -> i64 {
     let n = s.neg[m]
     let r = match_round(m)
     let jp = s.judges_per_match
+    let mc = active_match_count(s)
+
+    // 不参加チーム・休止ジャッジの割当
+    if (!s.team_active[a.to_u64()] || !s.team_active[n.to_u64()]) && s.constraints[0] > 0 {
+        p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+    }
 
     // 同一カード内でチームが同じ
     if a == n && s.constraints[0] > 0 {
@@ -152,8 +197,11 @@ fn match_penalty(s: Model, m: u64) -> i64 {
     for slot in 0..jp {
         let j = judge_of(s, m, slot)
         let j_aff = JUDGE_AFF[j.to_u64()]
+        if !s.judge_active[j.to_u64()] && s.constraints[0] > 0 {
+            p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+        }
         // 稼働ラウンド外
-        if r > JUDGE_MAX_R[j.to_u64()] && s.constraints[0] > 0 {
+        if r > s.judge_max_r[j.to_u64()] && s.constraints[0] > 0 {
             p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
         }
         // 同門（ジャッジとチーム）
@@ -161,7 +209,7 @@ fn match_penalty(s: Model, m: u64) -> i64 {
             p += mode_weight(s.constraints[1], CONSTRAINT_PENALTIES[1])
         }
         // 固有 NG
-        if (is_ng(j, a) || is_ng(j, n)) && s.constraints[5] > 0 {
+        if (is_ng(s, j, a) || is_ng(s, j, n)) && s.constraints[5] > 0 {
             p += mode_weight(s.constraints[5], CONSTRAINT_PENALTIES[5])
         }
         // 同じ試合内のジャッジ重複
@@ -173,7 +221,7 @@ fn match_penalty(s: Model, m: u64) -> i64 {
     }
 
     // 他の試合との重複・再戦チェック
-    for other in 0..MATCH_COUNT {
+    for other in 0..mc {
         if other == m { continue }
         let oa = s.aff[other]
         let on_t = s.neg[other]
@@ -218,48 +266,94 @@ fn match_penalty(s: Model, m: u64) -> i64 {
     p
 }
 
-fn match_has_hard_violation(s: Model, m: u64) -> bool {
+/// ハード制約違反の理由コード:
+/// 0=OK, 1=重複, 2=R外, 3=NG, 4=同門, 5=再戦, 6=同側J, 7=不参加
+fn match_violation_code(s: Model, m: u64) -> u8 {
     let a = s.aff[m]
     let n = s.neg[m]
     let r = match_round(m)
     let jp = s.judges_per_match
-    if a == n { return true }
+    let mc = active_match_count(s)
+
+    if !s.team_active[a.to_u64()] || !s.team_active[n.to_u64()] { return 7 }
+    if s.constraints[0] == 2 && a == n { return 1 }
+
     let aff_a = TEAM_AFF[a.to_u64()]
     let aff_n = TEAM_AFF[n.to_u64()]
-    if s.constraints[1] == 2 && aff_a != 0 && aff_a == aff_n { return true }
+
     for slot in 0..jp {
         let j = judge_of(s, m, slot)
-        if r > JUDGE_MAX_R[j.to_u64()] { return true }
-        let ja = JUDGE_AFF[j.to_u64()]
-        if s.constraints[1] == 2 && ja != 0 && (ja == aff_a || ja == aff_n) { return true }
-        if s.constraints[5] == 2 && (is_ng(j, a) || is_ng(j, n)) { return true }
+        if !s.judge_active[j.to_u64()] { return 7 }
+        if s.constraints[0] == 2 && r > s.judge_max_r[j.to_u64()] { return 2 }
         for slot2 in (slot + 1)..jp {
-            if j == judge_of(s, m, slot2) { return true }
+            if s.constraints[0] == 2 && j == judge_of(s, m, slot2) { return 1 }
         }
     }
-    for other in 0..MATCH_COUNT {
+
+    for other in 0..mc {
         if other == m { continue }
         let oa = s.aff[other]
         let on_t = s.neg[other]
-        if match_round(other) == r {
-            if a == oa || a == on_t || n == oa || n == on_t { return true }
+        if match_round(other) == r && s.constraints[0] == 2 {
+            if a == oa || a == on_t || n == oa || n == on_t { return 1 }
             for s1 in 0..jp {
                 let j = judge_of(s, m, s1)
                 for s2 in 0..jp {
-                    if j == judge_of(s, other, s2) { return true }
+                    if j == judge_of(s, other, s2) { return 1 }
                 }
             }
-        } else {
-            if s.constraints[2] == 2 && a == oa && n == on_t { return true }
-            if s.constraints[3] == 2 && a == on_t && n == oa { return true }
         }
     }
-    false
+
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        if s.constraints[5] == 2 && (is_ng(s, j, a) || is_ng(s, j, n)) { return 3 }
+    }
+
+    if s.constraints[1] == 2 && aff_a != 0 && aff_a == aff_n { return 4 }
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        let ja = JUDGE_AFF[j.to_u64()]
+        if s.constraints[1] == 2 && ja != 0 && (ja == aff_a || ja == aff_n) { return 4 }
+    }
+
+    for other in 0..mc {
+        if other == m { continue }
+        let oa = s.aff[other]
+        let on_t = s.neg[other]
+        if match_round(other) != r {
+            if s.constraints[2] == 2 && a == oa && n == on_t { return 5 }
+            if s.constraints[3] == 2 && a == on_t && n == oa { return 5 }
+            if s.constraints[4] == 2 {
+                for s1 in 0..jp {
+                    let j = judge_of(s, m, s1)
+                    for s2 in 0..jp {
+                        if j == judge_of(s, other, s2) && (a == oa || n == on_t) {
+                            return 6
+                        }
+                    }
+                }
+            }
+        }
+    }
+    0
+}
+
+fn violation_label(code: u8) -> str {
+    if code == 0 { "OK" }
+    else if code == 1 { "重複" }
+    else if code == 2 { "R外" }
+    else if code == 3 { "NG" }
+    else if code == 4 { "同門" }
+    else if code == 5 { "再戦" }
+    else if code == 6 { "同側J" }
+    else { "不参加" }
 }
 
 fn total_penalty(s: Model) -> i64 {
     let p: i64 = 0
-    for m in 0..MATCH_COUNT {
+    let mc = active_match_count(s)
+    for m in 0..mc {
         p += match_penalty(s, m)
     }
     // サイド均等化
@@ -269,7 +363,7 @@ fn total_penalty(s: Model) -> i64 {
             if !s.team_active[ti] { continue }
             let ac: i64 = 0
             let nc: i64 = 0
-            for m in 0..MATCH_COUNT {
+            for m in 0..mc {
                 if s.aff[m].to_u64() == ti { ac += 1 }
                 if s.neg[m].to_u64() == ti { nc += 1 }
             }
@@ -288,7 +382,7 @@ fn total_penalty(s: Model) -> i64 {
         for ji in 0..JUDGE_COUNT {
             if !s.judge_active[ji] { continue }
             let c: i64 = 0
-            for m in 0..MATCH_COUNT {
+            for m in 0..mc {
                 for slot in 0..jp {
                     if judge_of(s, m, slot).to_u64() == ji { c += 1 }
                 }
@@ -305,8 +399,9 @@ fn total_penalty(s: Model) -> i64 {
 
 fn count_violations(s: Model) -> u64 {
     let c: u64 = 0
-    for m in 0..MATCH_COUNT {
-        if match_has_hard_violation(s, m) { c += 1 }
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if match_violation_code(s, m) != 0 { c += 1 }
     }
     c
 }
@@ -333,10 +428,12 @@ fn optimize(mut s: Model) {
         return ()
     }
 
+    let rounds = s.matches_per_team.to_u64()
+    let mc = active_match_count(s)
+
     // 1. まずロックされていない枠をシャッフル初期化
-    for r in 0..3u64 {
+    for r in 0..rounds {
         let base = r * 4
-        // チームシャッフル
         let pool: [u8; 9] = active_teams
         for i in 0..tc {
             s.seed = next_rand(s.seed)
@@ -355,7 +452,6 @@ fn optimize(mut s: Model) {
                 cursor += 1
             }
         }
-        // ジャッジシャッフル
         let jpool: [u8; 13] = active_judges
         for i in 0..jc {
             s.seed = next_rand(s.seed)
@@ -375,16 +471,16 @@ fn optimize(mut s: Model) {
         }
     }
 
-    // 2. 山登り法（2500 反復）でペナルティ最小化
+    // 2. 山登り法（search_iters 反復）でペナルティ最小化
     let best_p = total_penalty(s)
-    for _iter in 0..2500u64 {
+    for _iter in 0..s.search_iters {
         if best_p == 0 { break }
         s.seed = next_rand(s.seed)
         let move_kind = s.seed % 4
         if move_kind == 0 {
             // 同一ラウンド内の2試合間でチームをスワップ
             s.seed = next_rand(s.seed)
-            let r = s.seed % 3
+            let r = s.seed % rounds
             s.seed = next_rand(s.seed)
             let m1 = r * 4 + (s.seed % 4)
             s.seed = next_rand(s.seed)
@@ -404,7 +500,7 @@ fn optimize(mut s: Model) {
         } else if move_kind == 1 {
             // 1試合の Aff / Neg を反転
             s.seed = next_rand(s.seed)
-            let m = s.seed % MATCH_COUNT
+            let m = s.seed % mc
             if s.locked[m] { continue }
             let oa = s.aff[m]
             let on_t = s.neg[m]
@@ -420,27 +516,31 @@ fn optimize(mut s: Model) {
         } else if move_kind == 2 {
             // 同一ラウンドの2試合間でジャッジをスワップ
             s.seed = next_rand(s.seed)
-            let r = s.seed % 3
+            let r = s.seed % rounds
             s.seed = next_rand(s.seed)
             let m1 = r * 4 + (s.seed % 4)
             s.seed = next_rand(s.seed)
             let m2 = r * 4 + (s.seed % 4)
             if m1 == m2 || s.locked[m1] || s.locked[m2] { continue }
-            let o1 = s.j1[m1]
-            let o2 = s.j1[m2]
-            s.j1[m1] = o2
-            s.j1[m2] = o1
+            s.seed = next_rand(s.seed)
+            let slot = (s.seed % s.judges_per_match.to_u64()).to_u8()
+            let o1 = judge_of(s, m1, slot)
+            let o2 = judge_of(s, m2, slot)
+            if slot == 0 { s.j1[m1] = o2; s.j1[m2] = o1 }
+            else if slot == 1 { s.j2[m1] = o2; s.j2[m2] = o1 }
+            else { s.j3[m1] = o2; s.j3[m2] = o1 }
             let np = total_penalty(s)
             if np <= best_p {
                 best_p = np
             } else {
-                s.j1[m1] = o1
-                s.j1[m2] = o2
+                if slot == 0 { s.j1[m1] = o1; s.j1[m2] = o2 }
+                else if slot == 1 { s.j2[m1] = o1; s.j2[m2] = o2 }
+                else { s.j3[m1] = o1; s.j3[m2] = o2 }
             }
         } else {
             // ジャッジを別の稼働ジャッジに差し替え
             s.seed = next_rand(s.seed)
-            let m = s.seed % MATCH_COUNT
+            let m = s.seed % mc
             if s.locked[m] { continue }
             s.seed = next_rand(s.seed)
             let slot = (s.seed % s.judges_per_match.to_u64()).to_u8()
@@ -463,74 +563,82 @@ fn constraint_mode_label(mode: u8) -> str {
     if mode == 2 { "ハード" } else if mode == 1 { "ソフト" } else { "無視" }
 }
 
+/// 固定幅ラッパー付きボタン（CJK 幅過小見積りによる文字切れを防止）
+fn fixed_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, kind: ui.kit.ButtonKind, disabled: bool, move msg: Msg) {
+    let bs = ui.kit.ButtonStyle { kind: kind, size: .Sm, radius: 6.0, disabled: disabled, fill: true }
+    v.row("bw_${key}", ui.Box { w: .Fixed { pt: w }, h: .Hug }) { mut v =>
+        ui.kit.button(mut v, key, label, bs, .Dark, move msg)
+    }
+}
+
 fn draw_schedule(s: Model, mut v: ui.View<Msg>) {
     let t = ui.Theme.dark()
     let header_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), color: .Some(t.muted) })
+    let muted_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_REGULAR), color: .Some(t.muted) })
     let card = v.style(ui.Style {
         radius: 10.0, corners: .Squircle, bg: .Some(t.surface)
         border_w: 1.0, border: .Some(t.border), clip_children: true
     })
-    let ok_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), color: .Some(t.accent) })
-    let warn_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), color: .Some(ui.Color.rgb(0.98, 0.72, 0.25)) })
-    let cell_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
-    let small_btn = ui.kit.ButtonStyle { kind: .Secondary, size: .Sm, radius: 6.0 }
-    let prim_btn = ui.kit.ButtonStyle { kind: .Primary, size: .Sm, radius: 6.0 }
+    let ok_st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Center), color: .Some(ui.Color.from_rgb(0x4ade80u32, 1.0)) })
+    let warn_st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Center), color: .Some(ui.Color.from_rgb(0xfab840u32, 1.0)) })
+    let badge_ok = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Right), color: .Some(ui.Color.from_rgb(0x4ade80u32, 1.0)) })
+    let badge_warn = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Right), color: .Some(ui.Color.from_rgb(0xfab840u32, 1.0)) })
 
     v.row("sched-bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        ui.kit.button(mut v, "btn-gen", "自動生成（最適化）", prim_btn, .Dark, .AutoGenerate)
-        ui.kit.button(mut v, "btn-reset", "サンプル復元", small_btn, .Dark, .ResetSample)
+        fixed_btn(mut v, "btn-gen", "自動生成（最適化）", 180.0, .Primary, false, .AutoGenerate)
+        fixed_btn(mut v, "btn-reset", "サンプル復元", 136.0, .Secondary, false, .ResetSample)
         v.space()
         let v_cnt = count_violations(s)
-        let status_txt = if v_cnt == 0 { "制約 OK" } else { "警告 ${v_cnt} 件" }
-        let st_style = if v_cnt == 0 { ok_st } else { warn_st }
-        v.text("status-badge", status_txt, st_style)
+        let status_txt = if v_cnt == 0 { "制約 OK" } else { "違反 ${v_cnt} 件" }
+        let st_style = if v_cnt == 0 { badge_ok } else { badge_warn }
+        v.text_box("status-badge", status_txt, .Fixed { pt: 160.0 }, .Hug, st_style)
     }
 
+    v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックすると個別に変更できます（固定中は無効）", .Fill, .Hug, muted_st)
+
+    let mc = active_match_count(s)
     v.col("sched-card", ui.Box { style: card }) { mut v =>
         let hdr_pad = v.style(ui.Style { pad: ui.Insets.xy(10.0, 7.0) })
-        v.row("hdr", ui.Box { gap: 6.0, style: hdr_pad, align: .Center }) { mut v =>
-            v.text("h-r", "枠", header_st)
-            v.space()
-            v.text("h-aff", "Aff", header_st)
-            v.space()
-            v.text("h-neg", "Neg", header_st)
-            v.space()
-            v.text("h-j", "ジャッジ", header_st)
-            v.space()
-            v.text("h-chk", "操作", header_st)
+        v.row("hdr", ui.Box { gap: 8.0, style: hdr_pad, align: .Center }) { mut v =>
+            v.text_box("h-r", "枠", .Fixed { pt: 56.0 }, .Hug, header_st)
+            v.text_box("h-aff", "Aff", .Fixed { pt: 128.0 }, .Hug, header_st)
+            v.text_box("h-neg", "Neg", .Fixed { pt: 128.0 }, .Hug, header_st)
+            v.text_box("h-j", "ジャッジ", .Fixed { pt: 148.0 }, .Hug, header_st)
+            v.text_box("h-chk", "判定", .Fixed { pt: 68.0 }, .Hug, header_st)
+            v.text_box("h-op", "操作", .Fixed { pt: 168.0 }, .Hug, header_st)
         }
-        for m in 0..MATCH_COUNT {
+        for m in 0..mc {
             ui.kit.divider_h(mut v, "sd${m}", .Dark)
             let row_pad = v.style(ui.Style { pad: ui.Insets.xy(10.0, 5.0) })
             let r_num = match_round(m)
             let rm_num = match_room(m)
-            let j_txt = if s.judges_per_match == 1 {
-                JUDGE_NAMES[s.j1[m].to_u64()]
-            } else if s.judges_per_match == 2 {
-                "${JUDGE_NAMES[s.j1[m].to_u64()]}, ${JUDGE_NAMES[s.j2[m].to_u64()]}"
-            } else {
-                "${JUDGE_NAMES[s.j1[m].to_u64()]}, ${JUDGE_NAMES[s.j2[m].to_u64()]}, ${JUDGE_NAMES[s.j3[m].to_u64()]}"
-            }
-            let bad = match_has_hard_violation(s, m)
-            let mark = if bad { "!" } else { "OK" }
-            let mark_st = if bad { warn_st } else { ok_st }
-            let lock_lbl = if s.locked[m] { "固定" } else { "鍵" }
+            let v_code = match_violation_code(s, m)
+            let mark = violation_label(v_code)
+            let mark_st = if v_code != 0 { warn_st } else { ok_st }
+            let lock_lbl = if s.locked[m] { "固定中" } else { "固定" }
             let lock_kind: ui.kit.ButtonKind = if s.locked[m] { .Primary } else { .Secondary }
-            let lock_btn = ui.kit.ButtonStyle { kind: lock_kind, size: .Sm, radius: 5.0 }
-            let swap_btn = ui.kit.ButtonStyle { kind: .Secondary, size: .Sm, radius: 5.0 }
 
-            v.row("mr${m}", ui.Box { gap: 6.0, style: row_pad, align: .Center }) { mut v =>
-                v.text("rk${m}", "R${r_num}-${rm_num}", header_st)
-                v.space()
-                v.text("af${m}", TEAM_NAMES[s.aff[m].to_u64()], cell_st)
-                v.space()
-                v.text("ng${m}", TEAM_NAMES[s.neg[m].to_u64()], cell_st)
-                v.space()
-                v.text("jg${m}", j_txt, cell_st)
-                v.space()
-                v.text("mk${m}", mark, mark_st)
-                ui.kit.button(mut v, "sw${m}", "反転", swap_btn, .Dark, .SwapSides(m))
-                ui.kit.button(mut v, "lk${m}", lock_lbl, lock_btn, .Dark, .ToggleLock(m))
+            v.row("mr${m}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
+                v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 56.0 }, .Hug, header_st)
+                fixed_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 128.0, .Secondary, s.locked[m], .CycleAff(m))
+                fixed_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 128.0, .Secondary, s.locked[m], .CycleNeg(m))
+                v.row("jbox${m}", ui.Box { w: .Fixed { pt: 148.0 }, gap: 4.0, align: .Center }) { mut v =>
+                    if s.judges_per_match == 1 {
+                        fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 148.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
+                    } else if s.judges_per_match == 2 {
+                        fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 72.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
+                        fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 72.0, .Secondary, s.locked[m], .CycleJudge(m, 1))
+                    } else {
+                        fixed_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 46.0, .Secondary, s.locked[m], .CycleJudge(m, 0))
+                        fixed_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 46.0, .Secondary, s.locked[m], .CycleJudge(m, 1))
+                        fixed_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 46.0, .Secondary, s.locked[m], .CycleJudge(m, 2))
+                    }
+                }
+                v.text_box("mk${m}", mark, .Fixed { pt: 68.0 }, .Hug, mark_st)
+                v.row("op${m}", ui.Box { w: .Fixed { pt: 168.0 }, gap: 8.0, align: .Center }) { mut v =>
+                    fixed_btn(mut v, "sw${m}", "反転", 78.0, .Secondary, s.locked[m], .SwapSides(m))
+                    fixed_btn(mut v, "lk${m}", lock_lbl, 78.0, lock_kind, false, .ToggleLock(m))
+                }
             }
         }
     }
@@ -544,17 +652,21 @@ fn draw_stats(s: Model, mut v: ui.View<Msg>) {
         border_w: 1.0, border: .Some(t.border), clip_children: true
     })
     let cell_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
+    let cell_right = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Right) })
     let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+    let mc = active_match_count(s)
 
-    v.text("st-t-title", "チーム別集計（試合数・Aff / Neg 差）", sec_st)
+    v.text_box("st-t-title", "チーム別集計（試合数・Aff / Neg 差）", .Fill, .Hug, sec_st)
     v.col("st-teams", ui.Box { style: card }) { mut v =>
         let pad = v.style(ui.Style { pad: ui.Insets.xy(12.0, 6.0) })
+        let shown_t: u64 = 0
         for ti in 0..TEAM_COUNT {
             if !s.team_active[ti] { continue }
-            if ti > 0 { ui.kit.divider_h(mut v, "std${ti}", .Dark) }
+            if shown_t > 0 { ui.kit.divider_h(mut v, "std${ti}", .Dark) }
+            shown_t += 1
             let ac: i64 = 0
             let nc: i64 = 0
-            for m in 0..MATCH_COUNT {
+            for m in 0..mc {
                 if s.aff[m].to_u64() == ti { ac += 1 }
                 if s.neg[m].to_u64() == ti { nc += 1 }
             }
@@ -562,33 +674,35 @@ fn draw_stats(s: Model, mut v: ui.View<Msg>) {
             let diff = ac - nc
             let diff_txt = if diff > 0 { "+${diff}" } else { "${diff}" }
             v.row("str${ti}", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text("tn${ti}", TEAM_NAMES[ti], cell_st)
-                v.text("ta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], header_st)
+                v.text_box("tn${ti}", TEAM_NAMES[ti], .Fixed { pt: 160.0 }, .Hug, cell_st)
+                v.text_box("ta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], .Fixed { pt: 140.0 }, .Hug, header_st)
                 v.space()
-                v.text("tt${ti}", "計${total} (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", cell_st)
+                v.text_box("tt${ti}", "計${total} (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", .Fixed { pt: 280.0 }, .Hug, cell_right)
             }
         }
     }
 
-    v.text("st-j-title", "ジャッジ別担当回数", sec_st)
+    v.text_box("st-j-title", "ジャッジ別担当回数", .Fill, .Hug, sec_st)
     v.col("st-judges", ui.Box { style: card }) { mut v =>
-        let pad = v.style(ui.Style { pad: ui.Insets.xy(12.0, 5.0) })
+        let pad = v.style(ui.Style { pad: ui.Insets.xy(12.0, 6.0) })
         let jp = s.judges_per_match
+        let shown_j: u64 = 0
         for ji in 0..JUDGE_COUNT {
             if !s.judge_active[ji] { continue }
-            if ji > 0 { ui.kit.divider_h(mut v, "sjd${ji}", .Dark) }
+            if shown_j > 0 { ui.kit.divider_h(mut v, "sjd${ji}", .Dark) }
+            shown_j += 1
             let cnt: u64 = 0
-            for m in 0..MATCH_COUNT {
+            for m in 0..mc {
                 for slot in 0..jp {
                     if judge_of(s, m, slot).to_u64() == ji { cnt += 1 }
                 }
             }
-            let win_txt = if JUDGE_MAX_R[ji] < 9 { " (〜R${JUDGE_MAX_R[ji]})" } else { "" }
+            let win_txt = max_r_label(s.judge_max_r[ji])
             v.row("sjr${ji}", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text("jn${ji}", "ジャッジ ${JUDGE_NAMES[ji]}${win_txt}", cell_st)
-                v.text("ja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], header_st)
+                v.text_box("jn${ji}", "ジャッジ ${JUDGE_NAMES[ji]} (${win_txt})", .Fixed { pt: 200.0 }, .Hug, cell_st)
+                v.text_box("ja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], .Fixed { pt: 140.0 }, .Hug, header_st)
                 v.space()
-                v.text("jc${ji}", "${cnt} 回", cell_st)
+                v.text_box("jc${ji}", "${cnt} 回", .Fixed { pt: 100.0 }, .Hug, cell_right)
             }
         }
     }
@@ -597,38 +711,80 @@ fn draw_stats(s: Model, mut v: ui.View<Msg>) {
 fn draw_master(s: Model, mut v: ui.View<Msg>) {
     let t = ui.Theme.dark()
     let muted = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(t.muted) })
+    let muted_c = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Center), color: .Some(t.muted) })
     let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
+    let cell_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
     let card = v.style(ui.Style {
         radius: 10.0, corners: .Squircle, bg: .Some(t.surface)
         border_w: 1.0, border: .Some(t.border), clip_children: true
     })
+    let row_pad = v.style(ui.Style { pad: ui.Insets.xy(12.0, 5.0) })
 
-    v.text("ms-t", "参加チーム（ON/OFFで切替）", sec_st)
+    v.text_box("ms-t", "参加チーム（ON / OFF 切替）", .Fill, .Hug, sec_st)
     v.col("ms-teams", ui.Box { style: card }) { mut v =>
         for ti in 0..TEAM_COUNT {
             if ti > 0 { ui.kit.divider_h(mut v, "mtd${ti}", .Dark) }
-            let lbl = "${TEAM_NAMES[ti]}  (${AFF_NAMES[TEAM_AFF[ti].to_u64()]})"
-            ui.kit.switch(mut v, "mt${ti}", lbl, s.team_active[ti], .ToggleTeam(ti), .Dark)
+            let on_lbl = if s.team_active[ti] { "参加 ON" } else { "不参加" }
+            let on_kind: ui.kit.ButtonKind = if s.team_active[ti] { .Primary } else { .Secondary }
+            v.row("mtr${ti}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
+                v.text_box("mtn${ti}", TEAM_NAMES[ti], .Fixed { pt: 160.0 }, .Hug, cell_st)
+                v.text_box("mta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], .Fixed { pt: 140.0 }, .Hug, muted)
+                v.space()
+                fixed_btn(mut v, "mt${ti}", on_lbl, 112.0, on_kind, false, .ToggleTeam(ti))
+            }
         }
     }
 
-    v.text("ms-j", "稼働ジャッジ", sec_st)
+    v.text_box("ms-j", "稼働ジャッジ（参加可能ラウンド・ON / OFF 切替）", .Fill, .Hug, sec_st)
     v.col("ms-judges", ui.Box { style: card }) { mut v =>
         for ji in 0..JUDGE_COUNT {
             if ji > 0 { ui.kit.divider_h(mut v, "mjd${ji}", .Dark) }
-            let win_txt = if JUDGE_MAX_R[ji] < 9 { " / 〜R${JUDGE_MAX_R[ji]}" } else { "" }
-            let lbl = "${JUDGE_NAMES[ji]}  (${AFF_NAMES[JUDGE_AFF[ji].to_u64()]}${win_txt})"
-            ui.kit.switch(mut v, "mj${ji}", lbl, s.judge_active[ji], .ToggleJudge(ji), .Dark)
+            let mr = s.judge_max_r[ji]
+            let mr_kind: ui.kit.ButtonKind = if mr < 9 { .Primary } else { .Secondary }
+            let on_lbl = if s.judge_active[ji] { "稼働 ON" } else { "休止" }
+            let on_kind: ui.kit.ButtonKind = if s.judge_active[ji] { .Primary } else { .Secondary }
+            v.row("mjr${ji}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
+                v.text_box("mjn${ji}", "ジャッジ ${JUDGE_NAMES[ji]}", .Fixed { pt: 120.0 }, .Hug, cell_st)
+                v.text_box("mja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], .Fixed { pt: 140.0 }, .Hug, muted)
+                v.space()
+                fixed_btn(mut v, "mjmr${ji}", max_r_label(mr), 92.0, mr_kind, false, .CycleJudgeMaxR(ji))
+                fixed_btn(mut v, "mj${ji}", on_lbl, 112.0, on_kind, false, .ToggleJudge(ji))
+            }
         }
     }
 
-    v.text("ms-ng", "固有NGルール: ${NG_LABELS[0]} / ${NG_LABELS[1]}", muted)
+    v.row("ms-ng-hdr", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+        v.text_box("ms-ng-h", "固有 NG ルール（ジャッジ × チームをクリック変更）", .Fixed { pt: 480.0 }, .Hug, sec_st)
+        v.space()
+        fixed_btn(mut v, "ng-add", "+ NG追加", 120.0, .Secondary, s.ng_count >= MAX_NG, .AddNg)
+    }
+    v.col("ms-ng-card", ui.Box { style: card }) { mut v =>
+        if s.ng_count == 0 {
+            v.row("ng-empty-r", ui.Box { style: row_pad }) { mut v =>
+                v.text_box("ng-empty", "NG ルールなし（「+ NG追加」で追加できます）", .Fill, .Hug, muted)
+            }
+        } else {
+            for k in 0..s.ng_count {
+                if k > 0 { ui.kit.divider_h(mut v, "ngd${k}", .Dark) }
+                let ng_lbl = if s.ng_active[k] { "有効" } else { "無効" }
+                let ng_kind: ui.kit.ButtonKind = if s.ng_active[k] { .Primary } else { .Secondary }
+                v.row("ngr${k}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
+                    fixed_btn(mut v, "ngt${k}", ng_lbl, 76.0, ng_kind, false, .ToggleNg(k))
+                    fixed_btn(mut v, "ngj${k}", "ジャッジ ${JUDGE_NAMES[s.ng_judge[k].to_u64()]}", 132.0, .Secondary, false, .CycleNgJudge(k))
+                    v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                    fixed_btn(mut v, "ngtm${k}", TEAM_NAMES[s.ng_team[k].to_u64()], 148.0, .Secondary, false, .CycleNgTeam(k))
+                    v.space()
+                    fixed_btn(mut v, "ngrm${k}", "削除", 76.0, .Danger, false, .RemoveNg(k))
+                }
+            }
+        }
+    }
 }
 
 fn draw_settings(s: Model, mut v: ui.View<Msg>) {
     let t = ui.Theme.dark()
     let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD) })
-    let muted = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(t.muted) })
+    let muted_r = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Right), color: .Some(t.muted) })
     let card = v.style(ui.Style {
         radius: 10.0, corners: .Squircle, bg: .Some(t.surface)
         border_w: 1.0, border: .Some(t.border), clip_children: true
@@ -636,27 +792,49 @@ fn draw_settings(s: Model, mut v: ui.View<Msg>) {
     let cell_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR) })
     let pad = v.style(ui.Style { pad: ui.Insets.xy(12.0, 8.0) })
 
-    v.text("set-j", "1試合あたりの審判人数", sec_st)
-    v.row("set-jp", ui.Box { gap: 8.0 }) { mut v =>
-        for cnt in 1..=3u8 {
-            let k: ui.kit.ButtonKind = if s.judges_per_match == cnt { .Primary } else { .Secondary }
-            let b = ui.kit.ButtonStyle { kind: k, size: .Sm, radius: 6.0 }
-            ui.kit.button(mut v, "jp${cnt}", "${cnt} 人", b, .Dark, .SetJudgesPerMatch(cnt))
+    v.text_box("set-p-title", "予選・最適化パラメータ", .Fill, .Hug, sec_st)
+    v.col("set-params", ui.Box { style: card }) { mut v =>
+        v.row("set-jp", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+            v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fixed { pt: 280.0 }, .Hug, cell_st)
+            v.space()
+            for cnt in 1..=3u8 {
+                let k: ui.kit.ButtonKind = if s.judges_per_match == cnt { .Primary } else { .Secondary }
+                fixed_btn(mut v, "jp${cnt}", "${cnt} 人", 84.0, k, false, .SetJudgesPerMatch(cnt))
+            }
+        }
+        ui.kit.divider_h(mut v, "sp-d1", .Dark)
+        v.row("set-mp", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+            v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fixed { pt: 280.0 }, .Hug, cell_st)
+            v.space()
+            for mc in 2..=4u8 {
+                let k: ui.kit.ButtonKind = if s.matches_per_team == mc { .Primary } else { .Secondary }
+                fixed_btn(mut v, "mp${mc}", "${mc} 試合", 92.0, k, false, .SetMatchesPerTeam(mc))
+            }
+        }
+        ui.kit.divider_h(mut v, "sp-d2", .Dark)
+        v.row("set-it", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+            v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fixed { pt: 280.0 }, .Hug, cell_st)
+            v.space()
+            let k1: ui.kit.ButtonKind = if s.search_iters == 1000 { .Primary } else { .Secondary }
+            let k2: ui.kit.ButtonKind = if s.search_iters == 2500 { .Primary } else { .Secondary }
+            let k3: ui.kit.ButtonKind = if s.search_iters == 5000 { .Primary } else { .Secondary }
+            fixed_btn(mut v, "it1000", "1000 回", 92.0, k1, false, .SetSearchIters(1000))
+            fixed_btn(mut v, "it2500", "2500 回", 92.0, k2, false, .SetSearchIters(2500))
+            fixed_btn(mut v, "it5000", "5000 回", 92.0, k3, false, .SetSearchIters(5000))
         }
     }
 
-    v.text("set-c", "制約ルール（クリックで ハード / ソフト / 無視 を切替）", sec_st)
+    v.text_box("set-c", "制約ルール（クリックで ハード / ソフト / 無視 を切替）", .Fill, .Hug, sec_st)
     v.col("set-card", ui.Box { style: card }) { mut v =>
         for ci in 0..CONSTRAINT_COUNT {
             if ci > 0 { ui.kit.divider_h(mut v, "cd${ci}", .Dark) }
             let mode = s.constraints[ci]
             let mk: ui.kit.ButtonKind = if mode == 2 { .Primary } else { .Secondary }
-            let mb = ui.kit.ButtonStyle { kind: mk, size: .Sm, radius: 6.0 }
             v.row("cr${ci}", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text("cl${ci}", CONSTRAINT_LABELS[ci], cell_st)
+                v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fixed { pt: 440.0 }, .Hug, cell_st)
                 v.space()
-                v.text("cp${ci}", "p:${CONSTRAINT_PENALTIES[ci]}", muted)
-                ui.kit.button(mut v, "cm${ci}", constraint_mode_label(mode), mb, .Dark, .CycleConstraint(ci))
+                v.text_box("cp${ci}", "p:${CONSTRAINT_PENALTIES[ci]}", .Fixed { pt: 90.0 }, .Hug, muted_r)
+                fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 104.0, mk, false, .CycleConstraint(ci))
             }
         }
     }
@@ -672,49 +850,52 @@ fn draw_guide(mut v: ui.View<Msg>) {
     let body = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(t.muted) })
 
     v.col("guide-card", ui.Box { gap: 10.0, style: card }) { mut v =>
-        v.text("g1", "1. マスタと設定の確認", h)
-        v.text("g1b", "参加チーム・稼働ジャッジ（DはR1まで）・制約モードを調整できます。", body)
-        v.text("g2", "2. 自動生成（最適化）", h)
-        v.text("g2b", "「自動生成（最適化）」を押すと、固定（ロック）以外の枠を Blood Wasm 上で再探索します。", body)
-        v.text("g3", "3. 手動微調整 & リアルタイム集計", h)
-        v.text("g3b", "各行の「反転」で Aff/Neg 入れ替え、「鍵」で固定。集計・制約チェックは即時に更新されます。", body)
-        v.text("g4", "4. ベースデータ", h)
-        v.text("g4b", "Google スプレッドシート「ディベート対戦表作成ツール」の初期データをそのまま収録しています。", body)
+        v.text_box("g1", "1. マスタと設定の確認", .Fill, .Hug, h)
+        v.text_box("g1b", "参加チーム・稼働ジャッジの ON/OFF、参加可能ラウンド、固有 NG ルールを編集できます。", .Fill, .Hug, body)
+        v.text_box("g2", "2. 自動生成（最適化）", .Fill, .Hug, h)
+        v.text_box("g2b", "「自動生成（最適化）」を押すと、固定以外の枠を Blood Wasm 上で再探索します。", .Fill, .Hug, body)
+        v.text_box("g3", "3. 手動微調整 & リアルタイム集計", .Fill, .Hug, h)
+        v.text_box("g3b", "各行の Aff / Neg / ジャッジをクリックで個別変更、「反転」で入替、「固定」でロックできます。", .Fill, .Hug, body)
+        v.text_box("g4", "4. 予選・制約パラメータ", .Fill, .Hug, h)
+        v.text_box("g4b", "設定タブで審判人数（1〜3人）・試合数（2〜4試合）・探索ループ回数・制約8種を調整できます。", .Fill, .Hug, body)
+        v.text_box("g5", "5. ベースデータ", .Fill, .Hug, h)
+        v.text_box("g5b", "Google スプレッドシート「ディベート対戦表作成ツール」の初期データを収録しています。", .Fill, .Hug, body)
     }
 }
 
 pub fn draw(s: Model, mut v: ui.View<Msg>) {
     let t = ui.Theme.dark()
-    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(20.0) })
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(16.0) })
     let title = v.style(ui.Style { font: ui.Font.sized(19.0, ui.FACE_SEMIBOLD) })
-    let muted = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(t.muted) })
+    let score_st = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Right), color: .Some(t.muted) })
 
     let p = total_penalty(s)
     let v_cnt = count_violations(s)
 
-    v.col("root", ui.Box { h: .Fill, gap: 14.0, style: root }) { mut v =>
+    v.col("root", ui.Box { h: .Fill, gap: 12.0, style: root }) { mut v =>
         v.row("top", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-            v.text("title", "ディベート対戦表作成ツール", title)
+            v.text_box("title", "ディベート対戦表作成ツール", .Fixed { pt: 360.0 }, .Hug, title)
             v.space()
-            v.text("score", "ペナルティ ${p} / 違反 ${v_cnt} / 生成 ${s.gen_count}回", muted)
+            v.text_box("score", "ペナルティ ${p} / 違反 ${v_cnt}件 / 生成 ${s.gen_count}回", .Fixed { pt: 380.0 }, .Hug, score_st)
         }
-        v.row("tabs", ui.Box { gap: 6.0 }) { mut v =>
+        v.row("tabs", ui.Box { gap: 8.0 }) { mut v =>
             for ti in 0..5u8 {
                 let kind: ui.kit.ButtonKind = if s.tab == ti { .Primary } else { .Secondary }
-                let bs = ui.kit.ButtonStyle { kind: kind, size: .Sm, radius: 6.0 }
-                ui.kit.button(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], bs, .Dark, .SetTab(ti))
+                fixed_btn(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], 116.0, kind, false, .SetTab(ti))
             }
         }
-        if s.tab == 0 {
-            draw_schedule(s, mut v)
-        } else if s.tab == 1 {
-            draw_stats(s, mut v)
-        } else if s.tab == 2 {
-            draw_master(s, mut v)
-        } else if s.tab == 3 {
-            draw_settings(s, mut v)
-        } else {
-            draw_guide(mut v)
+        v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+            if s.tab == 0 {
+                draw_schedule(s, mut v)
+            } else if s.tab == 1 {
+                draw_stats(s, mut v)
+            } else if s.tab == 2 {
+                draw_master(s, mut v)
+            } else if s.tab == 3 {
+                draw_settings(s, mut v)
+            } else {
+                draw_guide(mut v)
+            }
         }
     }
 }
@@ -730,18 +911,76 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         }
         .ToggleLock(m) => s.locked[m] = !s.locked[m]
         .SwapSides(m) => {
-            let a = s.aff[m]
-            let n = s.neg[m]
-            s.aff[m] = n
-            s.neg[m] = a
+            if !s.locked[m] {
+                let a = s.aff[m]
+                let n = s.neg[m]
+                s.aff[m] = n
+                s.neg[m] = a
+            }
+        }
+        .CycleAff(m) => {
+            if !s.locked[m] {
+                s.aff[m] = next_active_team(s, s.aff[m])
+            }
+        }
+        .CycleNeg(m) => {
+            if !s.locked[m] {
+                s.neg[m] = next_active_team(s, s.neg[m])
+            }
+        }
+        .CycleJudge(m, slot) => {
+            if !s.locked[m] {
+                if slot == 0 { s.j1[m] = next_active_judge(s, s.j1[m]) }
+                else if slot == 1 { s.j2[m] = next_active_judge(s, s.j2[m]) }
+                else { s.j3[m] = next_active_judge(s, s.j3[m]) }
+            }
         }
         .ToggleTeam(ti) => s.team_active[ti] = !s.team_active[ti]
         .ToggleJudge(ji) => s.judge_active[ji] = !s.judge_active[ji]
+        .CycleJudgeMaxR(ji) => {
+            let cur = s.judge_max_r[ji]
+            s.judge_max_r[ji] = if cur == 9 { 1 } else if cur == 1 { 2 } else if cur == 2 { 3 } else { 9 }
+        }
+        .ToggleNg(k) => {
+            if k < s.ng_count { s.ng_active[k] = !s.ng_active[k] }
+        }
+        .CycleNgJudge(k) => {
+            if k < s.ng_count {
+                s.ng_judge[k] = ((s.ng_judge[k].to_u64() + 1) % JUDGE_COUNT).to_u8()
+            }
+        }
+        .CycleNgTeam(k) => {
+            if k < s.ng_count {
+                s.ng_team[k] = ((s.ng_team[k].to_u64() + 1) % TEAM_COUNT).to_u8()
+            }
+        }
+        .AddNg => {
+            if s.ng_count < MAX_NG {
+                let idx = s.ng_count
+                s.ng_judge[idx] = (idx % JUDGE_COUNT).to_u8()
+                s.ng_team[idx] = ((idx + 3) % TEAM_COUNT).to_u8()
+                s.ng_active[idx] = true
+                s.ng_count += 1
+            }
+        }
+        .RemoveNg(k) => {
+            if k < s.ng_count {
+                for i in k..(s.ng_count - 1) {
+                    s.ng_judge[i] = s.ng_judge[i + 1]
+                    s.ng_team[i] = s.ng_team[i + 1]
+                    s.ng_active[i] = s.ng_active[i + 1]
+                }
+                s.ng_count -= 1
+                s.ng_active[s.ng_count] = false
+            }
+        }
         .CycleConstraint(ci) => {
             let cur = s.constraints[ci]
             s.constraints[ci] = if cur == 0 { 2 } else { cur - 1 }
         }
         .SetJudgesPerMatch(n) => s.judges_per_match = n
+        .SetMatchesPerTeam(n) => s.matches_per_team = n
+        .SetSearchIters(n) => s.search_iters = n
     }
     move cmds
 }

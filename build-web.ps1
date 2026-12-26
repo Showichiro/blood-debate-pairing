@@ -2,7 +2,7 @@
     [string]$BloodRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood'),
     [string]$ViewFile = (Join-Path $PSScriptRoot 'view_web.blood'),
     [string]$OutDir = (Join-Path $PSScriptRoot 'docs'),
-    [int]$Height = 580
+    [int]$Height = 720
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,7 +50,7 @@ Copy-Item -Force $ViewFile (Join-Path $OutDir 'view.txt')
 $html = [System.IO.File]::ReadAllText((Join-Path $BloodRoot 'tools\ui-preview\index.html'))
 $html = ($html -split "`n" | Where-Object { $_ -notmatch 'data-example' }) -join "`n"
 $html = $html -replace 'data-height="134"', "data-height=`"$Height`""
-$html = $html -replace 'width:min\(100%,488px\)', 'width:min(100%,760px)'
+$html = $html -replace 'width:min\(100%,488px\)', 'width:min(100%,860px)'
 $html = $html -replace '<title>.*?</title>', '<title>ディベート対戦表作成ツール · Blood Wasm</title>'
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'index.html'), $html, (New-Object System.Text.UTF8Encoding($false)))
 
