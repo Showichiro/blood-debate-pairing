@@ -193,6 +193,41 @@ export async function openWindow(bytes, width, height, reduced) {
 
   return {
     get dead() { return dead },
+    tabulaRead(exportName) {
+      const fn = e[exportName]
+      if (typeof fn !== 'function') throw Error('Missing Wasm export ' + exportName)
+      return guard(() => {
+        let need = 4096
+        for (let attempt = 0; attempt < 8; attempt++) {
+          ensurePlane(planes.input, need)
+          const cap = planes.input.cap
+          const n = fn(handle, planes.input.ptr, cap) >>> 0
+          if (n > 0 && n <= cap) {
+            return decoder.decode(new Uint8Array(e.memory.buffer, planes.input.ptr, n))
+          }
+          const grown = cap * 2
+          if (!Number.isSafeInteger(grown) || grown > 0x7fffffff) break
+          need = grown
+        }
+        return ''
+      })
+    },
+    tabulaImport(text) {
+      if (typeof text !== 'string' || typeof e.import_state_json !== 'function') return false
+      let body = text
+      if (body.charCodeAt(0) === 0xFEFF) body = body.slice(1)
+      const payload = encoder.encode(body)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.import_state_json(handle, planes.input.ptr, payload.length)
+      })
+    },
+    tabulaSetViewer(enabled) {
+      if (typeof e.set_viewer_mode !== 'function') return false
+      return guard(() => !!e.set_viewer_mode(handle, enabled ? 1 : 0))
+    },
     edit(now, id, command, anchor, caret, data = '', basis = undefined) {
       const payload = encoder.encode(data)
       if (payload.length > MAX_EDIT_BYTES) return false

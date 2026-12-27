@@ -25,8 +25,21 @@ if (-not (Test-Path (Join-Path $stage 'pkg\ui\ui.blood'))) {
     }
     $workspace = 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/preview"] }' + "`n"
     [System.IO.File]::WriteAllText((Join-Path $stage 'workspace.blood'), $workspace, (New-Object System.Text.UTF8Encoding($false)))
-    Copy-Item -Force (Join-Path $BloodRoot 'tools\ui-preview\frame.blood') (Join-Path $stage 'pkg\preview\frame.blood')
+    Copy-Item -Force (Join-Path $PSScriptRoot 'frame.blood') (Join-Path $stage 'pkg\preview\frame.blood')
     Copy-Item -Force (Join-Path $BloodRoot 'tools\ui-preview\package.blood') (Join-Path $stage 'pkg\preview\package.blood')
+}
+
+# Always refresh the app frame (staged std/ui may be reused) and admit the I/O exports.
+Copy-Item -Force (Join-Path $PSScriptRoot 'frame.blood') (Join-Path $stage 'pkg\preview\frame.blood')
+$pkgPath = Join-Path $stage 'pkg\preview\package.blood'
+$pkgText = [System.IO.File]::ReadAllText($pkgPath)
+$pkgOld = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*"] }'
+$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode"] }'
+if ($pkgText.Contains($pkgOld)) {
+    $utf8Early = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgOld, $pkgNew), $utf8Early)
+} elseif (-not $pkgText.Contains('"export_state_json"')) {
+    throw "preview package.blood FFI symbol list is not in a recognized form"
 }
 
 Copy-Item -Force $ViewFile (Join-Path $stage 'pkg\preview\view.blood')
@@ -122,6 +135,189 @@ $hostJs = Patch-Text $hostJs `
     "from './render.js?v=$assetVer'" `
     'host.js cache-bust render.js'
 
+$hostJs = Patch-Text $hostJs `
+    "from './window.js'" `
+    "from './window.js?v=$assetVer'" `
+    'host.js cache-bust window.js'
+
+$winPath = Join-Path $OutDir 'window.js'
+$winJs = [System.IO.File]::ReadAllText($winPath)
+$winJs = Patch-Text $winJs `
+    "    get dead() { return dead },`n    edit(now, id, command, anchor, caret, data = '', basis = undefined) {" `
+    @"
+    get dead() { return dead },
+    tabulaRead(exportName) {
+      const fn = e[exportName]
+      if (typeof fn !== 'function') throw Error('Missing Wasm export ' + exportName)
+      return guard(() => {
+        let need = 4096
+        for (let attempt = 0; attempt < 8; attempt++) {
+          ensurePlane(planes.input, need)
+          const cap = planes.input.cap
+          const n = fn(handle, planes.input.ptr, cap) >>> 0
+          if (n > 0 && n <= cap) {
+            return decoder.decode(new Uint8Array(e.memory.buffer, planes.input.ptr, n))
+          }
+          const grown = cap * 2
+          if (!Number.isSafeInteger(grown) || grown > 0x7fffffff) break
+          need = grown
+        }
+        return ''
+      })
+    },
+    tabulaImport(text) {
+      if (typeof text !== 'string' || typeof e.import_state_json !== 'function') return false
+      let body = text
+      if (body.charCodeAt(0) === 0xFEFF) body = body.slice(1)
+      const payload = encoder.encode(body)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.import_state_json(handle, planes.input.ptr, payload.length)
+      })
+    },
+    tabulaSetViewer(enabled) {
+      if (typeof e.set_viewer_mode !== 'function') return false
+      return guard(() => !!e.set_viewer_mode(handle, enabled ? 1 : 0))
+    },
+    edit(now, id, command, anchor, caret, data = '', basis = undefined) {
+"@ `
+    'window.js tabula io exports'
+
+[System.IO.File]::WriteAllText($winPath, $winJs, $utf8NoBom)
+
+$hostJs = Patch-Text $hostJs `
+    "    if (frame.wakeup.kind === 'now') {" `
+    "    if (type === ev.up || type === ev.key || type === ev.access) {`n      if (typeof ui.tabulaTouch === 'function') ui.tabulaTouch()`n    }`n    if (frame.wakeup.kind === 'now') {" `
+    'host.js debounced autosave hook'
+
+$hostJs = Patch-Text $hostJs `
+    "    if (!showLabels) applyLabelsVis()`n    resize()" `
+    "    if (!showLabels) applyLabelsVis()`n    tabulaInstall(ui, send, cleanups)`n    resize()" `
+    'host.js restore before first paint'
+
+$tabulaJs = @'
+function tabulaInstall(ui, send, cleanups) {
+  const textEl = document.getElementById('io-status-text')
+  const dotEl = document.getElementById('io-dot')
+  let flashTimer = 0
+  const setStatus = (text, on) => {
+    if (textEl) textEl.textContent = text
+    if (dotEl) dotEl.classList.toggle('on', !!on)
+  }
+  const flash = (text, on) => {
+    setStatus(text, on !== false)
+    if (flashTimer) clearTimeout(flashTimer)
+    flashTimer = setTimeout(() => {
+      flashTimer = 0
+      setStatus('自動保存 ON', true)
+    }, 1600)
+  }
+  const persistNow = () => {
+    try {
+      if (!ui || ui.dead) return false
+      const json = ui.tabulaRead('export_state_json')
+      if (!json) return false
+      localStorage.setItem('tabula_state_v1', json)
+      return true
+    } catch {
+      return false
+    }
+  }
+  let saveTimer = 0
+  ui.tabulaTouch = () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = 0
+      if (persistNow()) flash('保存済み', true)
+      else flash('保存できません', false)
+    }, 400)
+  }
+  cleanups.push(() => {
+    if (saveTimer) clearTimeout(saveTimer)
+    if (flashTimer) clearTimeout(flashTimer)
+    saveTimer = 0
+    flashTimer = 0
+  })
+  try {
+    const saved = localStorage.getItem('tabula_state_v1')
+    if (saved && !ui.tabulaImport(saved)) flash('保存データを読めませんでした', false)
+  } catch {
+    flash('保存データを読めませんでした', false)
+  }
+  try {
+    if (new URLSearchParams(location.search).get('mode') === 'view') ui.tabulaSetViewer(true)
+  } catch {}
+
+  const readOrNull = (name) => {
+    try { return ui.tabulaRead(name) } catch { return '' }
+  }
+  const copyText = async (text, okMsg) => {
+    if (!text) { flash('出力に失敗しました', false); return }
+    try {
+      await navigator.clipboard.writeText(text)
+      flash(okMsg, true)
+    } catch {
+      flash('コピーに失敗しました', false)
+    }
+  }
+  const download = (filename, text, mime, bom) => {
+    if (!text) { flash('出力に失敗しました', false); return }
+    const blob = new Blob([bom ? '\uFEFF' + text : text], { type: mime })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
+  }
+  const on = (id, fn) => {
+    const node = document.getElementById(id)
+    if (!node) return
+    node.addEventListener('click', fn)
+    cleanups.push(() => node.removeEventListener('click', fn))
+  }
+  on('io-copy-text', () => { copyText(readOrNull('export_schedule_text'), 'コピーしました') })
+  on('io-csv', () => { download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true) })
+  on('io-json-save', () => { download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false) })
+  on('io-copy-view', () => { copyText(location.origin + location.pathname + '?mode=view', '閲覧URLをコピーしました') })
+  on('io-json-load', () => {
+    const input = document.getElementById('io-file')
+    if (input) input.click()
+  })
+  const file = document.getElementById('io-file')
+  if (file) {
+    const onFile = () => {
+      const picked = file.files && file.files[0]
+      file.value = ''
+      if (!picked) return
+      const reader = new FileReader()
+      reader.onload = () => {
+        const raw = typeof reader.result === 'string' ? reader.result : ''
+        try {
+          if (!ui.tabulaImport(raw)) { flash('読み込めませんでした', false); return }
+          send()
+          persistNow()
+          flash('読み込みました', true)
+        } catch {
+          flash('読み込めませんでした', false)
+        }
+      }
+      reader.onerror = () => flash('読み込めませんでした', false)
+      reader.readAsText(picked)
+    }
+    file.addEventListener('change', onFile)
+    cleanups.push(() => file.removeEventListener('change', onFile))
+  }
+}
+
+'@
+$hostJs += "`n" + $tabulaJs
+
 [System.IO.File]::WriteAllText($hostPath, $hostJs, $utf8NoBom)
 
 $html = @"
@@ -135,7 +331,16 @@ $html = @"
   :root { color-scheme:dark; font:15px/1.5 system-ui,-apple-system,sans-serif; color:#F4F4F5; background:#09090B }
   body { margin:0; padding:16px; min-height:100svh; display:grid; grid-template-columns:minmax(0,1fr); align-content:start }
   main { width:min(100%,860px); min-width:0; justify-self:center }
-  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 780px); height:min(calc(100dvh - 32px), 780px); min-height:540px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
+  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 96px), 740px); height:min(calc(100dvh - 96px), 740px); min-height:480px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
+  #io { position:relative; margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%; padding:6px 8px; background:#0E0E10; border:1px solid #232329; border-radius:8px; font-size:12px; line-height:1.4; user-select:none; -webkit-user-select:none }
+  #io button { appearance:none; -webkit-appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:4px 8px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  #io button:hover { background:#1E1E24 }
+  #io button:active { background:#26262E }
+  #io button:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
+  #io-file { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0 }
+  #io-status { margin-left:auto; display:inline-flex; align-items:center; gap:6px; color:#A1A1AA; font-size:12px; white-space:nowrap }
+  #io-dot { width:6px; height:6px; border-radius:50%; background:#3F3F46 }
+  #io-dot.on { background:#6EE7B7 }
   canvas,#access,#access-overlay,:is(#access,#access-overlay) button { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
   #back { z-index:1 }
   #labels { z-index:2 }
@@ -153,8 +358,11 @@ $html = @"
   #error { margin:12px 0 0; color:#F87171; font-size:13px; overflow-wrap:anywhere }
   @media(max-width:480px) {
     html, body { height:100svh; height:100dvh; overflow:hidden; overscroll-behavior:none }
-    body { padding:8px; min-height:0 }
-    #surface { height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:420px; border-radius:8px }
+    body { padding:8px; min-height:0; display:flex; align-items:stretch }
+    main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
+    #surface { flex:1 1 auto; height:auto; min-height:0; max-height:none; border-radius:8px }
+    #io { flex:0 0 auto; margin-top:6px }
+    #error { flex:0 0 auto }
   }
 </style>
 <main>
@@ -162,6 +370,15 @@ $html = @"
     <canvas id="back" aria-hidden="true"></canvas>
     <canvas id="labels" aria-hidden="true"></canvas>
     <div id="access"></div>
+  </div>
+  <div id="io" role="toolbar" aria-label="入出力">
+    <button type="button" id="io-copy-text">配布テキストをコピー</button>
+    <button type="button" id="io-csv">CSV出力</button>
+    <button type="button" id="io-json-save">JSON保存</button>
+    <button type="button" id="io-json-load">JSON読込</button>
+    <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+    <button type="button" id="io-copy-view">閲覧URLをコピー</button>
+    <span id="io-status"><span id="io-dot" class="on" aria-hidden="true"></span><span id="io-status-text" aria-live="polite">自動保存 ON</span></span>
   </div>
   <p id="error" role="alert" hidden></p>
 </main>
@@ -174,4 +391,5 @@ $html = @"
 [System.IO.File]::WriteAllText((Join-Path $OutDir '.nojekyll'), "", $utf8NoBom)
 
 Write-Host "Web build complete: $OutDir"
+Write-Host "cache-bust: $assetVer"
 Get-Item (Join-Path $OutDir 'surface.wasm') | Select-Object Name, Length

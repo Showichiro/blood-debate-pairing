@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js'
-import { load, renderer } from './render.js?v=54f7f00b68'
+import { openWindow } from './window.js?v=c61e403cea'
+import { load, renderer } from './render.js?v=c61e403cea'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=54f7f00b68').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=c61e403cea').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -993,6 +993,9 @@ export async function start(opts = {}) {
     setText('counter', `${++serial} · ${state}`)
     setText('stats', `${frame.count} shapes · ${frame.runs.length} labels · ${frame.controls.length} HTML controls`)
     clearSchedule()
+    if (type === ev.up || type === ev.key || type === ev.access) {
+      if (typeof ui.tabulaTouch === 'function') ui.tabulaTouch()
+    }
     if (frame.wakeup.kind === 'now') {
       raf = requestAnimationFrame(() => { raf = 0; send() })
     } else if (frame.wakeup.kind === 'at') {
@@ -1322,6 +1325,7 @@ export async function start(opts = {}) {
     teardown.announce = announcer.announce
     if (!showShapes) applyShapesVis()
     if (!showLabels) applyLabelsVis()
+    tabulaInstall(ui, send, cleanups)
     resize()
     return teardown
   } catch (err) {
@@ -1341,4 +1345,121 @@ function fail(err) {
 
 if (typeof document !== 'undefined' && document.getElementById('surface')) {
   start().catch(fail)
+}
+
+function tabulaInstall(ui, send, cleanups) {
+  const textEl = document.getElementById('io-status-text')
+  const dotEl = document.getElementById('io-dot')
+  let flashTimer = 0
+  const setStatus = (text, on) => {
+    if (textEl) textEl.textContent = text
+    if (dotEl) dotEl.classList.toggle('on', !!on)
+  }
+  const flash = (text, on) => {
+    setStatus(text, on !== false)
+    if (flashTimer) clearTimeout(flashTimer)
+    flashTimer = setTimeout(() => {
+      flashTimer = 0
+      setStatus('自動保存 ON', true)
+    }, 1600)
+  }
+  const persistNow = () => {
+    try {
+      if (!ui || ui.dead) return false
+      const json = ui.tabulaRead('export_state_json')
+      if (!json) return false
+      localStorage.setItem('tabula_state_v1', json)
+      return true
+    } catch {
+      return false
+    }
+  }
+  let saveTimer = 0
+  ui.tabulaTouch = () => {
+    if (saveTimer) clearTimeout(saveTimer)
+    saveTimer = setTimeout(() => {
+      saveTimer = 0
+      if (persistNow()) flash('保存済み', true)
+      else flash('保存できません', false)
+    }, 400)
+  }
+  cleanups.push(() => {
+    if (saveTimer) clearTimeout(saveTimer)
+    if (flashTimer) clearTimeout(flashTimer)
+    saveTimer = 0
+    flashTimer = 0
+  })
+  try {
+    const saved = localStorage.getItem('tabula_state_v1')
+    if (saved && !ui.tabulaImport(saved)) flash('保存データを読めませんでした', false)
+  } catch {
+    flash('保存データを読めませんでした', false)
+  }
+  try {
+    if (new URLSearchParams(location.search).get('mode') === 'view') ui.tabulaSetViewer(true)
+  } catch {}
+
+  const readOrNull = (name) => {
+    try { return ui.tabulaRead(name) } catch { return '' }
+  }
+  const copyText = async (text, okMsg) => {
+    if (!text) { flash('出力に失敗しました', false); return }
+    try {
+      await navigator.clipboard.writeText(text)
+      flash(okMsg, true)
+    } catch {
+      flash('コピーに失敗しました', false)
+    }
+  }
+  const download = (filename, text, mime, bom) => {
+    if (!text) { flash('出力に失敗しました', false); return }
+    const blob = new Blob([bom ? '\uFEFF' + text : text], { type: mime })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1500)
+  }
+  const on = (id, fn) => {
+    const node = document.getElementById(id)
+    if (!node) return
+    node.addEventListener('click', fn)
+    cleanups.push(() => node.removeEventListener('click', fn))
+  }
+  on('io-copy-text', () => { copyText(readOrNull('export_schedule_text'), 'コピーしました') })
+  on('io-csv', () => { download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true) })
+  on('io-json-save', () => { download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false) })
+  on('io-copy-view', () => { copyText(location.origin + location.pathname + '?mode=view', '閲覧URLをコピーしました') })
+  on('io-json-load', () => {
+    const input = document.getElementById('io-file')
+    if (input) input.click()
+  })
+  const file = document.getElementById('io-file')
+  if (file) {
+    const onFile = () => {
+      const picked = file.files && file.files[0]
+      file.value = ''
+      if (!picked) return
+      const reader = new FileReader()
+      reader.onload = () => {
+        const raw = typeof reader.result === 'string' ? reader.result : ''
+        try {
+          if (!ui.tabulaImport(raw)) { flash('読み込めませんでした', false); return }
+          send()
+          persistNow()
+          flash('読み込みました', true)
+        } catch {
+          flash('読み込めませんでした', false)
+        }
+      }
+      reader.onerror = () => flash('読み込めませんでした', false)
+      reader.readAsText(picked)
+    }
+    file.addEventListener('change', onFile)
+    cleanups.push(() => file.removeEventListener('change', onFile))
+  }
 }

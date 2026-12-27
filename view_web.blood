@@ -2570,3 +2570,255 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
     }
     move cmds
 }
+
+// === Phase 3-1: persistence + schedule export (pure Blood; the host owns the browser) ===
+
+const MAX_PERSIST_BYTES: u64 = 65536
+
+@derive(std.Json)
+struct PersistDto {
+    tab: u8
+    viewer_mode: bool
+    judges_per_match: u8
+    rounds: u8
+    search_iters: u64
+    aff: Vec<u8>
+    neg: Vec<u8>
+    j1: Vec<u8>
+    j2: Vec<u8>
+    j3: Vec<u8>
+    locked: Vec<bool>
+    team_active: Vec<bool>
+    judge_active: Vec<bool>
+    judge_max_r: Vec<u8>
+    constraints: Vec<u8>
+    ng_count: u64
+    ng_active: Vec<bool>
+    ng_judge: Vec<u8>
+    ng_team: Vec<u8>
+}
+
+fn write_utf8(text: str, mut out: [u8]) -> u32 {
+    let n = text.len()
+    if n == 0 || n > out.len() || n > 4294967295u64 { return 0u32 }
+    for i in 0..n {
+        out[i] = text.byte(i)
+    }
+    n.to_u32()
+}
+
+fn vec_u8_at(n: u64, at: |u64| -> u8) -> Vec<u8> {
+    let v: Vec<u8> = []
+    for i in 0..n { v.push(at(i)) }
+    v
+}
+
+fn vec_bool_at(n: u64, at: |u64| -> bool) -> Vec<bool> {
+    let v: Vec<bool> = []
+    for i in 0..n { v.push(at(i)) }
+    v
+}
+
+fn model_to_persist(s: Model) -> PersistDto {
+    PersistDto {
+        tab: s.tab
+        viewer_mode: s.viewer_mode
+        judges_per_match: s.judges_per_match
+        rounds: s.matches_per_team
+        search_iters: s.search_iters
+        aff: vec_u8_at(MAX_MATCHES, |i| s.aff[i])
+        neg: vec_u8_at(MAX_MATCHES, |i| s.neg[i])
+        j1: vec_u8_at(MAX_MATCHES, |i| s.j1[i])
+        j2: vec_u8_at(MAX_MATCHES, |i| s.j2[i])
+        j3: vec_u8_at(MAX_MATCHES, |i| s.j3[i])
+        locked: vec_bool_at(MAX_MATCHES, |i| s.locked[i])
+        team_active: vec_bool_at(TEAM_COUNT, |i| s.team_active[i])
+        judge_active: vec_bool_at(JUDGE_COUNT, |i| s.judge_active[i])
+        judge_max_r: vec_u8_at(JUDGE_COUNT, |i| s.judge_max_r[i])
+        constraints: vec_u8_at(CONSTRAINT_COUNT, |i| s.constraints[i])
+        ng_count: s.ng_count
+        ng_active: vec_bool_at(MAX_NG, |i| s.ng_active[i])
+        ng_judge: vec_u8_at(MAX_NG, |i| s.ng_judge[i])
+        ng_team: vec_u8_at(MAX_NG, |i| s.ng_team[i])
+    }
+}
+
+fn decode_persist(data: [u8]) -> Option<PersistDto> {
+    try { .Some(std.json.decode_bytes<PersistDto>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
+}
+
+pub fn export_model_json(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(std.json.encode(model_to_persist(s)), mut out)
+}
+
+// Reject corrupt documents before any write so a bad file cannot trap or half-apply.
+pub fn apply_persist_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_persist(data) else { return false }
+    if p.tab > 3 { return false }
+    if p.judges_per_match < 1 || p.judges_per_match > 3 { return false }
+    if p.rounds < 2 || p.rounds > 4 { return false }
+    if p.search_iters < 1 || p.search_iters > 100000 { return false }
+    if p.ng_count > MAX_NG { return false }
+    if p.aff.len() != MAX_MATCHES || p.neg.len() != MAX_MATCHES { return false }
+    if p.j1.len() != MAX_MATCHES || p.j2.len() != MAX_MATCHES || p.j3.len() != MAX_MATCHES { return false }
+    if p.locked.len() != MAX_MATCHES { return false }
+    if p.team_active.len() != TEAM_COUNT { return false }
+    if p.judge_active.len() != JUDGE_COUNT || p.judge_max_r.len() != JUDGE_COUNT { return false }
+    if p.constraints.len() != CONSTRAINT_COUNT { return false }
+    if p.ng_active.len() != MAX_NG || p.ng_judge.len() != MAX_NG || p.ng_team.len() != MAX_NG { return false }
+    for i in 0..MAX_MATCHES {
+        if p.aff[i].to_u64() >= TEAM_COUNT || p.neg[i].to_u64() >= TEAM_COUNT { return false }
+        if p.j1[i].to_u64() >= JUDGE_COUNT || p.j2[i].to_u64() >= JUDGE_COUNT || p.j3[i].to_u64() >= JUDGE_COUNT { return false }
+    }
+    for i in 0..CONSTRAINT_COUNT {
+        if p.constraints[i] > 2 { return false }
+    }
+    for i in 0..JUDGE_COUNT {
+        let mr = p.judge_max_r[i]
+        if mr < 1 || mr > 9 { return false }
+    }
+    for i in 0..MAX_NG {
+        if p.ng_judge[i].to_u64() >= JUDGE_COUNT || p.ng_team[i].to_u64() >= TEAM_COUNT { return false }
+    }
+
+    s.tab = p.tab
+    s.viewer_mode = p.viewer_mode
+    if s.viewer_mode && s.tab > 1 { s.tab = 0 }
+    s.judges_per_match = p.judges_per_match
+    s.matches_per_team = p.rounds
+    s.search_iters = p.search_iters
+    s.ng_count = p.ng_count
+    s.picker_open = false
+    if s.viewer_round > s.matches_per_team { s.viewer_round = 0 }
+    for i in 0..MAX_MATCHES {
+        s.aff[i] = p.aff[i]
+        s.neg[i] = p.neg[i]
+        s.j1[i] = p.j1[i]
+        s.j2[i] = p.j2[i]
+        s.j3[i] = p.j3[i]
+        s.locked[i] = p.locked[i]
+    }
+    for i in 0..TEAM_COUNT { s.team_active[i] = p.team_active[i] }
+    for i in 0..JUDGE_COUNT {
+        s.judge_active[i] = p.judge_active[i]
+        s.judge_max_r[i] = p.judge_max_r[i]
+    }
+    for i in 0..CONSTRAINT_COUNT { s.constraints[i] = p.constraints[i] }
+    for i in 0..MAX_NG {
+        s.ng_active[i] = p.ng_active[i]
+        s.ng_judge[i] = p.ng_judge[i]
+        s.ng_team[i] = p.ng_team[i]
+    }
+    true
+}
+
+pub fn apply_viewer_mode(mut s: Model, enabled: bool) {
+    s.viewer_mode = enabled
+    s.picker_open = false
+    if enabled && s.tab > 1 { s.tab = 0 }
+}
+
+fn team_name_at(idx: u8) -> str {
+    let i = idx.to_u64()
+    if i < TEAM_COUNT { TEAM_NAMES[i] } else { "?" }
+}
+
+fn judge_name_at(idx: u8) -> str {
+    let i = idx.to_u64()
+    if i < JUDGE_COUNT { JUDGE_NAMES[i] } else { "?" }
+}
+
+fn export_judge_line(s: Model, m: u64) -> str {
+    let j0 = judge_name_at(s.j1[m])
+    if s.judges_per_match <= 1 { return j0 }
+    let j1 = judge_name_at(s.j2[m])
+    if s.judges_per_match == 2 { return "${j0} / ${j1}" }
+    "${j0} / ${j1} / ${judge_name_at(s.j3[m])}"
+}
+
+fn indices_safe(s: Model) -> bool {
+    let jp = s.judges_per_match
+    let rounds = s.matches_per_team
+    if jp < 1 || jp > 3 { return false }
+    if rounds < 1 || rounds > 4 { return false }
+    if s.ng_count > MAX_NG { return false }
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if s.aff[m].to_u64() >= TEAM_COUNT || s.neg[m].to_u64() >= TEAM_COUNT { return false }
+        if s.j1[m].to_u64() >= JUDGE_COUNT { return false }
+        if jp >= 2 && s.j2[m].to_u64() >= JUDGE_COUNT { return false }
+        if jp >= 3 && s.j3[m].to_u64() >= JUDGE_COUNT { return false }
+    }
+    for k in 0..s.ng_count {
+        if s.ng_judge[k].to_u64() >= JUDGE_COUNT || s.ng_team[k].to_u64() >= TEAM_COUNT { return false }
+    }
+    true
+}
+
+fn match_mark(s: Model, m: u64) -> str {
+    let hard = match_violation_code(s, m)
+    if hard != 0 { return violation_label(hard) }
+    let soft = match_soft_code(s, m)
+    if soft != 0 { return violation_label(soft) }
+    "OK"
+}
+
+fn csv_cell(s: str) -> str {
+    let quote = std.text.contains(s, ",") || std.text.contains(s, "\"") || std.text.contains(s, "\n") || std.text.contains(s, "\r")
+    if !quote { return s.clone() }
+    let esc = std.text.replace(s, "\"", "\"\"")
+    "\"${esc}\""
+}
+
+fn push_active_rounds(s: Model, mut out: str, csv: bool) {
+    let rounds = s.matches_per_team
+    if rounds < 1 || rounds > 4 { return () }
+    let mc = active_match_count(s)
+    let safe = indices_safe(s)
+    for r in 1..=rounds {
+        let r_base = (r.to_u64() - 1) * 4
+        if r_base >= mc { continue }
+        let r_end = if r_base + 4 > mc { mc } else { r_base + 4 }
+        if !csv { std.text.push(mut out, "■ Round ${r}\n") }
+        for m in r_base..r_end {
+            let room = match_room(m)
+            let aff = team_name_at(s.aff[m])
+            let neg = team_name_at(s.neg[m])
+            let judges = export_judge_line(s, m)
+            if csv {
+                let lock = if s.locked[m] { "固定" } else { "" }
+                let mark = if safe { match_mark(s, m) } else { "?" }
+                let venue = "Room ${room}"
+                let line = "R${r},${csv_cell(venue)},${csv_cell(lock)},${csv_cell(aff)},${csv_cell(neg)},${csv_cell(judges)},${csv_cell(mark)}\n"
+                std.text.push(mut out, line)
+            } else {
+                std.text.push(mut out, "Room ${room}: ${aff} (Aff) vs ${neg} (Neg) | Judge: ${judges}\n")
+            }
+        }
+    }
+}
+
+fn format_schedule_text(s: Model) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, "【Tabula 対戦表】\n")
+    push_active_rounds(s, mut out, false)
+    out
+}
+
+fn format_schedule_csv(s: Model) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, "ラウンド,会場,固定,Aff,Neg,ジャッジ,判定\n")
+    push_active_rounds(s, mut out, true)
+    out
+}
+
+pub fn export_model_schedule_text(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_text(s), mut out)
+}
+
+pub fn export_model_schedule_csv(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_csv(s), mut out)
+}
