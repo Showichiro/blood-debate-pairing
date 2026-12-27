@@ -164,8 +164,8 @@ pub enum Msg {
     CreateScheduleFromMaster,
     ToggleLock(u64),
     SwapSides(u64),
-    SelectSwapRound(u8),
-    SwapRounds(u8, u8),
+    SelectMoveMatch(u64),
+    SwapMatches(u64, u64),
     OpenPicker(u64, u8),
     ClosePicker,
     PickTeam(u64, u8, u8),
@@ -221,8 +221,8 @@ pub struct Model {
     picker_open: bool = false
     picker_match: u64 = 0
     picker_kind: u8 = 0
-    // Transient whole-round grab/swap UI state: 0 = none, 1..N = grabbed round
-    selected_round: u8 = 0
+    // Transient single-match grab/move UI state: 999 = none selected
+    selected_match: u64 = 999
     // Viewer quick filters: 0 = すべて, 1..N = 対象インデックス+1
     viewer_round: u8 = 0
     viewer_team: u8 = 0
@@ -2105,17 +2105,19 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     let lock_r = v.style(ui.Style { font: ui.Font.aligned(11.5, ui.FACE_SEMIBOLD, .Right), color: .Some(c_text_main()) })
     let muted_c = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_MEDIUM, .Center), color: .Some(c_text_subtle()) })
     let card = card_style(mut v)
-    let grabbed_card = v.style(ui.Style {
-        radius: 8.0, corners: .Rounded, bg: .Some(ui.Color.from_rgb(0x1A1A20u32, 1.0))
-        border_w: 1.5, border: .Some(c_text_dim()), clip_children: true
-    })
     let rhdr_norm = v.style(ui.Style {
         pad: ui.Insets.xy(if compact { 8.0 } else { 10.0 }, if compact { 6.0 } else { 7.0 })
         bg: .Some(c_bg_rail())
     })
-    let rhdr_grab = v.style(ui.Style {
-        pad: ui.Insets.xy(if compact { 8.0 } else { 10.0 }, if compact { 6.0 } else { 7.0 })
-        bg: .Some(ui.Color.from_rgb(0x202028u32, 1.0))
+    let row_sel_mob = v.style(ui.Style {
+        pad: ui.Insets.xy(8.0, 6.0)
+        bg: .Some(ui.Color.from_rgb(0x1A1A20u32, 1.0))
+        border_w: 1.0, border: .Some(c_text_dim())
+    })
+    let row_sel_desk = v.style(ui.Style {
+        pad: ui.Insets.xy(10.0, 6.0)
+        bg: .Some(ui.Color.from_rgb(0x1A1A20u32, 1.0))
+        border_w: 1.0, border: .Some(c_text_dim())
     })
     let swap_banner_st = v.style(ui.Style {
         radius: 6.0, corners: .Rounded
@@ -2132,7 +2134,8 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     let lock_cnt = count_locked(s)
     let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "${total_rounds}R×${rooms}室・全${mc}試合" }
     let summary_st = if lock_cnt > 0 { lock_r } else { muted_r }
-    let grab_r = if s.selected_round >= 1 && s.selected_round <= total_rounds { s.selected_round } else { 0u8 }
+    let sel_m = if s.selected_match < mc { s.selected_match } else { 999u64 }
+    let is_moving = sel_m < mc
 
     if compact {
         v.row("sched-bar", ui.Box { gap: 6.0, align: .Center }) { mut v =>
@@ -2141,13 +2144,15 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
             v.space()
             v.text_box("sched-sum", summary_txt, .Fixed { pt: 108.0 }, .Hug, summary_st)
         }
-        if grab_r != 0 {
-            v.row("swap-banner", ui.Box { gap: 6.0, align: .Center, style: swap_banner_st }) { mut v =>
-                v.text_box("swap-btx", "R${grab_r} を選択中 — 入れ替え先をタップ", .Fill, .Hug, swap_banner_tx)
-                fixed_btn_h(mut v, "swap-bcx", "キャンセル", 78.0, 24.0, 11.0, .Secondary, false, .SelectSwapRound(0))
+        if is_moving {
+            let sr = match_round(s, sel_m)
+            let srm = match_room(s, sel_m)
+            v.row("move-banner", ui.Box { gap: 6.0, align: .Center, style: swap_banner_st }) { mut v =>
+                v.text_box("move-btx", "R${sr}-${srm} を移動中 — 移動先をタップ", .Fill, .Hug, swap_banner_tx)
+                fixed_btn_h(mut v, "move-bcx", "キャンセル", 78.0, 24.0, 11.0, .Secondary, false, .SelectMoveMatch(999))
             }
         } else {
-            v.text_box("sched-hint", "枠をタップして選択・ラウンド単位で入れ替え可", .Fill, .Hug, muted_st)
+            v.text_box("sched-hint", "枠をタップして選択・「移動」で別のR・枠へ移動可", .Fill, .Hug, muted_st)
         }
 
         if total_rounds >= 1 {
@@ -2159,30 +2164,15 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                 for m in r_base..r_end {
                     if match_violation_code(s, m) != 0 { r_hard += 1 }
                 }
-                let is_grabbed = grab_r == r
-                let r_card = if is_grabbed { grabbed_card } else { card }
-                let r_hdr = if is_grabbed { rhdr_grab } else { rhdr_norm }
 
-                v.col("rcard${r}", ui.Box { style: r_card }) { mut v =>
-                    v.row("rhdr${r}", ui.Box { gap: 4.0, style: r_hdr, align: .Center }) { mut v =>
-                        v.text_box("rtitle${r}", "⋮⋮ R${r}", .Fixed { pt: 46.0 }, .Hug, round_hdr_st)
+                v.col("rcard${r}", ui.Box { style: card }) { mut v =>
+                    v.row("rhdr${r}", ui.Box { gap: 6.0, style: rhdr_norm, align: .Center }) { mut v =>
+                        v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 64.0 }, .Hug, round_hdr_st)
+                        v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 48.0 }, .Hug, rcnt_st)
                         if r_hard > 0 {
-                            status_pill(mut v, "rw${r}", "要確認${r_hard}", 52.0, 19.0, c_danger_text(), c_danger_bg(), c_danger_border())
-                        } else {
-                            v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 44.0 }, .Hug, rcnt_st)
+                            status_pill(mut v, "rw${r}", "要確認 ${r_hard}件", 68.0, 19.0, c_danger_text(), c_danger_bg(), c_danger_border())
                         }
                         v.space()
-                        if total_rounds >= 2 {
-                            if grab_r == 0 {
-                                fixed_btn_h(mut v, "rup${r}", "↑", 26.0, 24.0, 11.5, .Quiet, r == 1, .SwapRounds(r, if r > 1 { r - 1 } else { 1 }))
-                                fixed_btn_h(mut v, "rdn${r}", "↓", 26.0, 24.0, 11.5, .Quiet, r == total_rounds, .SwapRounds(r, if r < total_rounds { r + 1 } else { total_rounds }))
-                                fixed_btn_h(mut v, "rsw${r}", "入れ替え", 68.0, 24.0, 11.0, .Quiet, false, .SelectSwapRound(r))
-                            } else if is_grabbed {
-                                fixed_btn_h(mut v, "rsw${r}", "移動中 · キャンセル", 126.0, 24.0, 10.5, .Active, false, .SelectSwapRound(0))
-                            } else {
-                                fixed_btn_h(mut v, "rdrop${r}", "ここへ入れ替え", 112.0, 24.0, 11.0, .Primary, false, .SwapRounds(grab_r, r))
-                            }
-                        }
                     }
 
                     for m in r_base..r_end {
@@ -2206,10 +2196,11 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                             (c_ok_text(), c_ok_bg(), c_ok_border())
                         }
                         let is_lk = s.locked[m]
-                        let rk_st = if is_lk { slot_lock_st } else { header_st }
+                        let is_sel = is_moving && sel_m == m
+                        let rk_st = if is_lk || is_sel { slot_lock_st } else { header_st }
                         let lock_lbl = if is_lk { "固定中" } else { "固定" }
                         let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                        let row_st = match_row_style(mut v, true, true, hard_code, soft_code, is_lk)
+                        let row_st = if is_sel { row_sel_mob } else { match_row_style(mut v, true, true, hard_code, soft_code, is_lk) }
 
                         let row_pk = s.picker_open && s.picker_match == m && !is_lk
                         let af_open = row_pk && s.picker_kind == 0
@@ -2239,12 +2230,25 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                         let j2_tone: BtnTone = if j2_open { .Active } else { .SubtlePill }
 
                         v.col("mr${m}", ui.Box { gap: 5.0, style: row_st }) { mut v =>
-                            v.row("mr1_${m}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                                v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 46.0 }, .Hug, rk_st)
-                                status_pill(mut v, "mk${m}", mark, 52.0, 20.0, m_fg, m_bg, m_bd)
+                            v.row("mr1_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
+                                v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 44.0 }, .Hug, rk_st)
+                                status_pill(mut v, "mk${m}", mark, 48.0, 20.0, m_fg, m_bg, m_bd)
                                 v.space()
-                                fixed_btn(mut v, "sw${m}", "反転", 62.0, .Quiet, is_lk, .SwapSides(m))
-                                fixed_btn(mut v, "lk${m}", lock_lbl, 70.0, lock_tone, false, .ToggleLock(m))
+                                if is_moving {
+                                    if is_sel {
+                                        fixed_btn_h(mut v, "mv${m}", "移動中 · キャンセル", 132.0, 26.0, 10.5, .Active, false, .SelectMoveMatch(999))
+                                    } else if is_lk {
+                                        fixed_btn_h(mut v, "lk${m}", "固定中", 68.0, 26.0, 11.0, .Active, true, .ToggleLock(m))
+                                    } else {
+                                        fixed_btn_h(mut v, "drop${m}", "ここへ", 88.0, 26.0, 11.5, .Primary, false, .SwapMatches(sel_m, m))
+                                    }
+                                } else {
+                                    if mc >= 2 {
+                                        fixed_btn_h(mut v, "mv${m}", "移動", 52.0, 26.0, 11.0, .Quiet, false, .SelectMoveMatch(m))
+                                    }
+                                    fixed_btn_h(mut v, "sw${m}", "反転", 52.0, 26.0, 11.0, .Quiet, is_lk, .SwapSides(m))
+                                    fixed_btn_h(mut v, "lk${m}", lock_lbl, 64.0, 26.0, 11.0, lock_tone, false, .ToggleLock(m))
+                                }
                             }
                             v.row("mr2_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
                                 fixed_btn(mut v, "af${m}", af_lbl, 95.0, af_tone, is_lk, .OpenPicker(m, 0))
@@ -2291,13 +2295,17 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
         v.text_box("sched-sum", summary_txt, .Fixed { pt: 168.0 }, .Hug, summary_st)
     }
 
-    if grab_r != 0 {
-        v.row("swap-banner", ui.Box { gap: 8.0, align: .Center, style: swap_banner_st }) { mut v =>
-            v.text_box("swap-btx", "Round ${grab_r} を選択中 — 入れ替え先のラウンドで「ここへ入れ替え」をタップ", .Fill, .Hug, swap_banner_tx)
-            fixed_btn_h(mut v, "swap-bcx", "キャンセル", 86.0, 24.0, 11.0, .Secondary, false, .SelectSwapRound(0))
+    if is_moving {
+        let sr = match_round(s, sel_m)
+        let srm = match_room(s, sel_m)
+        let sa = team_nm(s, s.aff[sel_m].to_u64())
+        let sn = team_nm(s, s.neg[sel_m].to_u64())
+        v.row("move-banner", ui.Box { gap: 8.0, align: .Center, style: swap_banner_st }) { mut v =>
+            v.text_box("move-btx", "R${sr}-${srm}（${sa} vs ${sn}）を移動中 — 移動先の枠で「ここへ」をクリック", .Fill, .Hug, swap_banner_tx)
+            fixed_btn_h(mut v, "move-bcx", "キャンセル", 86.0, 24.0, 11.0, .Secondary, false, .SelectMoveMatch(999))
         }
     } else {
-        v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックして選択できます（ラウンド単位で丸ごと入れ替え可）", .Fill, .Hug, muted_st)
+        v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックして選択できます（「移動」で別のラウンド・枠へ移動可）", .Fill, .Hug, muted_st)
     }
 
     if total_rounds >= 1 {
@@ -2311,39 +2319,25 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
             for m in r_base..r_end {
                 if match_violation_code(s, m) != 0 { r_hard += 1 }
             }
-            let is_grabbed = grab_r == r
-            let r_card = if is_grabbed { grabbed_card } else { card }
-            let r_hdr = if is_grabbed { rhdr_grab } else { rhdr_norm }
 
-            v.col("rcard${r}", ui.Box { style: r_card }) { mut v =>
-                v.row("rhdr${r}", ui.Box { gap: 8.0, style: r_hdr, align: .Center }) { mut v =>
-                    v.text_box("rtitle${r}", "⋮⋮ Round ${r}", .Fixed { pt: 92.0 }, .Hug, round_hdr_st)
+            v.col("rcard${r}", ui.Box { style: card }) { mut v =>
+                v.row("rhdr${r}", ui.Box { gap: 8.0, style: rhdr_norm, align: .Center }) { mut v =>
+                    v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 76.0 }, .Hug, round_hdr_st)
                     v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 52.0 }, .Hug, rcnt_st)
                     if r_hard > 0 {
                         status_pill(mut v, "rw${r}", "要確認 ${r_hard}件", 72.0, 20.0, c_danger_text(), c_danger_bg(), c_danger_border())
                     }
                     v.space()
-                    if total_rounds >= 2 {
-                        if grab_r == 0 {
-                            fixed_btn_h(mut v, "rup${r}", "↑", 28.0, 25.0, 12.0, .Quiet, r == 1, .SwapRounds(r, if r > 1 { r - 1 } else { 1 }))
-                            fixed_btn_h(mut v, "rdn${r}", "↓", 28.0, 25.0, 12.0, .Quiet, r == total_rounds, .SwapRounds(r, if r < total_rounds { r + 1 } else { total_rounds }))
-                            fixed_btn_h(mut v, "rsw${r}", "入れ替え", 76.0, 25.0, 11.5, .Quiet, false, .SelectSwapRound(r))
-                        } else if is_grabbed {
-                            fixed_btn_h(mut v, "rsw${r}", "移動中 · キャンセル", 136.0, 25.0, 11.0, .Active, false, .SelectSwapRound(0))
-                        } else {
-                            fixed_btn_h(mut v, "rdrop${r}", "ここへ入れ替え", 124.0, 25.0, 11.5, .Primary, false, .SwapRounds(grab_r, r))
-                        }
-                    }
                 }
                 if r == 1 {
                     slate_divider(mut v, "chd${r}")
                     v.row("hdr", ui.Box { gap: 8.0, style: col_hdr_pad, align: .Center }) { mut v =>
                         v.text_box("h-r", "枠", .Fixed { pt: 56.0 }, .Hug, rcnt_st)
-                        v.text_box("h-aff", "Aff", .Fixed { pt: 128.0 }, .Hug, rcnt_st)
-                        v.text_box("h-neg", "Neg", .Fixed { pt: 128.0 }, .Hug, rcnt_st)
-                        v.text_box("h-j", "ジャッジ", .Fixed { pt: 148.0 }, .Hug, rcnt_st)
-                        v.text_box("h-chk", "判定", .Fixed { pt: 68.0 }, .Hug, chk_hdr_st)
-                        v.text_box("h-op", "操作", .Fixed { pt: 168.0 }, .Hug, rcnt_st)
+                        v.text_box("h-aff", "Aff", .Fixed { pt: 120.0 }, .Hug, rcnt_st)
+                        v.text_box("h-neg", "Neg", .Fixed { pt: 120.0 }, .Hug, rcnt_st)
+                        v.text_box("h-j", "ジャッジ", .Fixed { pt: 140.0 }, .Hug, rcnt_st)
+                        v.text_box("h-chk", "判定", .Fixed { pt: 64.0 }, .Hug, chk_hdr_st)
+                        v.text_box("h-op", "操作", .Fixed { pt: 214.0 }, .Hug, rcnt_st)
                     }
                 }
                 for m in r_base..r_end {
@@ -2367,36 +2361,50 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                         (c_ok_text(), c_ok_bg(), c_ok_border())
                     }
                     let is_lk = s.locked[m]
-                    let rk_st = if is_lk { slot_lock_st } else { header_st }
+                    let is_sel = is_moving && sel_m == m
+                    let rk_st = if is_lk || is_sel { slot_lock_st } else { header_st }
                     let lock_lbl = if is_lk { "固定中" } else { "固定" }
                     let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                    let row_st = match_row_style(mut v, false, false, hard_code, soft_code, is_lk)
+                    let row_st = if is_sel { row_sel_desk } else { match_row_style(mut v, false, false, hard_code, soft_code, is_lk) }
                     let row_pk = s.picker_open && s.picker_match == m && !is_lk
 
                     v.row("mr${m}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
                         v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 56.0 }, .Hug, rk_st)
-                        dropdown_cell_btn(mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), 128.0, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
-                        dropdown_cell_btn(mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), 128.0, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
-                        v.row("jbox${m}", ui.Box { w: .Fixed { pt: 148.0 }, gap: 4.0, align: .Center }) { mut v =>
+                        dropdown_cell_btn(mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), 120.0, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
+                        dropdown_cell_btn(mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), 120.0, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
+                        v.row("jbox${m}", ui.Box { w: .Fixed { pt: 140.0 }, gap: 4.0, align: .Center }) { mut v =>
                             if s.judges_per_match == 1 {
-                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 148.0, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 140.0, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
                             } else if s.judges_per_match == 2 {
-                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 72.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 72.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 68.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 68.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
                             } else {
-                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 46.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 46.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
-                                dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), 46.0, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
+                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 44.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 44.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                                dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), 44.0, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
                             }
                         }
-                        v.row("mkw${m}", ui.Box { w: .Fixed { pt: 68.0 }, align: .Center }) { mut v =>
+                        v.row("mkw${m}", ui.Box { w: .Fixed { pt: 64.0 }, align: .Center }) { mut v =>
                             v.space()
                             status_pill(mut v, "mk${m}", mark, 56.0, 21.0, m_fg, m_bg, m_bd)
                             v.space()
                         }
-                        v.row("op${m}", ui.Box { w: .Fixed { pt: 168.0 }, gap: 8.0, align: .Center }) { mut v =>
-                            fixed_btn(mut v, "sw${m}", "反転", 78.0, .Quiet, is_lk, .SwapSides(m))
-                            fixed_btn(mut v, "lk${m}", lock_lbl, 78.0, lock_tone, false, .ToggleLock(m))
+                        v.row("op${m}", ui.Box { w: .Fixed { pt: 214.0 }, gap: 6.0, align: .Center }) { mut v =>
+                            if is_moving {
+                                if is_sel {
+                                    fixed_btn(mut v, "mv${m}", "移動中 · キャンセル", 148.0, .Active, false, .SelectMoveMatch(999))
+                                } else if is_lk {
+                                    fixed_btn(mut v, "lk${m}", "固定中", 78.0, .Active, true, .ToggleLock(m))
+                                } else {
+                                    fixed_btn(mut v, "drop${m}", "ここへ", 104.0, .Primary, false, .SwapMatches(sel_m, m))
+                                }
+                            } else {
+                                if mc >= 2 {
+                                    fixed_btn(mut v, "mv${m}", "移動", 62.0, .Quiet, false, .SelectMoveMatch(m))
+                                }
+                                fixed_btn(mut v, "sw${m}", "反転", 62.0, .Quiet, is_lk, .SwapSides(m))
+                                fixed_btn(mut v, "lk${m}", lock_lbl, 76.0, lock_tone, false, .ToggleLock(m))
+                            }
                         }
                     }
                     if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
@@ -3186,44 +3194,31 @@ fn rebuild_slots(mut s: Model) {
     optimize(mut s)
 }
 
-fn swap_rounds(mut s: Model, r1: u8, r2: u8) {
-    let rc = round_count(s)
-    if r1 == r2 || r1 < 1 || r2 < 1 || r1 > rc || r2 > rc {
-        s.selected_round = 0
+fn swap_matches(mut s: Model, m1: u64, m2: u64) {
+    let mc = active_match_count(s)
+    if m1 >= mc || m2 >= mc || m1 == m2 {
+        s.selected_match = 999
         return ()
     }
-    let rooms = rooms_of(s)
-    let mc = active_match_count(s)
-    let base1 = (r1.to_u64() - 1) * rooms
-    let end1 = if base1 + rooms > mc { mc } else { base1 + rooms }
-    let len1 = if end1 > base1 { end1 - base1 } else { 0 }
-    let base2 = (r2.to_u64() - 1) * rooms
-    let end2 = if base2 + rooms > mc { mc } else { base2 + rooms }
-    let len2 = if end2 > base2 { end2 - base2 } else { 0 }
-    let count = if len1 < len2 { len1 } else { len2 }
-    for i in 0..count {
-        let a = base1 + i
-        let b = base2 + i
-        let ta = s.aff[a]
-        s.aff[a] = s.aff[b]
-        s.aff[b] = ta
-        let tn = s.neg[a]
-        s.neg[a] = s.neg[b]
-        s.neg[b] = tn
-        let tj1 = s.j1[a]
-        s.j1[a] = s.j1[b]
-        s.j1[b] = tj1
-        let tj2 = s.j2[a]
-        s.j2[a] = s.j2[b]
-        s.j2[b] = tj2
-        let tj3 = s.j3[a]
-        s.j3[a] = s.j3[b]
-        s.j3[b] = tj3
-        let tl = s.locked[a]
-        s.locked[a] = s.locked[b]
-        s.locked[b] = tl
-    }
-    s.selected_round = 0
+    let ta = s.aff[m1]
+    s.aff[m1] = s.aff[m2]
+    s.aff[m2] = ta
+    let tn = s.neg[m1]
+    s.neg[m1] = s.neg[m2]
+    s.neg[m2] = tn
+    let tj1 = s.j1[m1]
+    s.j1[m1] = s.j1[m2]
+    s.j1[m2] = tj1
+    let tj2 = s.j2[m1]
+    s.j2[m1] = s.j2[m2]
+    s.j2[m2] = tj2
+    let tj3 = s.j3[m1]
+    s.j3[m1] = s.j3[m2]
+    s.j3[m2] = tj3
+    let tl = s.locked[m1]
+    s.locked[m1] = s.locked[m2]
+    s.locked[m2] = tl
+    s.selected_match = 999
     s.picker_open = false
     note_schedule_edit(mut s)
 }
@@ -3235,14 +3230,14 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.tab = if s.viewer_mode && next != 2 && next != 3 { 2 } else { next }
             s.picker_open = false
             s.master_menu = 0
-            s.selected_round = 0
+            s.selected_match = 999
         }
         .ToggleViewerMode => {
             if !s.viewer_locked {
                 s.viewer_mode = !s.viewer_mode
                 s.picker_open = false
                 s.master_menu = 0
-                s.selected_round = 0
+                s.selected_match = 999
                 if s.viewer_mode { s.tab = 2 }
             }
         }
@@ -3298,7 +3293,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         }
         .AutoGenerate => {
             s.picker_open = false
-            s.selected_round = 0
+            s.selected_match = 999
             optimize(mut s)
             note_schedule_edit(mut s)
         }
@@ -3338,20 +3333,21 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
                 note_schedule_edit(mut s)
             }
         }
-        .SelectSwapRound(r) => {
-            let rc = round_count(s)
-            if r == 0 || r > rc || s.selected_round == r {
-                s.selected_round = 0
+        .SelectMoveMatch(m) => {
+            let mc = active_match_count(s)
+            if m >= mc || s.selected_match == m {
+                s.selected_match = 999
             } else {
-                s.selected_round = r
+                s.selected_match = m
                 s.picker_open = false
             }
         }
-        .SwapRounds(r1, r2) => {
-            swap_rounds(mut s, r1, r2)
+        .SwapMatches(m1, m2) => {
+            swap_matches(mut s, m1, m2)
         }
         .OpenPicker(m, kind) => {
             if m < active_match_count(s) && !s.locked[m] {
+                s.selected_match = 999
                 if s.picker_open && s.picker_match == m && s.picker_kind == kind {
                     s.picker_open = false
                 } else {
@@ -3457,7 +3453,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             if n >= 1 && n <= 6 { s.max_rooms = n }
         }
         .RebuildSlots => {
-            s.selected_round = 0
+            s.selected_match = 999
             rebuild_slots(mut s)
             if !s.is_sample && s.match_count > 0 { s.has_generated = true }
         }
@@ -4048,7 +4044,7 @@ pub fn apply_viewer_mode(mut s: Model, enabled: bool) {
     s.viewer_mode = enabled
     s.picker_open = false
     s.master_menu = 0
-    s.selected_round = 0
+    s.selected_match = 999
     if enabled { s.tab = 2 }
 }
 
@@ -4060,7 +4056,7 @@ pub fn apply_viewer_locked(mut s: Model, locked: bool) {
         s.show_help = false
         s.picker_open = false
         s.master_menu = 0
-        s.selected_round = 0
+        s.selected_match = 999
     }
 }
 
