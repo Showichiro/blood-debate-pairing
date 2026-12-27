@@ -13,13 +13,13 @@ const channels = 2;
 const left = new Float32Array(numSamples);
 const right = new Float32Array(numSamples);
 
-// Warm minimalist ambient chord progression synced to v2 timeline (3.5, 9.5, 18.5, 25.5)
+// Warm minimalist ambient chord progression synced to v3 timeline (0, 3.5, 10.5, 19.5, 26.0)
 const chords = [
   { start: 0.0,  end: 4.0,  freqs: [130.81, 196.00, 246.94, 293.66] }, // Cmaj9
-  { start: 3.5,  end: 10.0, freqs: [110.00, 164.81, 220.00, 261.63] }, // Am7
-  { start: 9.5,  end: 19.0, freqs: [146.83, 220.00, 261.63, 329.63] }, // Dm9
-  { start: 18.5, end: 26.0, freqs: [164.81, 246.94, 293.66, 392.00] }, // Em7
-  { start: 25.2, end: 30.0, freqs: [130.81, 196.00, 261.63, 329.63] }, // Cmaj
+  { start: 3.5,  end: 11.0, freqs: [110.00, 164.81, 220.00, 261.63] }, // Am7
+  { start: 10.5, end: 20.0, freqs: [146.83, 220.00, 261.63, 329.63] }, // Dm9
+  { start: 19.5, end: 26.5, freqs: [164.81, 246.94, 293.66, 392.00] }, // Em7
+  { start: 25.6, end: 30.0, freqs: [130.81, 196.00, 261.63, 329.63] }, // Cmaj
 ];
 
 function smoothstep(a, b, x) {
@@ -65,26 +65,31 @@ function addPulse(timeSec, freq, amp, decay) {
   }
 }
 
-// Soft scene transition cues
-for (const ts of [3.5, 9.5, 18.5, 21.2, 25.5]) {
+// Scene transition cues (3.5s, 10.5s, 19.5s, 26.0s)
+for (const ts of [3.5, 10.5, 19.5, 26.0]) {
   addPulse(ts, 523.25, 0.035, 0.18);
   addPulse(ts, 1046.5, 0.015, 0.12);
 }
 
-// Quiet, crisp high-end percussive ticks as each tacit knowledge rule checks in
-const tickFreqs = [659.25, 739.99, 783.99, 880.00, 987.77]; // ascending subtle pentatonic
-[9.8, 10.35, 10.9, 11.45, 12.0].forEach((ts, idx) => {
+// Subtle high-end percussive ticks matching 5 tacit-knowledge items (3.8, 4.35, 4.9, 5.45, 6.0)
+const tickFreqs = [659.25, 739.99, 783.99, 880.00, 987.77];
+[3.8, 4.35, 4.9, 5.45, 6.0].forEach((ts, idx) => {
   addPulse(ts, tickFreqs[idx], 0.028, 0.06);
   addPulse(ts + 0.01, tickFreqs[idx] * 2, 0.010, 0.035);
 });
 
-// Decisive Auto-Generate tap + emerald resolve chord at 14.0s - 14.2s
-addPulse(13.92, 180, 0.085, 0.025);   // tactile tap
-addPulse(14.18, 587.33, 0.058, 0.28); // D5
-addPulse(14.26, 880.00, 0.048, 0.36); // A5
-addPulse(14.34, 1174.66, 0.034, 0.50);// D6
+// Decisive tap + emerald resolve chord at 13.5s / 14.3s (Start -> Schedule generated)
+addPulse(13.55, 180, 0.085, 0.025);
+addPulse(14.30, 587.33, 0.058, 0.28); // D5
+addPulse(14.38, 880.00, 0.048, 0.36); // A5
+addPulse(14.46, 1174.66, 0.034, 0.50);// D6
 
-// Gentle master fade-in (0..0.7s) and fade-out (28.2..30.0s)
+// Crisp link-copy tap at 21.7s / 22.3s (Share -> Viewer)
+addPulse(21.75, 210, 0.070, 0.022);
+addPulse(22.30, 659.25, 0.042, 0.22); // E5
+addPulse(22.38, 987.77, 0.030, 0.30); // B5
+
+// Gentle master fade-in and fade-out
 for (let i = 0; i < numSamples; i++) {
   const t = i / sampleRate;
   const master = smoothstep(0, 0.7, t) * (1 - smoothstep(28.2, 30.0, t));

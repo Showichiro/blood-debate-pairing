@@ -21,16 +21,29 @@ function loadDataUri(file) {
 }
 
 const imgs = {
-  s01: loadDataUri('01_start_modal.png'),
-  s04: loadDataUri('04_schedule_after.png'),
-  s07: loadDataUri('07_share_sheet.png'),
-  s08: loadDataUri('08_viewer_locked.png'),
+  v01: loadDataUri('v3_01_start_modal.png'),
+  v02: loadDataUri('v3_02_schedule_own.png'),
+  v03: loadDataUri('v3_03_share_own.png'),
+  v04: loadDataUri('v3_04_viewer_own.png'),
 };
 
+// Stage width = 960px => 390px capture fills full width (~2.4615x zoom!)
 const STAGE_W = 960;
-const STAGE_H = 1180;
-const IMG_H = STAGE_W * (844 / 390); // 2077.54px (~2.4615x zoom!)
-const SCALE_FROM_390 = STAGE_W / 390;
+const SCALE = STAGE_W / 390; // 2.461538
+const IMG_H = STAGE_W * (844 / 390); // 2077.54px
+
+// Clean, zero-clipping crop geometry (in original 390x844 CSS coordinates):
+// v01 (start modal):       y = 12..444  => h = 432  => 1063px (hugs modal, hides dimmed sample behind!)
+// v02 (own schedule):      y = 0..428   => h = 428  => 1054px (Header + Tabs + Toolbar + complete Round 1)
+// v03 (own share sheet):   y = 12..442  => h = 430  => 1058px (Top 共有・出力 + preview + copy + view link)
+// v04 (own locked viewer): y = 0..404   => h = 404  => 995px  (Header 閲覧専用 + Tabs + Filters + complete Round 1)
+const SHOT_H = {
+  tacit: 1180,
+  v01: Math.round(432 * SCALE), // 1063 (hugs modal cleanly)
+  v02: Math.round(396 * SCALE), // 975  (Header + Tabs + Toolbar + complete Round 1, no Round 2 peek!)
+  v03: Math.round(430 * SCALE), // 1058 (Top 共有・出力 + preview + copy + view link)
+  v04: Math.round(358 * SCALE), // 881  (Header 閲覧専用 + Tabs + Filters + complete Round 1, no Round 2 peek!)
+};
 
 const html = `<!doctype html>
 <html lang="ja">
@@ -63,7 +76,7 @@ const html = `<!doctype html>
   #emerald-glow {
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 940px 860px at 50% 52%, rgba(52,211,153,0.26), rgba(16,185,129,0.09) 46%, rgba(0,0,0,0) 76%);
+    background: radial-gradient(ellipse 940px 840px at 50% 50%, rgba(52,211,153,0.24), rgba(16,185,129,0.08) 46%, rgba(0,0,0,0) 76%);
     opacity: 0;
     pointer-events: none;
   }
@@ -110,7 +123,7 @@ const html = `<!doctype html>
     pointer-events: none;
   }
   #headline {
-    font-size: 58px;
+    font-size: 62px;
     font-weight: 700;
     line-height: 1.24;
     letter-spacing: -0.02em;
@@ -118,21 +131,21 @@ const html = `<!doctype html>
     text-shadow: 0 2px 24px rgba(0,0,0,0.45);
     white-space: pre-line;
   }
-  /* Wide, crisp Macro UI Stage (960 x 1180) */
+  /* Macro UI Stage (width 960, height fitted cleanly per shot!) */
   #macro-wrap {
     position: absolute;
     left: 60px;
-    top: 380px;
+    top: 392px;
     width: ${STAGE_W}px;
-    height: ${STAGE_H}px;
-    transform-origin: center center;
+    height: 1180px;
+    transform-origin: center top;
     opacity: 0;
     will-change: transform, opacity;
   }
   #macro-card {
     position: relative;
     width: ${STAGE_W}px;
-    height: ${STAGE_H}px;
+    height: 1180px;
     border-radius: 36px;
     background: #111114;
     border: 2px solid #27272A;
@@ -159,16 +172,16 @@ const html = `<!doctype html>
     transform-origin: top center;
     will-change: transform;
   }
-  /* Cut 2A: Tacit Knowledge Checklist inside the 960x1180 stage */
+  /* Scene 1: Tacit Knowledge Checklist */
   #tacit-layer {
     position: absolute;
     inset: 0;
     background: #111114;
-    padding: 64px 52px 54px 52px;
+    padding: 68px 52px 54px 52px;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    gap: 24px;
+    gap: 26px;
     opacity: 0;
     will-change: opacity, transform;
   }
@@ -223,53 +236,56 @@ const html = `<!doctype html>
     transform: scale(0.4);
     opacity: 0;
   }
-  #tacit-cta-wrap {
-    margin-top: 22px;
+  #tacit-badge-wrap {
+    margin-top: 34px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 18px;
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(18px);
   }
-  .tacit-cue {
-    font-size: 29px;
+  .tacit-divider {
+    width: 120px;
+    height: 2px;
+    background: #27272A;
+  }
+  .tacit-badge {
+    font-size: 30px;
     font-weight: 600;
-    color: #A1A1AA;
-    letter-spacing: 0.02em;
+    color: #E4E4E7;
+    background: #18181B;
+    border: 1px solid #3F3F46;
+    border-radius: 999px;
+    padding: 16px 46px;
+    letter-spacing: 0.03em;
   }
-  #tacit-gen-btn {
-    position: relative;
-    background: #F4F4F5;
-    color: #09090B;
-    font-size: 36px;
-    font-weight: 700;
-    padding: 22px 72px;
-    border-radius: 18px;
-    box-shadow: 0 12px 42px rgba(255,255,255,0.14);
-    overflow: visible;
-  }
-  #tacit-ripple {
+  /* Crisp white tap ripple ring */
+  .tap-ripple {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 190px;
-    height: 190px;
-    margin-left: -95px;
-    margin-top: -95px;
+    width: 170px;
+    height: 170px;
+    margin-left: -85px;
+    margin-top: -85px;
     border-radius: 999px;
     border: 5px solid rgba(255,255,255,0.95);
-    background: rgba(255,255,255,0.22);
-    box-shadow: 0 0 42px rgba(255,255,255,0.55);
+    background: rgba(255,255,255,0.20);
+    box-shadow: 0 0 38px rgba(255,255,255,0.52);
     opacity: 0;
     transform: scale(0.2);
     pointer-events: none;
   }
-  #card-bottom-fade {
+  .tap-dot {
     position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 86px;
-    background: linear-gradient(to top, rgba(14,14,16,0.90) 0%, rgba(14,14,16,0) 100%);
+    width: 34px;
+    height: 34px;
+    margin-left: -17px;
+    margin-top: -17px;
+    border-radius: 999px;
+    background: #FFFFFF;
+    box-shadow: 0 0 22px rgba(255,255,255,0.85);
+    opacity: 0;
+    transform: scale(0.4);
     pointer-events: none;
   }
   #snap-flash {
@@ -345,9 +361,7 @@ const html = `<!doctype html>
 
   <div id="macro-wrap">
     <div id="macro-card">
-      <div class="shot-layer" id="l01"><img class="shot-img" id="i01" src="${imgs.s01}"></div>
-
-      <!-- Cut 2A: Tacit Knowledge Checklist -->
+      <!-- Scene 1: Tacit Knowledge Checklist -->
       <div id="tacit-layer">
         <div class="tacit-header">TABULA PAIRING ENGINE</div>
         <div class="rule-row" id="rr1"><span class="rule-num">01</span><span class="rule-text">同じチーム同士の再戦を回避</span><span class="rule-check" id="rc1">✓</span></div>
@@ -355,17 +369,23 @@ const html = `<!doctype html>
         <div class="rule-row" id="rr3"><span class="rule-num">03</span><span class="rule-text">Aff / Neg の回数を均等に配分</span><span class="rule-check" id="rc3">✓</span></div>
         <div class="rule-row" id="rr4"><span class="rule-num">04</span><span class="rule-text">ジャッジのNG・参加R・連戦を配慮</span><span class="rule-check" id="rc4">✓</span></div>
         <div class="rule-row" id="rr5"><span class="rule-num">05</span><span class="rule-text">過去の練習試合履歴も自動で加味</span><span class="rule-check" id="rc5">✓</span></div>
-        <div id="tacit-cta-wrap">
-          <div class="tacit-cue">↓ すべて Tabula の「自動生成」に内蔵</div>
-          <div id="tacit-gen-btn">自動生成<div id="tacit-ripple"></div></div>
+        <div id="tacit-badge-wrap">
+          <div class="tacit-divider"></div>
+          <div class="tacit-badge">すべて Tabula に内蔵</div>
         </div>
       </div>
 
-      <div class="shot-layer" id="l04"><img class="shot-img" id="i04" src="${imgs.s04}"></div>
-      <div class="shot-layer" id="l07"><img class="shot-img" id="i07" src="${imgs.s07}"></div>
-      <div class="shot-layer" id="l08"><img class="shot-img" id="i08" src="${imgs.s08}"></div>
-      <div id="card-bottom-fade"></div>
+      <!-- Scene 2A/2B/3A/3B: Own-Tournament Macro Captures -->
+      <div class="shot-layer" id="l01"><img class="shot-img" id="i01" src="${imgs.v01}"></div>
+      <div class="shot-layer" id="l02"><img class="shot-img" id="i02" src="${imgs.v02}"></div>
+      <div class="shot-layer" id="l03"><img class="shot-img" id="i03" src="${imgs.v03}"></div>
+      <div class="shot-layer" id="l04"><img class="shot-img" id="i04" src="${imgs.v04}"></div>
+
       <div id="snap-flash"></div>
+      <div class="tap-ripple" id="rip-start" style="left:${(297.52 * SCALE).toFixed(1)}px; top:${((408.12 - 12) * SCALE).toFixed(1)}px;"></div>
+      <div class="tap-dot" id="dot-start" style="left:${(297.52 * SCALE).toFixed(1)}px; top:${((408.12 - 12) * SCALE).toFixed(1)}px;"></div>
+      <div class="tap-ripple" id="rip-link" style="left:${(195.0 * SCALE).toFixed(1)}px; top:${((411.74 - 12) * SCALE).toFixed(1)}px;"></div>
+      <div class="tap-dot" id="dot-link" style="left:${(195.0 * SCALE).toFixed(1)}px; top:${((411.74 - 12) * SCALE).toFixed(1)}px;"></div>
       <div id="card-sheen"></div>
     </div>
   </div>
@@ -378,14 +398,13 @@ const html = `<!doctype html>
   </div>
 </div>
 <script>
-const SCALE = ${SCALE_FROM_390.toFixed(6)};
+const SCALE = ${SCALE.toFixed(6)};
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
 const easeOutQuart = (x) => 1 - Math.pow(1 - clamp(x), 4);
 const easeOutBack = (x) => {
   const t = clamp(x);
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
+  const c1 = 1.70158, c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 };
 const easeInOutCubic = (x) => {
@@ -393,15 +412,20 @@ const easeInOutCubic = (x) => {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 };
 const el = (id) => document.getElementById(id);
-const layers = ['01', '04', '07', '08'];
+const layers = ['01', '02', '03', '04'];
 
-function setHeadline(text, opacity, y = 0, sizePx = 58) {
+function setHeadline(text, opacity, y = 0, sizePx = 62) {
   const w = el('headline-wrap');
   const h = el('headline');
   if (h.textContent !== text) h.textContent = text;
   h.style.fontSize = sizePx + 'px';
   w.style.opacity = opacity.toFixed(4);
   w.style.transform = 'translateY(' + y.toFixed(2) + 'px)';
+}
+
+function setCardHeight(h) {
+  el('macro-card').style.height = h.toFixed(1) + 'px';
+  el('macro-wrap').style.height = h.toFixed(1) + 'px';
 }
 
 function setShots(map) {
@@ -420,19 +444,35 @@ function setShots(map) {
   }
 }
 
+function setRipple(prefix, t, tStart, dur) {
+  const r = el('rip-' + prefix);
+  const d = el('dot-' + prefix);
+  if (t >= tStart && t <= tStart + dur) {
+    const p = clamp((t - tStart) / dur);
+    r.style.opacity = ((1 - p) * 0.95).toFixed(4);
+    r.style.transform = 'scale(' + (0.25 + easeOutCubic(p) * 1.15).toFixed(4) + ')';
+    const dp = p < 0.4 ? easeOutCubic(p / 0.4) : 1 - easeOutCubic((p - 0.4) / 0.6);
+    d.style.opacity = (dp * 0.95).toFixed(4);
+    d.style.transform = 'scale(' + (0.7 + dp * 0.35).toFixed(4) + ')';
+  } else {
+    r.style.opacity = '0';
+    d.style.opacity = '0';
+  }
+}
+
 window.renderFrame = function(frame) {
   const t = frame / ${FPS};
 
   el('emerald-glow').style.opacity = '0';
   el('snap-flash').style.opacity = '0';
   el('tacit-layer').style.opacity = '0';
-  el('tacit-ripple').style.opacity = '0';
-  el('card-bottom-fade').style.opacity = '1';
   el('macro-card').style.borderColor = '#27272A';
   el('opening').style.opacity = '0';
   el('endcard').style.opacity = '0';
+  setRipple('start', -1, 0, 1);
+  setRipple('link', -1, 0, 1);
 
-  // 1. Opening Hook (0:00 - 0:03.5)
+  // Scene 0: Opening (0:00.0 - 0:03.5)
   if (t < 3.5) {
     const fadeOut = 1 - easeInOutCubic((t - 2.95) / 0.5);
     const in1 = easeOutCubic((t - 0.12) / 0.65);
@@ -449,119 +489,121 @@ window.renderFrame = function(frame) {
     return;
   }
 
-  // 5. End Card (0:25.5 - 0:30.0)
-  if (t >= 25.5) {
-    const pOut = clamp((t - 25.5) / 0.6);
+  // Scene 4: End Card (0:26.0 - 0:30.0)
+  if (t >= 26.0) {
+    const pOut = clamp((t - 26.0) / 0.55);
     const pFade = 1 - easeInOutCubic(pOut);
+    setCardHeight(${SHOT_H.v04});
     el('macro-wrap').style.opacity = pFade.toFixed(4);
     el('macro-wrap').style.transform = 'translateY(' + (pOut * 60).toFixed(2) + 'px) scale(' + (1.0 - pOut * 0.06).toFixed(4) + ')';
-    setHeadline('そのまま、全員へ配布。', 1 - easeOutCubic((t - 25.5) / 0.35), (t - 25.5) * -20, 58);
+    setHeadline('共有も、\\nワンタップで。', 1 - easeOutCubic((t - 26.0) / 0.35), (t - 26.0) * -20, 62);
 
-    const eIn = easeOutCubic((t - 25.85) / 0.85);
-    const eDrift = 1 + 0.02 * clamp((t - 25.85) / 4.15);
+    const eIn = easeOutCubic((t - 26.35) / 0.85);
+    const eDrift = 1 + 0.02 * clamp((t - 26.35) / 3.65);
     el('endcard').style.opacity = eIn.toFixed(4);
     el('endcard').style.transform = 'translateY(' + ((1 - eIn) * 26).toFixed(2) + 'px) scale(' + eDrift.toFixed(4) + ')';
-    setShots({ '08': { o: 1, y: -40 } });
+    setShots({ '04': { o: 1, y: 0 } });
     return;
   }
 
   // Macro card entrance at 3.5s
-  const enter = easeOutQuart((t - 3.5) / 0.75);
+  const enter = easeOutQuart((t - 3.5) / 0.72);
   el('macro-wrap').style.opacity = clamp((t - 3.5) / 0.4).toFixed(4);
-  el('macro-wrap').style.transform = 'translateY(' + ((1 - enter) * 110).toFixed(2) + 'px) scale(' + (0.95 + 0.05 * enter).toFixed(4) + ')';
+  el('macro-wrap').style.transform = 'translateY(' + ((1 - enter) * 100).toFixed(2) + 'px) scale(' + (0.95 + 0.05 * enter).toFixed(4) + ')';
 
-  // 2. Cut 1: Quick Member Entry (0:03.5 - 0:09.5, 6.0s)
-  if (t < 9.5) {
-    const p = (t - 3.5) / 6.0;
-    const hIn = easeOutCubic((t - 3.6) / 0.5);
-    const hOut = 1 - easeInOutCubic((t - 9.15) / 0.35);
-    setHeadline('メンバーを入れて、', hIn * hOut, (1 - hIn) * 18, 58);
-    setShots({
-      '01': { o: 1, y: -24 * easeInOutCubic(p), s: 1.0 + 0.03 * p },
-    });
+  // Scene 1: Tacit Knowledge Algorithmized (0:03.5 - 0:10.5, 7.0s)
+  if (t < 10.5) {
+    setCardHeight(${SHOT_H.tacit});
+    const hIn = easeOutCubic((t - 3.55) / 0.45);
+    const hOut = 1 - easeInOutCubic((t - 10.15) / 0.35);
+    setHeadline('運営のノウハウを、\\nアルゴリズムに。', hIn * hOut, (1 - hIn) * 18, 62);
+
+    const inL = easeOutCubic((t - 3.5) / 0.35);
+    const outL = 1 - easeInOutCubic((t - 10.1) / 0.38);
+    el('tacit-layer').style.opacity = (inL * outL).toFixed(4);
+    el('tacit-layer').style.transform = 'scale(' + (1 - (1 - outL) * 0.04).toFixed(4) + ')';
+
+    // 5 items stagger every 0.55s: 3.8, 4.35, 4.9, 5.45, 6.0
+    for (let i = 1; i <= 5; i++) {
+      const st = 3.8 + (i - 1) * 0.55;
+      const rp = easeOutCubic((t - st) / 0.42);
+      const row = el('rr' + i);
+      row.style.opacity = rp.toFixed(4);
+      row.style.transform = 'translateY(' + ((1 - rp) * 26).toFixed(2) + 'px)';
+
+      const cp = clamp((t - (st + 0.16)) / 0.28);
+      const chk = el('rc' + i);
+      chk.style.opacity = cp.toFixed(4);
+      chk.style.transform = 'scale(' + (0.4 + 0.6 * easeOutBack(cp)).toFixed(4) + ')';
+    }
+
+    // Bottom badge: すべて Tabula に内蔵 (fades in at 7.2s)
+    const bp = easeOutCubic((t - 7.15) / 0.55);
+    el('tacit-badge-wrap').style.opacity = bp.toFixed(4);
+    el('tacit-badge-wrap').style.transform = 'translateY(' + ((1 - bp) * 18).toFixed(2) + 'px)';
+    setShots({});
     return;
   }
 
-  // 3. Cut 2: Tacit Knowledge Checklist (0:09.5 - 0:14.2) -> Product Macro Reveal (0:14.2 - 0:18.5)
-  if (t < 18.5) {
-    const hIn = easeOutCubic((t - 9.55) / 0.45);
-    const hOut = 1 - easeInOutCubic((t - 18.15) / 0.35);
-    setHeadline('運営の暗黙知を、\\nアルゴリズムに。', hIn * hOut, (1 - hIn) * 18, 66);
+  // Scene 2: Just Enter & Generate (0:10.5 - 0:19.5, 9.0s)
+  if (t < 19.5) {
+    const hIn = easeOutCubic((t - 10.55) / 0.45);
+    const hOut = 1 - easeInOutCubic((t - 19.15) / 0.35);
+    setHeadline('入力するだけで、\\n一瞬で組める。', hIn * hOut, (1 - hIn) * 18, 62);
 
-    if (t < 14.35) {
-      el('card-bottom-fade').style.opacity = '0';
-      const inL = easeOutCubic((t - 9.5) / 0.35);
-      const outL = t >= 14.0 ? 1 - easeInOutCubic((t - 14.0) / 0.32) : 1;
-      const compScale = t >= 14.0 ? 1 - 0.05 * easeInOutCubic((t - 14.0) / 0.32) : 1;
-      el('tacit-layer').style.opacity = (inL * outL).toFixed(4);
-      el('tacit-layer').style.transform = 'scale(' + compScale.toFixed(4) + ')';
-
-      // Sequential rule rows every 0.55s starting at 9.75s
-      for (let i = 1; i <= 5; i++) {
-        const st = 9.75 + (i - 1) * 0.55;
-        const rp = easeOutCubic((t - st) / 0.40);
-        const row = el('rr' + i);
-        row.style.opacity = rp.toFixed(4);
-        row.style.transform = 'translateY(' + ((1 - rp) * 28).toFixed(2) + 'px)';
-
-        const cp = clamp((t - (st + 0.16)) / 0.28);
-        const chk = el('rc' + i);
-        chk.style.opacity = cp.toFixed(4);
-        chk.style.transform = 'scale(' + (0.4 + 0.6 * easeOutBack(cp)).toFixed(4) + ')';
-      }
-
-      // Bottom cue & 自動生成 pill button at 13.15s - 14.2s
-      const ctaP = easeOutCubic((t - 13.15) / 0.35);
-      const cta = el('tacit-cta-wrap');
-      cta.style.opacity = ctaP.toFixed(4);
-      cta.style.transform = 'translateY(' + ((1 - ctaP) * 20).toFixed(2) + 'px)';
-
-      // Press scale + white tap ripple on 自動生成 button at 13.8s - 14.25s
-      const btn = el('tacit-gen-btn');
-      if (t >= 13.78 && t <= 14.28) {
-        const dp = clamp((t - 13.78) / 0.46);
-        const pressScale = dp < 0.35 ? 1 - 0.06 * (dp / 0.35) : 0.94 + 0.06 * ((dp - 0.35) / 0.65);
-        btn.style.transform = 'scale(' + pressScale.toFixed(4) + ')';
-        const rip = el('tacit-ripple');
-        rip.style.opacity = ((1 - dp) * 0.95).toFixed(4);
-        rip.style.transform = 'scale(' + (0.25 + easeOutCubic(dp) * 1.15).toFixed(4) + ')';
-      } else {
-        btn.style.transform = 'scale(1)';
-      }
-    }
-
-    if (t >= 14.15) {
-      const snapP = easeOutCubic((t - 14.15) / 0.18);
-      const pAfter = clamp((t - 14.2) / 4.3);
+    if (t < 14.3) {
+      // Part 2A: Start Modal (exact hug height, zero dimmed sample visible behind!)
+      setCardHeight(${SHOT_H.v01});
+      const pIn = easeOutCubic((t - 10.5) / 0.38);
       setShots({
-        '04': { o: snapP, y: -42 * easeInOutCubic(pAfter), s: 1.0 + 0.03 * pAfter },
+        '01': { o: pIn, y: -12 * SCALE, s: 1.0 + 0.015 * clamp((t - 10.5) / 3.8) },
       });
-      const flash = Math.max(0, 1 - (t - 14.15) / 0.22);
-      el('snap-flash').style.opacity = (flash * 0.24).toFixed(4);
-      const glowIn = easeOutCubic((t - 14.15) / 0.25);
-      const glowOut = 1 - easeInOutCubic((t - 14.8) / 2.6);
-      const glow = glowIn * glowOut;
-      el('emerald-glow').style.opacity = (glow * 0.96).toFixed(4);
-      if (glow > 0.05) {
-        el('macro-card').style.borderColor = 'rgba(52, 211, 153, ' + (0.28 + 0.26 * glow).toFixed(3) + ')';
-      }
+      setRipple('start', t, 13.45, 0.72);
     } else {
-      setShots({});
+      // Part 2B: Own-Tournament Schedule (constraints OK, zero sample banner, complete Round 1!)
+      setCardHeight(${SHOT_H.v02});
+      const snapP = easeOutCubic((t - 14.3) / 0.16);
+      const driftP = clamp((t - 14.3) / 5.2);
+      setShots({
+        '02': { o: snapP, y: 0, s: 1.0 + 0.018 * driftP },
+      });
+      const flash = Math.max(0, 1 - (t - 14.3) / 0.22);
+      el('snap-flash').style.opacity = (flash * 0.22).toFixed(4);
+      const glowIn = easeOutCubic((t - 14.3) / 0.25);
+      const glowOut = 1 - easeInOutCubic((t - 15.0) / 2.8);
+      const glow = glowIn * glowOut;
+      el('emerald-glow').style.opacity = (glow * 0.94).toFixed(4);
+      if (glow > 0.04) {
+        el('macro-card').style.borderColor = 'rgba(52, 211, 153, ' + (0.28 + 0.24 * glow).toFixed(3) + ')';
+      }
     }
     return;
   }
 
-  // 4. Cut 3: One-Stop Share to Locked Viewer (0:18.5 - 0:25.5, 7.0s)
+  // Scene 3: Effortless Sharing (0:19.5 - 0:26.0, 6.5s)
   {
-    const hIn = easeOutCubic((t - 18.55) / 0.45);
-    setHeadline('そのまま、全員へ配布。', hIn, (1 - hIn) * 18, 58);
-    const shareY = -180 * SCALE - 18 * clamp((t - 18.5) / 2.7);
-    const viewY = -40 * easeInOutCubic((t - 21.5) / 3.8);
-    const xf = easeInOutCubic((t - 21.0) / 0.48);
-    setShots({
-      '07': { o: 1 - xf, y: shareY, lx: -xf * 48 },
-      '08': { o: xf, y: viewY, lx: (1 - xf) * 48 },
-    });
+    const hIn = easeOutCubic((t - 19.55) / 0.45);
+    setHeadline('共有も、\\nワンタップで。', hIn, (1 - hIn) * 18, 62);
+
+    if (t < 22.3) {
+      // Part 3A: Share sheet (starts cleanly at very top 共有・出力, zero clipped top line!)
+      setCardHeight(${SHOT_H.v03});
+      const pIn = easeOutCubic((t - 19.5) / 0.35);
+      setShots({
+        '03': { o: pIn, y: -12 * SCALE, s: 1.0 },
+      });
+      setRipple('link', t, 21.65, 0.62);
+    } else {
+      // Part 3B: Own-Tournament Locked Viewer (complete Round 1, zero half-cut rows!)
+      const xf = easeOutCubic((t - 22.3) / 0.36);
+      const curH = ${SHOT_H.v03} + (${SHOT_H.v04} - ${SHOT_H.v03}) * xf;
+      setCardHeight(curH);
+      const driftP = clamp((t - 22.3) / 3.7);
+      setShots({
+        '03': { o: 1 - xf, y: -12 * SCALE, lx: -xf * 38 },
+        '04': { o: xf, y: 0, lx: (1 - xf) * 38, s: 1.0 + 0.015 * driftP },
+      });
+    }
   }
 };
 window.renderFrame(0);
@@ -569,7 +611,7 @@ window.renderFrame(0);
 </body>
 </html>`;
 
-const htmlFile = path.join(__dirname, '_render_stage_v2.html');
+const htmlFile = path.join(__dirname, '_render_stage_v3.html');
 fs.writeFileSync(htmlFile, html, 'utf8');
 
 console.log('Launching ffmpeg:', ffmpegPath);
@@ -633,4 +675,4 @@ if (code !== 0) {
   throw new Error('ffmpeg exited with code ' + code);
 }
 const st = fs.statSync(outMp4);
-console.log(`DONE v2: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
+console.log(`DONE v3: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
