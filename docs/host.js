@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=283e8bf570'
-import { load, renderer } from './render.js?v=283e8bf570'
+import { openWindow } from './window.js?v=283e8bd623'
+import { load, renderer } from './render.js?v=283e8bd623'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=283e8bf570').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=283e8bd623').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1961,7 +1961,7 @@ function tabulaInstall(ui, send, cleanups) {
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
   }
   const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
-  ;[atNames, atNew, ajNames, ajNew, rnName, naName].forEach(el => {
+  ;[atBox, atNew, ajBox, ajNew, rnName, naName].forEach(el => {
     if (!el) return
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))

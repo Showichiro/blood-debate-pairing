@@ -851,7 +851,7 @@ function tabulaInstall(ui, send, cleanups) {
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
   }
   const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
-  ;[atNames, atNew, ajNames, ajNew, rnName, naName].forEach(el => {
+  ;[atBox, atNew, ajBox, ajNew, rnName, naName].forEach(el => {
     if (!el) return
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
