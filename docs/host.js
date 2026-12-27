@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=283e8bf420'
-import { load, renderer } from './render.js?v=283e8bf420'
+import { openWindow } from './window.js?v=283e8bf570'
+import { load, renderer } from './render.js?v=283e8bf570'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=283e8bf420').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=283e8bf570').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1940,14 +1940,32 @@ function tabulaInstall(ui, send, cleanups) {
     undoBtn.addEventListener('click', onUndo)
     cleanups.push(() => undoBtn.removeEventListener('click', onUndo))
   }
-  const onSheetBack = (ev) => {
-    if (!(ev.target && ev.target.classList && ev.target.classList.contains('mm-back'))) return
-    if (share && ev.currentTarget === share) closeShare()
-    if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
-    if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
-    if (renameModal && ev.currentTarget === renameModal) closeRename()
-    if (affModal && ev.currentTarget === affModal) closeAff()
+  const blurActive = () => {
+    try {
+      const ae = document.activeElement
+      if (ae && typeof ae.blur === 'function' && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) ae.blur()
+      window.scrollTo(0, 0)
+    } catch {}
   }
+  const onSheetBack = (ev) => {
+    const t = ev.target
+    if (t && t.classList && t.classList.contains('mm-back')) {
+      blurActive()
+      if (share && ev.currentTarget === share) closeShare()
+      if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
+      if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
+      if (renameModal && ev.currentTarget === renameModal) closeRename()
+      if (affModal && ev.currentTarget === affModal) closeAff()
+      return
+    }
+    if (t && !t.closest('input, textarea, button, label, a')) blurActive()
+  }
+  const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
+  ;[atNames, atNew, ajNames, ajNew, rnName, naName].forEach(el => {
+    if (!el) return
+    el.addEventListener('blur', onFieldBlur)
+    cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
+  })
   ;[share, addTeams, addJudges, renameModal, affModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)

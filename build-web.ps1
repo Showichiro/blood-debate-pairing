@@ -126,7 +126,9 @@ $hostJs = Patch-Text $hostJs `
 
 Copy-Item -Force (Join-Path $stage 'surface.wasm') (Join-Path $OutDir 'surface.wasm')
 Copy-Item -Force (Join-Path $stage 'pkg\ui\linux\shaders.wgsl.inc') (Join-Path $OutDir 'ui.wgsl')
-$assetVer = (Get-FileHash (Join-Path $OutDir 'surface.wasm') -Algorithm SHA256).Hash.Substring(0, 10).ToLower()
+$wasmHash = (Get-FileHash (Join-Path $OutDir 'surface.wasm') -Algorithm SHA256).Hash.Substring(0, 6).ToLower()
+$scriptHash = (Get-FileHash $PSCommandPath -Algorithm SHA256).Hash.Substring(0, 4).ToLower()
+$assetVer = "$wasmHash$scriptHash"
 
 $hostJs = Patch-Text $hostJs `
     "load('surface.wasm')" `
@@ -828,14 +830,32 @@ function tabulaInstall(ui, send, cleanups) {
     undoBtn.addEventListener('click', onUndo)
     cleanups.push(() => undoBtn.removeEventListener('click', onUndo))
   }
-  const onSheetBack = (ev) => {
-    if (!(ev.target && ev.target.classList && ev.target.classList.contains('mm-back'))) return
-    if (share && ev.currentTarget === share) closeShare()
-    if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
-    if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
-    if (renameModal && ev.currentTarget === renameModal) closeRename()
-    if (affModal && ev.currentTarget === affModal) closeAff()
+  const blurActive = () => {
+    try {
+      const ae = document.activeElement
+      if (ae && typeof ae.blur === 'function' && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) ae.blur()
+      window.scrollTo(0, 0)
+    } catch {}
   }
+  const onSheetBack = (ev) => {
+    const t = ev.target
+    if (t && t.classList && t.classList.contains('mm-back')) {
+      blurActive()
+      if (share && ev.currentTarget === share) closeShare()
+      if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
+      if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
+      if (renameModal && ev.currentTarget === renameModal) closeRename()
+      if (affModal && ev.currentTarget === affModal) closeAff()
+      return
+    }
+    if (t && !t.closest('input, textarea, button, label, a')) blurActive()
+  }
+  const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
+  ;[atNames, atNew, ajNames, ajNew, rnName, naName].forEach(el => {
+    if (!el) return
+    el.addEventListener('blur', onFieldBlur)
+    cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
+  })
   ;[share, addTeams, addJudges, renameModal, affModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
@@ -870,7 +890,7 @@ $html = @"
 <!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Tabula — ディベート対戦表</title>
 <style>
   * { box-sizing:border-box }
@@ -891,13 +911,13 @@ $html = @"
   .mm-panel h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
   .mm-help, .mm-note { margin:0; color:#A1A1AA; font-size:12px; line-height:1.45 }
   .mm-panel label { font-size:12px; font-weight:600; color:#F4F4F5 }
-  .mm-panel textarea, .mm-panel input[type="text"] { width:100%; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
-  .mm-panel textarea { min-height:132px; resize:vertical }
+  .mm-panel textarea, .mm-panel input[type="text"] { width:100%; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px 10px; font:16px/1.45 system-ui,-apple-system,sans-serif; user-select:text; -webkit-user-select:text; touch-action:auto }
+  .mm-panel textarea { min-height:132px; resize:vertical; font-family:ui-monospace,SFMono-Regular,Consolas,monospace }
   .mm-panel textarea:focus-visible, .mm-panel input:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
-  .mm-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:4px }
-  .mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
-  .mm-primary, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 12px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
-  .mm-primary { min-width:132px }
+  .mm-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:4px }
+  .mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:7px 12px; font:13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-primary, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 14px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-primary { min-width:88px }
   #sh-copy { width:100% }
   .mm-primary:hover, #sh-copy:hover { background:#FFFFFF }
   .mm-cancel:hover, #sh-cancel:hover, .sh-quiet:hover, .chip:hover { background:#1E1E24 }
@@ -921,7 +941,7 @@ $html = @"
   #overlay { z-index:4 }
   #overlay-labels { z-index:5 }
   #access-overlay { z-index:6 }
-  :is(#access,#access-overlay) input { position:absolute; top:0; left:0; pointer-events:auto; user-select:text; touch-action:auto; background:transparent; border:0; padding:0 10px; font:13px system-ui; color:#F4F4F5; caret-color:#F4F4F5; border-radius:5px; min-width:0; box-sizing:border-box; outline:none }
+  :is(#access,#access-overlay) input { position:absolute; top:0; left:0; pointer-events:auto; user-select:text; touch-action:auto; background:transparent; border:0; padding:0 10px; font:16px system-ui; color:#F4F4F5; caret-color:#F4F4F5; border-radius:5px; min-width:0; box-sizing:border-box; outline:none }
   :is(#access,#access-overlay):not(.blood-focus) input:focus-visible, :is(#access,#access-overlay).no-shapes input:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
   @media (forced-colors:active) { :is(#access,#access-overlay) input:focus { outline:2px solid Highlight } }
   :is(#access,#access-overlay) button { background:none; padding:0; border:none; border-radius:5px; color:transparent }
@@ -935,8 +955,8 @@ $html = @"
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
     #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
-    #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { padding:8px; align-items:stretch }
-    .mm-panel, .sh-panel { width:100%; max-height:100%; }
+    #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
+    .mm-panel, .sh-panel { width:100%; max-height:calc(100dvh - 24px); }
     .mm-panel textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
 </style>
