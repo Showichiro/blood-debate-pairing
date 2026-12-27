@@ -257,7 +257,7 @@ pub struct Model {
     // 0 closed, 1 team affiliation, 2 judge affiliation, 3 judge round window.
     master_menu: u8 = 0
     master_menu_idx: u8 = 0
-    // Dropdown picker state: kind 0=Aff, 1=Neg, 2=J1, 3=J2, 4=J3
+    // Dropdown picker state: kind 0=Aff, 1=Neg, 2=J1, 3=J2, 4=J3, 5=J4, 6=J5
     picker_open: bool = false
     picker_match: u64 = 0
     picker_kind: u8 = 0
@@ -288,6 +288,8 @@ pub struct Model {
     j1: [u8; 32] = DEFAULT_J1
     j2: [u8; 32] = DEFAULT_J2
     j3: [u8; 32] = DEFAULT_J3
+    j4: [u8; 32] = [0u8; 32]
+    j5: [u8; 32] = [0u8; 32]
     locked: [bool; 32] = [false; 32]
     // Active flags and round window (max 9 = 全R)
     team_active: [bool; 24] = DEFAULT_TEAM_ACTIVE
@@ -532,14 +534,26 @@ fn first_active_judge(s: Model) -> u8 {
     0
 }
 
+fn normalize_judges_per_match(n: u8) -> u8 {
+    if n <= 1 { 1 }
+    else if n <= 3 { 3 }
+    else { 5 }
+}
+
 fn judge_of(s: Model, m: u64, slot: u8) -> u8 {
-    if slot == 0 { s.j1[m] } else if slot == 1 { s.j2[m] } else { s.j3[m] }
+    if slot == 0 { s.j1[m] }
+    else if slot == 1 { s.j2[m] }
+    else if slot == 2 { s.j3[m] }
+    else if slot == 3 { s.j4[m] }
+    else { s.j5[m] }
 }
 
 fn set_judge(mut s: Model, m: u64, slot: u8, val: u8) {
     if slot == 0 { s.j1[m] = val }
     else if slot == 1 { s.j2[m] = val }
-    else { s.j3[m] = val }
+    else if slot == 2 { s.j3[m] = val }
+    else if slot == 3 { s.j4[m] = val }
+    else { s.j5[m] = val }
 }
 
 fn team_side_of(s: Model, m: u64, side: u8) -> u8 {
@@ -950,11 +964,13 @@ struct PairSnap {
     j1: [u8; 32]
     j2: [u8; 32]
     j3: [u8; 32]
+    j4: [u8; 32]
+    j5: [u8; 32]
     locked: [bool; 32]
 }
 
 fn pair_snap(s: Model) -> PairSnap {
-    PairSnap { aff: s.aff, neg: s.neg, j1: s.j1, j2: s.j2, j3: s.j3, locked: s.locked }
+    PairSnap { aff: s.aff, neg: s.neg, j1: s.j1, j2: s.j2, j3: s.j3, j4: s.j4, j5: s.j5, locked: s.locked }
 }
 
 fn restore_pairs(mut s: Model, p: PairSnap) {
@@ -963,6 +979,8 @@ fn restore_pairs(mut s: Model, p: PairSnap) {
     s.j1 = p.j1
     s.j2 = p.j2
     s.j3 = p.j3
+    s.j4 = p.j4
+    s.j5 = p.j5
     s.locked = p.locked
 }
 
@@ -1132,11 +1150,11 @@ fn optimize(mut s: Model) {
                     }
                 }
             }
-            if jp < 3 {
+            if jp < 5 {
                 for rm in 0..room_n {
                     let m = base + rm
                     if m < mc && !s.locked[m] {
-                        for slot in jp..3u8 {
+                        for slot in jp..5u8 {
                             let nj = if avail_jc > 0 {
                                 avail_judges[jcur % avail_jc]
                             } else if elig_jc > 0 {
@@ -1835,14 +1853,13 @@ fn status_pill(mut v: ui.View<Msg>, key: str, text: str, w: f32, h: f32, fg: ui.
 }
 
 fn judge_names_line(s: Model, m: u64) -> str {
-    let j0 = judge_nm(s, s.j1[m].to_u64())
-    if s.judges_per_match == 1 {
-        j0
-    } else if s.judges_per_match == 2 {
-        "${j0} / ${judge_nm(s, s.j2[m].to_u64())}"
-    } else {
-        "${j0} / ${judge_nm(s, s.j2[m].to_u64())} / ${judge_nm(s, s.j3[m].to_u64())}"
+    let jp = normalize_judges_per_match(s.judges_per_match)
+    let out = judge_nm(s, s.j1[m].to_u64())
+    for slot in 1..jp {
+        std.text.push(mut out, " / ")
+        std.text.push(mut out, judge_nm(s, judge_of(s, m, slot).to_u64()))
     }
+    out
 }
 
 fn viewer_match_visible(s: Model, m: u64) -> bool {
@@ -1909,6 +1926,7 @@ fn draw_help_panel(compact: bool, mut v: ui.View<Msg>) {
 fn draw_viewer_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
     let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
     let room_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(c_text_sec()) })
+    let judge_l = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_MEDIUM), color: .Some(c_text_sec()) })
     let judge_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_MEDIUM, .Right), color: .Some(c_text_sec()) })
     let team_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
     let vs_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(c_text_subtle()) })
@@ -2044,13 +2062,16 @@ fn draw_viewer_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: 
                                 team_nm(s, n.to_u64())
                             }
                             let j_txt = "Judge: ${judge_names_line(s, m)}"
+                            let jp = normalize_judges_per_match(s.judges_per_match)
 
                             if stacked {
                                 v.col("vm${m}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
                                     v.row("vm1_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
                                         v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
-                                        v.space()
-                                        v.text_box("vj${m}", j_txt, .Fixed { pt: row_inner - 88.0 }, .Hug, judge_r)
+                                        if jp <= 1 {
+                                            v.space()
+                                            v.text_box("vj${m}", j_txt, .Fixed { pt: row_inner - 88.0 }, .Hug, judge_r)
+                                        }
                                     }
                                     v.row("vm2_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
                                         v.row("vap${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: aff_pill_st }) { mut v =>
@@ -2063,6 +2084,30 @@ fn draw_viewer_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: 
                                             v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
                                         }
                                         v.text_box("vnn${m}", n_lbl, .Fill, .Hug, team_st)
+                                    }
+                                    if jp > 1 {
+                                        v.text_box("vj${m}", j_txt, .Fill, .Hug, judge_l)
+                                    }
+                                }
+                            } else if jp > 1 {
+                                let d_team_wide = (row_inner - 80.0 - 44.0 - 28.0 - 44.0 - SPACE_3 * 5.0) * 0.5
+                                let team_wide_w: f32 = if d_team_wide < 140.0 { 140.0 } else { d_team_wide }
+                                v.col("vm${m}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                                    v.row("vm1_${m}", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+                                        v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                        v.row("vap${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: aff_pill_st }) { mut v =>
+                                            v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                                        }
+                                        v.text_box("van${m}", a_lbl, .Fixed { pt: team_wide_w }, .Hug, team_st)
+                                        v.text_box("vvs${m}", "vs", .Fixed { pt: 28.0 }, .Hug, vs_st)
+                                        v.row("vnp${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: neg_pill_st }) { mut v =>
+                                            v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                                        }
+                                        v.text_box("vnn${m}", n_lbl, .Fixed { pt: team_wide_w }, .Hug, team_st)
+                                    }
+                                    v.row("vm2_${m}", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+                                        v.text_box("vjl${m}", "Judge", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                        v.text_box("vj${m}", judge_names_line(s, m), .Fill, .Hug, judge_l)
                                     }
                                 }
                             } else {
@@ -2377,6 +2422,8 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                             let j0_open = row_pk && s.picker_kind == 2
                             let j1_open = row_pk && s.picker_kind == 3
                             let j2_open = row_pk && s.picker_kind == 4
+                            let j3_open = row_pk && s.picker_kind == 5
+                            let j4_open = row_pk && s.picker_kind == 6
 
                             let af_lbl = if is_lk {
                                 team_nm(s, s.aff[m].to_u64())
@@ -2397,6 +2444,8 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                             let j0_tone: BtnTone = if j0_open { .Active } else { .SubtlePill }
                             let j1_tone: BtnTone = if j1_open { .Active } else { .SubtlePill }
                             let j2_tone: BtnTone = if j2_open { .Active } else { .SubtlePill }
+                            let j3_tone: BtnTone = if j3_open { .Active } else { .SubtlePill }
+                            let j4_tone: BtnTone = if j4_open { .Active } else { .SubtlePill }
 
                             v.col("mr${m}", ui.Box { gap: SPACE_2, style: row_st }) { mut v =>
                                 v.row("mr1_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
@@ -2411,27 +2460,34 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                                     v.text_box("vs${m}", "vs", .Fixed { pt: 20.0 }, .Hug, muted_c)
                                     fixed_btn(mut v, "ng${m}", ng_lbl, team_w, compact, ng_tone, is_lk, .OpenPicker(m, 1))
                                 }
-                                v.row("mr3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
-                                    let jn0 = judge_nm(s, s.j1[m].to_u64())
-                                    let jn1 = judge_nm(s, s.j2[m].to_u64())
-                                    let jn2 = judge_nm(s, s.j3[m].to_u64())
-                                    if s.judges_per_match == 1 {
+                                let jn0 = judge_nm(s, s.j1[m].to_u64())
+                                let jn1 = judge_nm(s, s.j2[m].to_u64())
+                                let jn2 = judge_nm(s, s.j3[m].to_u64())
+                                let jn3 = judge_nm(s, s.j4[m].to_u64())
+                                let jn4 = judge_nm(s, s.j5[m].to_u64())
+                                if s.judges_per_match <= 1 {
+                                    v.row("mr3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
                                         let jl0 = if is_lk { "Judge: ${jn0}" } else if j0_open { "Judge: ${jn0} ▴" } else { "Judge: ${jn0} ▾" }
                                         fixed_btn(mut v, "j0_${m}", jl0, row_inner, compact, j0_tone, is_lk, .OpenPicker(m, 2))
-                                    } else if s.judges_per_match == 2 {
-                                        let jw2 = (row_inner - SPACE_2) * 0.5
-                                        let jl0 = if is_lk { "J1: ${jn0}" } else if j0_open { "J1: ${jn0} ▴" } else { "J1: ${jn0} ▾" }
-                                        let jl1 = if is_lk { "J2: ${jn1}" } else if j1_open { "J2: ${jn1} ▴" } else { "J2: ${jn1} ▾" }
-                                        fixed_btn(mut v, "j0_${m}", jl0, jw2, compact, j0_tone, is_lk, .OpenPicker(m, 2))
-                                        fixed_btn(mut v, "j1_${m}", jl1, jw2, compact, j1_tone, is_lk, .OpenPicker(m, 3))
-                                    } else {
-                                        let jw3 = (row_inner - SPACE_2 * 2.0) / 3.0
+                                    }
+                                } else {
+                                    let jw3 = (row_inner - SPACE_2 * 2.0) / 3.0
+                                    v.row("mr3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
                                         let jl0 = if is_lk { "J1:${jn0}" } else if j0_open { "J1:${jn0} ▴" } else { "J1:${jn0} ▾" }
                                         let jl1 = if is_lk { "J2:${jn1}" } else if j1_open { "J2:${jn1} ▴" } else { "J2:${jn1} ▾" }
                                         let jl2 = if is_lk { "J3:${jn2}" } else if j2_open { "J3:${jn2} ▴" } else { "J3:${jn2} ▾" }
                                         fixed_btn(mut v, "j0_${m}", jl0, jw3, compact, j0_tone, is_lk, .OpenPicker(m, 2))
                                         fixed_btn(mut v, "j1_${m}", jl1, jw3, compact, j1_tone, is_lk, .OpenPicker(m, 3))
                                         fixed_btn(mut v, "j2_${m}", jl2, jw3, compact, j2_tone, is_lk, .OpenPicker(m, 4))
+                                    }
+                                    if s.judges_per_match >= 5 {
+                                        let jw2 = (row_inner - SPACE_2) * 0.5
+                                        v.row("mr4_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                            let jl3 = if is_lk { "J4: ${jn3}" } else if j3_open { "J4: ${jn3} ▴" } else { "J4: ${jn3} ▾" }
+                                            let jl4 = if is_lk { "J5: ${jn4}" } else if j4_open { "J5: ${jn4} ▴" } else { "J5: ${jn4} ▾" }
+                                            fixed_btn(mut v, "j3_${m}", jl3, jw2, compact, j3_tone, is_lk, .OpenPicker(m, 5))
+                                            fixed_btn(mut v, "j4_${m}", jl4, jw2, compact, j4_tone, is_lk, .OpenPicker(m, 6))
+                                        }
                                     }
                                 }
                             }
@@ -2532,18 +2588,23 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                             v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: slot_w }, .Hug, rk_st)
                             dropdown_cell_btn(mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), aff_w, false, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
                             dropdown_cell_btn(mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), neg_w, false, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
-                            v.row("jbox${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1, align: .Center }) { mut v =>
-                                if s.judges_per_match == 1 {
+                            v.col("jbox${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1 }) { mut v =>
+                                if s.judges_per_match <= 1 {
                                     dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), j_total, false, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                } else if s.judges_per_match == 2 {
-                                    let jw2 = (j_total - SPACE_1) * 0.5
-                                    dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), jw2, false, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                    dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), jw2, false, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
                                 } else {
                                     let jw3 = (j_total - SPACE_1 * 2.0) / 3.0
-                                    dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                    dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
-                                    dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
+                                    v.row("jrow1_${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1, align: .Center }) { mut v =>
+                                        dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                        dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                                        dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
+                                    }
+                                    if s.judges_per_match >= 5 {
+                                        let jw2 = (j_total - SPACE_1) * 0.5
+                                        v.row("jrow2_${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1, align: .Center }) { mut v =>
+                                            dropdown_cell_btn(mut v, "j3_${m}", judge_nm(s, s.j4[m].to_u64()), jw2, false, false, row_pk && s.picker_kind == 5, is_lk, .OpenPicker(m, 5))
+                                            dropdown_cell_btn(mut v, "j4_${m}", judge_nm(s, s.j5[m].to_u64()), jw2, false, false, row_pk && s.picker_kind == 6, is_lk, .OpenPicker(m, 6))
+                                        }
+                                    }
                                 }
                             }
                             v.row("mkw${m}", ui.Box { w: .Fixed { pt: chk_w }, align: .Center }) { mut v =>
@@ -3049,7 +3110,8 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                 v.col("set-jp", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
                     v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
                     v.row("set-jp-b", ui.Box { gap: SPACE_2 }) { mut v =>
-                        for cnt in 1..=3u8 {
+                        for ci in 0..3u8 {
+                            let cnt = ci * 2 + 1
                             let on = s.judges_per_match == cnt
                             let k: BtnTone = if on { .Active } else { .Secondary }
                             fixed_btn(mut v, "jp${cnt}", if on { "✓ ${cnt}人" } else { "${cnt}人" }, btn3_w, compact, k, false, .SetJudgesPerMatch(cnt))
@@ -3085,7 +3147,8 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
             } else {
                 v.row("set-jp", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
                     v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
-                    for cnt in 1..=3u8 {
+                    for ci in 0..3u8 {
+                        let cnt = ci * 2 + 1
                         let on = s.judges_per_match == cnt
                         let k: BtnTone = if on { .Active } else { .Secondary }
                         fixed_btn(mut v, "jp${cnt}", if on { "✓ ${cnt}人" } else { "${cnt}人" }, 92.0, false, k, false, .SetJudgesPerMatch(cnt))
@@ -3464,6 +3527,8 @@ fn clamp_roster_refs(mut s: Model) {
         if jc == 0 || s.j1[m].to_u64() >= jc { s.j1[m] = j0 }
         if jc == 0 || s.j2[m].to_u64() >= jc { s.j2[m] = j0 }
         if jc == 0 || s.j3[m].to_u64() >= jc { s.j3[m] = j0 }
+        if jc == 0 || s.j4[m].to_u64() >= jc { s.j4[m] = j0 }
+        if jc == 0 || s.j5[m].to_u64() >= jc { s.j5[m] = j0 }
     }
     for k in 0..s.ng_count {
         if tc == 0 || s.ng_team[k].to_u64() >= tc {
@@ -3508,6 +3573,8 @@ fn rebuild_slots(mut s: Model) {
             s.j1[m] = j0
             s.j2[m] = j0
             s.j3[m] = j0
+            s.j4[m] = j0
+            s.j5[m] = j0
         }
     }
     clamp_roster_refs(mut s)
@@ -3739,7 +3806,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         .RequestRecordHistory => queue_ui(mut s, 6)
         .RequestPasteHistory => queue_ui(mut s, 5)
         .SetJudgesPerMatch(n) => {
-            s.judges_per_match = n
+            s.judges_per_match = normalize_judges_per_match(n)
             s.picker_open = false
         }
         .SetMatchesPerTeam(n) => {
@@ -3779,6 +3846,8 @@ struct PersistDto {
     j1: Vec<u8>
     j2: Vec<u8>
     j3: Vec<u8>
+    j4: Vec<u8> = []
+    j5: Vec<u8> = []
     locked: Vec<bool>
     team_active: Vec<bool>
     judge_active: Vec<bool>
@@ -3863,6 +3932,8 @@ struct PersistV2 {
     j1: Vec<u8>
     j2: Vec<u8>
     j3: Vec<u8>
+    j4: Vec<u8> = []
+    j5: Vec<u8> = []
     locked: Vec<bool>
     constraints: Vec<u8>
     ng_count: u64
@@ -3958,6 +4029,8 @@ fn model_to_persist(s: Model) -> PersistV2 {
         j1: vec_u8_at(s.match_count.to_u64(), |i| s.j1[i])
         j2: vec_u8_at(s.match_count.to_u64(), |i| s.j2[i])
         j3: vec_u8_at(s.match_count.to_u64(), |i| s.j3[i])
+        j4: vec_u8_at(s.match_count.to_u64(), |i| s.j4[i])
+        j5: vec_u8_at(s.match_count.to_u64(), |i| s.j5[i])
         locked: vec_bool_at(s.match_count.to_u64(), |i| s.locked[i])
         constraints: vec_u8_at(CONSTRAINT_COUNT, |i| s.constraints[i])
         ng_count: s.ng_count
@@ -4054,6 +4127,8 @@ fn reset_sample_roster(mut s: Model) {
     s.j1 = d.j1
     s.j2 = d.j2
     s.j3 = d.j3
+    s.j4 = d.j4
+    s.j5 = d.j5
     s.locked = d.locked
     s.ng_judge = d.ng_judge
     s.ng_team = d.ng_team
@@ -4094,7 +4169,7 @@ fn apply_legacy(mut s: Model, p: PersistDto) -> bool {
     s.viewer_mode = p.viewer_mode
     s.is_sample = p.is_sample
     s.has_generated = p.has_generated
-    s.judges_per_match = p.judges_per_match
+    s.judges_per_match = normalize_judges_per_match(p.judges_per_match)
     s.matches_per_team = p.rounds
     s.search_iters = p.search_iters
     s.max_rooms = 4
@@ -4109,6 +4184,8 @@ fn apply_legacy(mut s: Model, p: PersistDto) -> bool {
         s.j1[i] = p.j1[i]
         s.j2[i] = p.j2[i]
         s.j3[i] = p.j3[i]
+        s.j4[i] = 0
+        s.j5[i] = 0
         s.locked[i] = p.locked[i]
     }
     for i in 0..9u64 { s.team_active[i] = p.team_active[i] }
@@ -4132,7 +4209,7 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
     let jc = p.judges.len()
     let mc = p.match_count.to_u64()
     if p.tab > 3 { return false }
-    if p.judges_per_match < 1 || p.judges_per_match > 3 { return false }
+    if p.judges_per_match < 1 || p.judges_per_match > 5 { return false }
     if p.rounds < 2 || p.rounds > 4 { return false }
     if p.search_iters < 1 || p.search_iters > 100000 { return false }
     if p.max_rooms < 1 || p.max_rooms > 6 { return false }
@@ -4142,6 +4219,8 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
     if p.ng_count > MAX_NG { return false }
     if p.aff.len() != mc || p.neg.len() != mc { return false }
     if p.j1.len() != mc || p.j2.len() != mc || p.j3.len() != mc || p.locked.len() != mc { return false }
+    if p.j4.len() != 0 && p.j4.len() != mc { return false }
+    if p.j5.len() != 0 && p.j5.len() != mc { return false }
     if p.constraints.len() != CONSTRAINT_COUNT { return false }
     if p.ng_active.len() != MAX_NG || p.ng_judge.len() != MAX_NG || p.ng_team.len() != MAX_NG { return false }
     for i in 0..tc {
@@ -4155,6 +4234,8 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
     for i in 0..mc {
         if p.aff[i].to_u64() >= tc || p.neg[i].to_u64() >= tc { return false }
         if p.j1[i].to_u64() >= jc || p.j2[i].to_u64() >= jc || p.j3[i].to_u64() >= jc { return false }
+        if p.j4.len() == mc && p.j4[i].to_u64() >= jc { return false }
+        if p.j5.len() == mc && p.j5[i].to_u64() >= jc { return false }
     }
     for i in 0..CONSTRAINT_COUNT {
         if p.constraints[i] > 2 { return false }
@@ -4168,7 +4249,7 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
     s.viewer_mode = p.viewer_mode
     s.is_sample = p.is_sample
     s.has_generated = p.has_generated
-    s.judges_per_match = p.judges_per_match
+    s.judges_per_match = normalize_judges_per_match(p.judges_per_match)
     s.matches_per_team = p.rounds
     s.search_iters = p.search_iters
     s.max_rooms = p.max_rooms
@@ -4216,6 +4297,8 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
             s.j1[i] = p.j1[i]
             s.j2[i] = p.j2[i]
             s.j3[i] = p.j3[i]
+            s.j4[i] = if p.j4.len() == mc { p.j4[i] } else { 0 }
+            s.j5[i] = if p.j5.len() == mc { p.j5[i] } else { 0 }
             s.locked[i] = p.locked[i]
         } else {
             s.aff[i] = 0
@@ -4223,6 +4306,8 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
             s.j1[i] = 0
             s.j2[i] = 0
             s.j3[i] = 0
+            s.j4[i] = 0
+            s.j5[i] = 0
             s.locked[i] = false
         }
     }
@@ -4457,16 +4542,18 @@ fn judge_name_at(s: Model, idx: u8) -> str {
 }
 
 fn export_judge_line(s: Model, m: u64) -> str {
-    let j0 = judge_name_at(s, s.j1[m])
-    if s.judges_per_match <= 1 { return j0 }
-    let j1 = judge_name_at(s, s.j2[m])
-    if s.judges_per_match == 2 { return "${j0} / ${j1}" }
-    "${j0} / ${j1} / ${judge_name_at(s, s.j3[m])}"
+    let jp = normalize_judges_per_match(s.judges_per_match)
+    let out = judge_name_at(s, s.j1[m])
+    for slot in 1..jp {
+        std.text.push(mut out, " / ")
+        std.text.push(mut out, judge_name_at(s, judge_of(s, m, slot)))
+    }
+    out
 }
 
 fn indices_safe(s: Model) -> bool {
     let jp = s.judges_per_match
-    if jp < 1 || jp > 3 { return false }
+    if jp != 1 && jp != 3 && jp != 5 { return false }
     if s.team_count < 2 || s.judge_count < 1 { return false }
     if s.ng_count > MAX_NG { return false }
     if s.match_count.to_u64() > MAX_MATCHES { return false }
@@ -4478,6 +4565,8 @@ fn indices_safe(s: Model) -> bool {
         if s.j1[m].to_u64() >= jc { return false }
         if jp >= 2 && s.j2[m].to_u64() >= jc { return false }
         if jp >= 3 && s.j3[m].to_u64() >= jc { return false }
+        if jp >= 4 && s.j4[m].to_u64() >= jc { return false }
+        if jp >= 5 && s.j5[m].to_u64() >= jc { return false }
     }
     for k in 0..s.ng_count {
         if s.ng_judge[k].to_u64() >= jc || s.ng_team[k].to_u64() >= tc { return false }

@@ -1044,6 +1044,8 @@ function tabulaInstall(ui, send, cleanups) {
         after.j1 = (after.j1 || []).map(n => shiftIndex(n, renameIdx))
         after.j2 = (after.j2 || []).map(n => shiftIndex(n, renameIdx))
         after.j3 = (after.j3 || []).map(n => shiftIndex(n, renameIdx))
+        after.j4 = (after.j4 || []).map(n => shiftIndex(n, renameIdx))
+        after.j5 = (after.j5 || []).map(n => shiftIndex(n, renameIdx))
       }
       try {
         if (ui.tabulaImport(JSON.stringify(after))) { send(); persistNow() }

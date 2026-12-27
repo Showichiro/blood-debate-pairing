@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=fe98d71994'
-import { load, renderer } from './render.js?v=fe98d71994'
+import { openWindow } from './window.js?v=d1790312fa'
+import { load, renderer } from './render.js?v=d1790312fa'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=fe98d71994').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=d1790312fa').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -2118,6 +2118,8 @@ function tabulaInstall(ui, send, cleanups) {
         after.j1 = (after.j1 || []).map(n => shiftIndex(n, renameIdx))
         after.j2 = (after.j2 || []).map(n => shiftIndex(n, renameIdx))
         after.j3 = (after.j3 || []).map(n => shiftIndex(n, renameIdx))
+        after.j4 = (after.j4 || []).map(n => shiftIndex(n, renameIdx))
+        after.j5 = (after.j5 || []).map(n => shiftIndex(n, renameIdx))
       }
       try {
         if (ui.tabulaImport(JSON.stringify(after))) { send(); persistNow() }
