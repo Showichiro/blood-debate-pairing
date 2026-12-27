@@ -27,18 +27,30 @@ const imgs = {
   v04: loadDataUri('v3_04_viewer_own.png'),
 };
 
-// Exact measured HIG (d8b9206) crop geometry in 390x844 CSS coordinates:
+// Option A Pairing Matrix "T" brand icon
+const brandIconSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="96" height="96">
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2"/>
+  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F4F4F5"/>
+  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F4F4F5"/>
+  <rect x="13" y="27" width="10" height="9" rx="2" fill="#52525B"/>
+  <rect x="41" y="27" width="10" height="9" rx="2" fill="#52525B"/>
+  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
+  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
+</svg>`;
+
+// Exact measured Warm Paper Light crop geometry in 390x844 CSS coordinates:
 // - tacit: 880 x 1180 (centered at x=100, y=392)
-// - v01 (start modal):       y=16..574  (h=558) @ W=880 (S=2.25641) => 880 x 1259 (100% modal, 0% sample behind)
-// - v02 (own schedule):      y=0..840   (h=840) @ W=660 (S=1.69231) => 660 x 1422 (Header+Tabs+Toolbar+ALL 3 R1 matches!)
-// - v03 (own share sheet):   y=16..482  (h=466) @ W=880 (S=2.25641) => 880 x 1052 (Top 共有・出力 + preview + copy + view link)
-// - v04 (own locked viewer): y=0..576   (h=576) @ W=880 (S=2.25641) => 880 x 1300 (Header 閲覧専用 + Tabs + Filters + ALL 3 R1 rooms)
+// - v01 (start modal):       y=16..574  (h=558) @ W=880 (S=2.25641) => 880 x 1259
+// - v02 (own schedule):      y=0..840   (h=840) @ W=660 (S=1.69231) => 660 x 1422
+// - v03 (own share sheet):   y=16..482  (h=466) @ W=880 (S=2.25641) => 880 x 1052
+// - v04 (own locked viewer): y=0..666   (h=666) @ W=800 (S=2.05128) => 800 x 1366 (ALL 3 R1 rooms, clean stop before Round 2)
 const SHOTS = {
   tacit: { w: 880, h: 1180, top: 392 },
   v01:   { w: 880, h: Math.round(558 * (880 / 390)), top: 392, origY: 16 },
   v02:   { w: 660, h: Math.round(840 * (660 / 390)), top: 372, origY: 0 },
   v03:   { w: 880, h: Math.round(466 * (880 / 390)), top: 392, origY: 16 },
-  v04:   { w: 840, h: Math.round(628 * (840 / 390)), top: 388, origY: 0 },
+  v04:   { w: 800, h: Math.round(666 * (800 / 390)), top: 386, origY: 0 },
 };
 
 const S_V01 = SHOTS.v01.w / 390;
@@ -56,8 +68,8 @@ const html = `<!doctype html>
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: #09090B;
-    color: #F4F4F5;
+    background: #F7F7F5;
+    color: #111113;
     font-family: "Yu Gothic UI", "Meiryo", "Segoe UI", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -66,18 +78,17 @@ const html = `<!doctype html>
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: #09090B;
-  }
-  #ambient {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(ellipse 980px 680px at 50% 6%, rgba(255,255,255,0.06), rgba(255,255,255,0) 70%);
-    pointer-events: none;
+    background:
+      radial-gradient(ellipse 980px 680px at 50% 8%, rgba(255,255,255,0.75), rgba(247,247,245,0) 72%),
+      linear-gradient(to right, rgba(17,17,19,0.032) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17,17,19,0.032) 1px, transparent 1px),
+      #F7F7F5;
+    background-size: 100% 100%, 72px 72px, 72px 72px, 100% 100%;
   }
   #emerald-glow {
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 940px 880px at 50% 54%, rgba(52,211,153,0.24), rgba(16,185,129,0.08) 46%, rgba(0,0,0,0) 76%);
+    background: radial-gradient(ellipse 900px 840px at 50% 54%, rgba(4,120,87,0.14), rgba(16,185,129,0.05) 48%, rgba(247,247,245,0) 78%);
     opacity: 0;
     pointer-events: none;
   }
@@ -94,9 +105,9 @@ const html = `<!doctype html>
   }
   #opening .kicker {
     font-size: 26px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.44em;
-    color: #71717A;
+    color: #52525B;
     margin-bottom: 36px;
     padding-left: 0.44em;
   }
@@ -105,7 +116,7 @@ const html = `<!doctype html>
     font-weight: 700;
     line-height: 1.32;
     letter-spacing: -0.02em;
-    color: #F4F4F5;
+    color: #111113;
   }
   #headline-wrap {
     position: absolute;
@@ -126,8 +137,7 @@ const html = `<!doctype html>
     font-weight: 700;
     line-height: 1.24;
     letter-spacing: -0.02em;
-    color: #F4F4F5;
-    text-shadow: 0 2px 24px rgba(0,0,0,0.45);
+    color: #111113;
     white-space: pre-line;
   }
   #macro-wrap {
@@ -145,12 +155,11 @@ const html = `<!doctype html>
     width: 100%;
     height: 100%;
     border-radius: 36px;
-    background: #111114;
-    border: 2px solid #27272A;
+    background: #FFFFFF;
+    border: 1.5px solid #DCDCD6;
     box-shadow:
-      0 0 0 1px rgba(255,255,255,0.05) inset,
-      0 40px 110px rgba(0,0,0,0.78),
-      0 0 90px rgba(255,255,255,0.03);
+      0 18px 48px rgba(17,17,19,0.08),
+      0 4px 12px rgba(17,17,19,0.04);
     overflow: hidden;
   }
   .shot-layer {
@@ -171,7 +180,7 @@ const html = `<!doctype html>
   #tacit-layer {
     position: absolute;
     inset: 0;
-    background: #111114;
+    background: #FFFFFF;
     padding: 68px 46px 54px 46px;
     display: flex;
     flex-direction: column;
@@ -183,15 +192,16 @@ const html = `<!doctype html>
   .tacit-header {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
     font-size: 21px;
+    font-weight: 600;
     letter-spacing: 0.16em;
-    color: #71717A;
+    color: #52525B;
     margin-bottom: 6px;
     padding-left: 4px;
   }
   .rule-row {
     height: 132px;
-    background: #18181B;
-    border: 1px solid #27272A;
+    background: #FAFAF8;
+    border: 1px solid #E6E6E1;
     border-radius: 22px;
     padding: 0 28px;
     display: flex;
@@ -205,13 +215,13 @@ const html = `<!doctype html>
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
     font-size: 26px;
     font-weight: 600;
-    color: #71717A;
+    color: #63636E;
     flex: 0 0 42px;
   }
   .rule-text {
     font-size: 35px;
     font-weight: 600;
-    color: #F4F4F5;
+    color: #111113;
     letter-spacing: -0.015em;
     flex: 1 1 auto;
   }
@@ -219,9 +229,9 @@ const html = `<!doctype html>
     width: 50px;
     height: 50px;
     border-radius: 999px;
-    background: rgba(52,211,153,0.14);
-    border: 1.5px solid rgba(52,211,153,0.42);
-    color: #34D399;
+    background: #ECFDF5;
+    border: 1.5px solid #A7F3D0;
+    color: #047857;
     font-size: 26px;
     font-weight: 700;
     display: flex;
@@ -243,33 +253,33 @@ const html = `<!doctype html>
   .tacit-divider {
     width: 120px;
     height: 2px;
-    background: #27272A;
+    background: #DCDCD6;
   }
   .tacit-badge {
     font-size: 29px;
     font-weight: 600;
-    color: #E4E4E7;
-    background: #18181B;
-    border: 1px solid #3F3F46;
+    color: #FFFFFF;
+    background: #111113;
     border-radius: 999px;
-    padding: 15px 44px;
+    padding: 16px 46px;
     letter-spacing: 0.03em;
+    box-shadow: 0 10px 24px rgba(17,17,19,0.16);
   }
-  .tap-ripple {
+  .tap-ripple-light {
     position: absolute;
     width: 164px;
     height: 164px;
     margin-left: -82px;
     margin-top: -82px;
     border-radius: 999px;
-    border: 5px solid rgba(255,255,255,0.95);
-    background: rgba(255,255,255,0.20);
-    box-shadow: 0 0 38px rgba(255,255,255,0.52);
+    border: 5px solid rgba(255,255,255,0.96);
+    background: rgba(255,255,255,0.22);
+    box-shadow: 0 0 28px rgba(17,17,19,0.28);
     opacity: 0;
     transform: scale(0.2);
     pointer-events: none;
   }
-  .tap-dot {
+  .tap-dot-light {
     position: absolute;
     width: 32px;
     height: 32px;
@@ -277,7 +287,33 @@ const html = `<!doctype html>
     margin-top: -16px;
     border-radius: 999px;
     background: #FFFFFF;
-    box-shadow: 0 0 22px rgba(255,255,255,0.85);
+    box-shadow: 0 0 18px rgba(17,17,19,0.45);
+    opacity: 0;
+    transform: scale(0.4);
+    pointer-events: none;
+  }
+  .tap-ripple-dark {
+    position: absolute;
+    width: 164px;
+    height: 164px;
+    margin-left: -82px;
+    margin-top: -82px;
+    border-radius: 999px;
+    border: 5px solid rgba(17,17,19,0.72);
+    background: rgba(17,17,19,0.10);
+    box-shadow: 0 0 24px rgba(17,17,19,0.14);
+    opacity: 0;
+    transform: scale(0.2);
+    pointer-events: none;
+  }
+  .tap-dot-dark {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    margin-left: -15px;
+    margin-top: -15px;
+    border-radius: 999px;
+    background: #111113;
     opacity: 0;
     transform: scale(0.4);
     pointer-events: none;
@@ -292,8 +328,8 @@ const html = `<!doctype html>
   #card-sheen {
     position: absolute;
     inset: 0;
-    border-radius: 34px;
-    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 35px;
+    border: 1px solid rgba(17,17,19,0.04);
     pointer-events: none;
   }
   #endcard {
@@ -307,39 +343,42 @@ const html = `<!doctype html>
     opacity: 0;
     pointer-events: none;
   }
+  #endcard .logo {
+    margin-bottom: 28px;
+    filter: drop-shadow(0 12px 24px rgba(17,17,19,0.14));
+  }
   #endcard .brand {
     font-size: 112px;
     font-weight: 700;
     letter-spacing: -0.03em;
-    color: #F4F4F5;
+    color: #111113;
     line-height: 1.05;
   }
   #endcard .sub {
     font-size: 38px;
     font-weight: 500;
-    color: #A1A1AA;
+    color: #52525B;
     margin-top: 18px;
     letter-spacing: 0.04em;
   }
   #endcard .tagline {
     font-size: 42px;
     font-weight: 600;
-    color: #E4E4E7;
-    margin-top: 56px;
+    color: #18181B;
+    margin-top: 52px;
     letter-spacing: -0.01em;
   }
   #endcard .url {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
     font-size: 27px;
-    color: #71717A;
-    margin-top: 40px;
+    color: #52525B;
+    margin-top: 38px;
     letter-spacing: 0.02em;
   }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="ambient"></div>
   <div id="emerald-glow"></div>
 
   <div id="opening">
@@ -374,15 +413,16 @@ const html = `<!doctype html>
 
       <div id="snap-flash"></div>
       <!-- Measured pixel centers from recapture_v3.mjs -->
-      <div class="tap-ripple" id="rip-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
-      <div class="tap-dot" id="dot-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
-      <div class="tap-ripple" id="rip-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
-      <div class="tap-dot" id="dot-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
+      <div class="tap-ripple-light" id="rip-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
+      <div class="tap-dot-light" id="dot-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
+      <div class="tap-ripple-dark" id="rip-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
+      <div class="tap-dot-dark" id="dot-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
       <div id="card-sheen"></div>
     </div>
   </div>
 
   <div id="endcard">
+    <div class="logo">${brandIconSvg}</div>
     <div class="brand">Tabula</div>
     <div class="sub">ディベート対戦表</div>
     <div class="tagline">作成から配布まで、ワンストップで。</div>
@@ -460,7 +500,7 @@ window.renderFrame = function(frame) {
   el('emerald-glow').style.opacity = '0';
   el('snap-flash').style.opacity = '0';
   el('tacit-layer').style.opacity = '0';
-  el('macro-card').style.borderColor = '#27272A';
+  el('macro-card').style.borderColor = '#DCDCD6';
   el('opening').style.opacity = '0';
   el('endcard').style.opacity = '0';
   setRipple('start', -1, 0, 1);
@@ -556,13 +596,13 @@ window.renderFrame = function(frame) {
         '02': { o: snapP, y: 0, s: 1.0 + 0.015 * driftP },
       });
       const flash = Math.max(0, 1 - (t - 14.3) / 0.22);
-      el('snap-flash').style.opacity = (flash * 0.22).toFixed(4);
+      el('snap-flash').style.opacity = (flash * 0.24).toFixed(4);
       const glowIn = easeOutCubic((t - 14.3) / 0.25);
       const glowOut = 1 - easeInOutCubic((t - 15.0) / 2.8);
       const glow = glowIn * glowOut;
       el('emerald-glow').style.opacity = (glow * 0.94).toFixed(4);
       if (glow > 0.04) {
-        el('macro-card').style.borderColor = 'rgba(52, 211, 153, ' + (0.28 + 0.24 * glow).toFixed(3) + ')';
+        el('macro-card').style.borderColor = 'rgba(4, 120, 87, ' + (0.28 + 0.22 * glow).toFixed(3) + ')';
       }
     }
     return;
@@ -597,7 +637,7 @@ window.renderFrame(0);
 </body>
 </html>`;
 
-const htmlFile = path.join(__dirname, '_render_stage_v3_hig.html');
+const htmlFile = path.join(__dirname, '_render_stage_v4_light.html');
 fs.writeFileSync(htmlFile, html, 'utf8');
 
 console.log('Launching ffmpeg:', ffmpegPath);
@@ -661,4 +701,4 @@ if (code !== 0) {
   throw new Error('ffmpeg exited with code ' + code);
 }
 const st = fs.statSync(outMp4);
-console.log(`DONE v3 HIG: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
+console.log(`DONE v4 Warm Paper Light: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
