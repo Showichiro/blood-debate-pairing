@@ -150,7 +150,9 @@ pub fn import_state_json(handle: u64, data: [u8]) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
     defer { std.hot.box_put<State>(handle, move s) }
     let len = data.len()
-    apply_persist_json(mut s.model, data[0u64..len])
+    let ok = apply_persist_json(mut s.model, data[0u64..len])
+    if ok { s.surface.win.invalidate() }
+    ok
 }
 
 @export("export_schedule_text")
@@ -189,6 +191,7 @@ pub fn set_viewer_mode(handle: u64, enabled: bool) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
     defer { std.hot.box_put<State>(handle, move s) }
     apply_viewer_mode(mut s.model, enabled)
+    s.surface.win.invalidate()
     true
 }
 
@@ -205,7 +208,9 @@ pub fn import_master_data(handle: u64, data: [u8]) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
     defer { std.hot.box_put<State>(handle, move s) }
     let len = data.len()
-    import_master_json(mut s.model, data[0u64..len])
+    let ok = import_master_json(mut s.model, data[0u64..len])
+    if ok { s.surface.win.invalidate() }
+    ok
 }
 
 @export("start_fresh_tournament")
@@ -213,7 +218,9 @@ pub fn start_fresh_tournament(handle: u64, data: [u8]) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
     defer { std.hot.box_put<State>(handle, move s) }
     let len = data.len()
-    start_fresh_tournament_json(mut s.model, data[0u64..len])
+    let ok = start_fresh_tournament_json(mut s.model, data[0u64..len])
+    if ok { s.surface.win.invalidate() }
+    ok
 }
 
 @export("hard_violation_count")
