@@ -37,12 +37,13 @@ $pkgOld = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface",
 $pkgMid = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode"] }'
 $pkgPhase32 = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count"] }'
 $pkgPrevPoll = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action"] }'
-$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament"] }'
-$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
+$pkgPrevStart = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament"] }'
+$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked"] }'
+$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll, $pkgPrevStart) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
 if ($pkgPrev) {
     $utf8Early = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgPrev, $pkgNew), $utf8Early)
-} elseif (-not $pkgText.Contains('"start_fresh_tournament"')) {
+} elseif (-not $pkgText.Contains('"set_viewer_locked"')) {
     throw "preview package.blood FFI symbol list is not in a recognized form"
 }
 
@@ -187,6 +188,10 @@ $winJs = Patch-Text $winJs `
       if (typeof e.set_viewer_mode !== 'function') return false
       return guard(() => !!e.set_viewer_mode(handle, enabled ? 1 : 0))
     },
+    tabulaSetViewerLocked(locked) {
+      if (typeof e.set_viewer_locked !== 'function') return false
+      return guard(() => !!e.set_viewer_locked(handle, locked ? 1 : 0))
+    },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false
       const payload = encoder.encode(text)
@@ -254,6 +259,82 @@ function tabulaInstall(ui, send, cleanups) {
   const undoBtn = document.getElementById('toast-undo')
   let flashTimer = 0
   let undoJson = ''
+  let autosaveDisabled = false
+  let pendingHandoffJson = ''
+  const bytesToBase64Url = (u8) => {
+    let bin = ''
+    for (let i = 0; i < u8.length; i += 0x8000) {
+      bin += String.fromCharCode(...u8.subarray(i, i + 0x8000))
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  }
+  const base64UrlToBytes = (b64u) => {
+    if (typeof b64u !== 'string' || !b64u || !/^[A-Za-z0-9\-_]+$/.test(b64u)) return null
+    let b64 = b64u.replace(/-/g, '+').replace(/_/g, '/')
+    while (b64.length % 4) b64 += '='
+    const bin = atob(b64)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  }
+  const pipeBytes = async (u8, stream) => {
+    const writer = stream.writable.getWriter()
+    const writePromise = writer.write(u8).then(() => writer.close())
+    const reader = stream.readable.getReader()
+    const chunks = []
+    let total = 0
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (value && value.length) {
+        chunks.push(value)
+        total += value.length
+      }
+    }
+    await writePromise
+    const merged = new Uint8Array(total)
+    let off = 0
+    for (const c of chunks) {
+      merged.set(c, off)
+      off += c.length
+    }
+    return merged
+  }
+  const encodeSharePayload = async (jsonStr) => {
+    const raw = new TextEncoder().encode(jsonStr)
+    if (typeof CompressionStream === 'function') {
+      try {
+        const compressed = await pipeBytes(raw, new CompressionStream('deflate-raw'))
+        return 'v1.' + bytesToBase64Url(compressed)
+      } catch {}
+    }
+    return 'v0.' + bytesToBase64Url(raw)
+  }
+  const decodeSharePayload = async (token) => {
+    try {
+      if (typeof token !== 'string' || token.length < 4) return null
+      if (token.startsWith('v1.')) {
+        if (typeof DecompressionStream !== 'function') return null
+        const compressed = base64UrlToBytes(token.slice(3))
+        if (!compressed) return null
+        const raw = await pipeBytes(compressed, new DecompressionStream('deflate-raw'))
+        return new TextDecoder().decode(raw)
+      }
+      if (token.startsWith('v0.')) {
+        const raw = base64UrlToBytes(token.slice(3))
+        if (!raw) return null
+        return new TextDecoder().decode(raw)
+      }
+      return null
+    } catch {
+      return null
+    }
+  }
+  const stripHash = () => {
+    try {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+    } catch {}
+  }
   const hideToast = () => {
     if (flashTimer) clearTimeout(flashTimer)
     flashTimer = 0
@@ -287,6 +368,7 @@ function tabulaInstall(ui, send, cleanups) {
     flashTimer = setTimeout(hideToast, 5000)
   }
   const persistNow = () => {
+    if (autosaveDisabled) return true
     try {
       if (!ui || ui.dead) return false
       const json = ui.tabulaRead('export_state_json')
@@ -299,6 +381,7 @@ function tabulaInstall(ui, send, cleanups) {
   }
   let saveTimer = 0
   ui.tabulaTouch = () => {
+    if (autosaveDisabled) return
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       saveTimer = 0
@@ -312,15 +395,80 @@ function tabulaInstall(ui, send, cleanups) {
     saveTimer = 0
     flashTimer = 0
   })
-  try {
-    const saved = localStorage.getItem('tabula_state_v1')
-    if (saved && !ui.tabulaImport(saved)) flash('保存データを読めませんでした', false)
-  } catch {
-    flash('保存データを読めませんでした', false)
+  const rawHash = (location.hash || '').replace(/^#/, '')
+  const viewToken = rawHash.startsWith('view=') ? rawHash.slice(5) : null
+  const editToken = rawHash.startsWith('edit=') ? rawHash.slice(5) : null
+  const modeViewQuery = (() => {
+    try { return new URLSearchParams(location.search).get('mode') === 'view' } catch { return false }
+  })()
+  const isLockedViewBoot = viewToken !== null || (modeViewQuery && editToken === null)
+  const handoffModal = document.getElementById('handoff-modal')
+  const closeHandoff = () => {
+    pendingHandoffJson = ''
+    if (handoffModal) handoffModal.hidden = true
   }
-  try {
-    if (new URLSearchParams(location.search).get('mode') === 'view') ui.tabulaSetViewer(true)
-  } catch {}
+  if (isLockedViewBoot) {
+    autosaveDisabled = true
+    ui.tabulaSetViewerLocked(true)
+    if (viewToken === null) {
+      try {
+        const saved = localStorage.getItem('tabula_state_v1')
+        if (saved && !ui.tabulaImport(saved)) flash('保存データを読めませんでした', false)
+      } catch {
+        flash('保存データを読めませんでした', false)
+      }
+      ui.tabulaSetViewerLocked(true)
+    } else if (viewToken.length > 0) {
+      decodeSharePayload(viewToken).then((json) => {
+        if (!json || !ui.tabulaImport(json)) {
+          flash('共有リンクを読み込めませんでした', false)
+          return
+        }
+        ui.tabulaSetViewerLocked(true)
+        send()
+      })
+    } else {
+      flash('共有リンクを読み込めませんでした', false)
+    }
+  } else {
+    let savedRaw = null
+    try {
+      savedRaw = localStorage.getItem('tabula_state_v1')
+      if (savedRaw && !ui.tabulaImport(savedRaw)) flash('保存データを読めませんでした', false)
+    } catch {
+      flash('保存データを読めませんでした', false)
+    }
+    if (editToken !== null) {
+      decodeSharePayload(editToken).then((incomingJson) => {
+        if (!incomingJson) {
+          stripHash()
+          flash('引き継ぎリンクを読み込めませんでした', false)
+          return
+        }
+        let hasOwnTournament = false
+        if (savedRaw) {
+          try {
+            const parsed = JSON.parse(savedRaw)
+            if (parsed && parsed.is_sample === false) hasOwnTournament = true
+          } catch {}
+        }
+        if (hasOwnTournament && handoffModal) {
+          pendingHandoffJson = incomingJson
+          handoffModal.hidden = false
+        } else {
+          if (!ui.tabulaImport(incomingJson)) {
+            stripHash()
+            flash('引き継ぎリンクを読み込めませんでした', false)
+            return
+          }
+          send()
+          persistNow()
+          stripHash()
+          flash('引き継ぎデータを読み込みました')
+        }
+      })
+    }
+  }
 
   const readOrNull = (name) => {
     try { return ui.tabulaRead(name) } catch { return '' }
@@ -790,6 +938,35 @@ function tabulaInstall(ui, send, cleanups) {
     flashUndo(removed)
   }
   on('sh-copy', () => { copyText(preview ? preview.textContent : '', 'コピーしました') })
+  on('sh-link-view', async () => {
+    const json = readOrNull('export_state_json')
+    if (!json) { flash('出力に失敗しました'); return }
+    const token = await encodeSharePayload(json)
+    await copyText(location.origin + location.pathname + '#view=' + token, '閲覧専用リンクをコピーしました')
+  })
+  on('sh-link-edit', async () => {
+    const json = readOrNull('export_state_json')
+    if (!json) { flash('出力に失敗しました'); return }
+    const token = await encodeSharePayload(json)
+    await copyText(location.origin + location.pathname + '#edit=' + token, '引き継ぎリンクをコピーしました')
+  })
+  on('ho-cancel', () => {
+    closeHandoff()
+    stripHash()
+  })
+  on('ho-apply', () => {
+    const incoming = pendingHandoffJson
+    closeHandoff()
+    if (!incoming || !ui.tabulaImport(incoming)) {
+      stripHash()
+      flash('引き継ぎリンクを読み込めませんでした')
+      return
+    }
+    send()
+    persistNow()
+    stripHash()
+    flash('引き継ぎデータを読み込みました')
+  })
   on('sh-cancel', closeShare)
   on('at-cancel', closeAddTeams)
   on('aj-cancel', closeAddJudges)
@@ -939,6 +1116,7 @@ function tabulaInstall(ui, send, cleanups) {
       if (startModal && ev.currentTarget === startModal) closeStartModal()
       if (renameModal && ev.currentTarget === renameModal) closeRename()
       if (affModal && ev.currentTarget === affModal) closeAff()
+      if (handoffModal && ev.currentTarget === handoffModal) { closeHandoff(); stripHash() }
       return
     }
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
@@ -949,7 +1127,7 @@ function tabulaInstall(ui, send, cleanups) {
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
   })
-  ;[share, addTeams, addJudges, startModal, renameModal, affModal].forEach(node => {
+  ;[share, addTeams, addJudges, startModal, renameModal, affModal, handoffModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))
@@ -998,8 +1176,8 @@ $html = @"
   #toast.undo { pointer-events:auto }
   #toast-undo { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:3px 8px; font:600 12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer; pointer-events:auto }
   #toast-undo[hidden] { display:none !important }
-  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #start-modal[hidden], #rename-modal[hidden], #aff-modal[hidden] { display:none !important }
-  #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
+  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #start-modal[hidden], #rename-modal[hidden], #aff-modal[hidden], #handoff-modal[hidden] { display:none !important }
+  #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal, #handoff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
   .mm-back { position:absolute; inset:0; background:rgba(9,9,11,.72) }
   .mm-panel { position:relative; width:min(560px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; color:#F4F4F5 }
   .mm-panel h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
@@ -1049,7 +1227,7 @@ $html = @"
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
     #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
-    #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
+    #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal, #handoff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
     .mm-panel, .sh-panel { width:100%; max-height:calc(100dvh - 24px); }
     .mm-panel textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
@@ -1069,6 +1247,10 @@ $html = @"
       <div id="sh-scope" role="group" aria-label="コピー範囲"></div>
       <pre id="sh-preview"></pre>
       <button type="button" id="sh-copy">テキストをコピー</button>
+      <div class="sh-secondary">
+        <button type="button" class="sh-quiet" id="sh-link-view">閲覧専用リンクをコピー（選手・審判向け）</button>
+        <button type="button" class="sh-quiet" id="sh-link-edit">運営引き継ぎリンクをコピー（編集可）</button>
+      </div>
       <div class="sh-secondary">
         <button type="button" class="sh-quiet" id="sh-csv">CSV で書き出し</button>
         <button type="button" class="sh-quiet" id="sh-json-save">バックアップ保存</button>
@@ -1141,6 +1323,17 @@ $html = @"
         <button type="button" class="mm-danger" id="rn-delete">削除</button>
         <button type="button" class="mm-cancel" id="rn-cancel">キャンセル</button>
         <button type="button" class="mm-primary" id="rn-save">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="handoff-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="ho-title">
+      <h2 id="ho-title">引き継ぎデータを読み込みますか？</h2>
+      <p class="mm-help">現在この端末に保存されている大会データを上書きして、リンク先のデータを読み込みます。</p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="ho-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="ho-apply">読み込む</button>
       </div>
     </div>
   </div>

@@ -206,6 +206,7 @@ pub struct Model {
     is_sample: bool = true
     has_generated: bool = false
     viewer_mode: bool = false
+    viewer_locked: bool = false
     show_help: bool = false
     show_advanced: bool = false
     // Host poll. 0 none, 1 share, 2 add teams, 3 add judges, 4 start fresh modal,
@@ -2918,12 +2919,16 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                     v.text_box("sub", "ディベート対戦表", .Fill, .Hug, sub_st)
                 }
                 v.space()
-                status_pill(mut v, "health", badge_txt, 76.0, 24.0, badge_fg, badge_bg, badge_bd)
-                fixed_btn_h(mut v, "btn-share", "共有", 48.0, 27.0, 11.5, .Secondary, false, .OpenShare)
-                if s.viewer_mode {
-                    fixed_btn_h(mut v, "btn-mode", "編集に戻る", 78.0, 27.0, 11.0, .Primary, false, .ToggleViewerMode)
+                if s.viewer_locked {
+                    status_pill(mut v, "locked-badge", "閲覧専用", 66.0, 24.0, c_text_muted(), c_bg_pill_subtle(), c_border())
                 } else {
-                    fixed_btn_h(mut v, "btn-mode", "閲覧", 48.0, 27.0, 11.5, .Secondary, false, .ToggleViewerMode)
+                    status_pill(mut v, "health", badge_txt, 76.0, 24.0, badge_fg, badge_bg, badge_bd)
+                    fixed_btn_h(mut v, "btn-share", "共有", 48.0, 27.0, 11.5, .Secondary, false, .OpenShare)
+                    if s.viewer_mode {
+                        fixed_btn_h(mut v, "btn-mode", "編集に戻る", 78.0, 27.0, 11.0, .Primary, false, .ToggleViewerMode)
+                    } else {
+                        fixed_btn_h(mut v, "btn-mode", "閲覧", 48.0, 27.0, 11.5, .Secondary, false, .ToggleViewerMode)
+                    }
                 }
                 fixed_btn_h(mut v, "btn-help", "?", 28.0, 27.0, 12.0, help_tone, false, .ToggleHelp)
             }
@@ -2932,12 +2937,16 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 v.text_box("brand", "Tabula", .Fixed { pt: 76.0 }, .Hug, brand_st)
                 v.text_box("sub", "ディベート対戦表", .Fixed { pt: 136.0 }, .Hug, sub_st)
                 v.space()
-                status_pill(mut v, "health", badge_txt, 98.0, 25.0, badge_fg, badge_bg, badge_bd)
-                fixed_btn_h(mut v, "btn-share", "共有", 64.0, 29.0, 12.0, .Secondary, false, .OpenShare)
-                if s.viewer_mode {
-                    fixed_btn_h(mut v, "btn-mode", "編集に戻る", 108.0, 29.0, 12.0, .Primary, false, .ToggleViewerMode)
+                if s.viewer_locked {
+                    status_pill(mut v, "locked-badge", "閲覧専用", 72.0, 25.0, c_text_muted(), c_bg_pill_subtle(), c_border())
                 } else {
-                    fixed_btn_h(mut v, "btn-mode", "閲覧モード", 96.0, 29.0, 12.0, .Secondary, false, .ToggleViewerMode)
+                    status_pill(mut v, "health", badge_txt, 98.0, 25.0, badge_fg, badge_bg, badge_bd)
+                    fixed_btn_h(mut v, "btn-share", "共有", 64.0, 29.0, 12.0, .Secondary, false, .OpenShare)
+                    if s.viewer_mode {
+                        fixed_btn_h(mut v, "btn-mode", "編集に戻る", 108.0, 29.0, 12.0, .Primary, false, .ToggleViewerMode)
+                    } else {
+                        fixed_btn_h(mut v, "btn-mode", "閲覧モード", 96.0, 29.0, 12.0, .Secondary, false, .ToggleViewerMode)
+                    }
                 }
                 fixed_btn_h(mut v, "btn-help", "?", 32.0, 29.0, 12.5, help_tone, false, .ToggleHelp)
             }
@@ -3075,10 +3084,12 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.master_menu = 0
         }
         .ToggleViewerMode => {
-            s.viewer_mode = !s.viewer_mode
-            s.picker_open = false
-            s.master_menu = 0
-            if s.viewer_mode { s.tab = 2 }
+            if !s.viewer_locked {
+                s.viewer_mode = !s.viewer_mode
+                s.picker_open = false
+                s.master_menu = 0
+                if s.viewer_mode { s.tab = 2 }
+            }
         }
         .ToggleHelp => s.show_help = !s.show_help
         .OpenShare => queue_ui(mut s, 1)
@@ -3869,6 +3880,17 @@ pub fn apply_viewer_mode(mut s: Model, enabled: bool) {
     s.picker_open = false
     s.master_menu = 0
     if enabled { s.tab = 2 }
+}
+
+pub fn apply_viewer_locked(mut s: Model, locked: bool) {
+    s.viewer_locked = locked
+    if locked {
+        s.viewer_mode = true
+        s.tab = 2
+        s.show_help = false
+        s.picker_open = false
+        s.master_menu = 0
+    }
 }
 
 fn team_name_at(s: Model, idx: u8) -> str {

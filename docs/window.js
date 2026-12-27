@@ -228,6 +228,10 @@ export async function openWindow(bytes, width, height, reduced) {
       if (typeof e.set_viewer_mode !== 'function') return false
       return guard(() => !!e.set_viewer_mode(handle, enabled ? 1 : 0))
     },
+    tabulaSetViewerLocked(locked) {
+      if (typeof e.set_viewer_locked !== 'function') return false
+      return guard(() => !!e.set_viewer_locked(handle, locked ? 1 : 0))
+    },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false
       const payload = encoder.encode(text)

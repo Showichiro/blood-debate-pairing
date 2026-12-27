@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=d868ab6c47'
-import { load, renderer } from './render.js?v=d868ab6c47'
+import { openWindow } from './window.js?v=e61b13bd99'
+import { load, renderer } from './render.js?v=e61b13bd99'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=d868ab6c47').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=e61b13bd99').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1353,6 +1353,82 @@ function tabulaInstall(ui, send, cleanups) {
   const undoBtn = document.getElementById('toast-undo')
   let flashTimer = 0
   let undoJson = ''
+  let autosaveDisabled = false
+  let pendingHandoffJson = ''
+  const bytesToBase64Url = (u8) => {
+    let bin = ''
+    for (let i = 0; i < u8.length; i += 0x8000) {
+      bin += String.fromCharCode(...u8.subarray(i, i + 0x8000))
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  }
+  const base64UrlToBytes = (b64u) => {
+    if (typeof b64u !== 'string' || !b64u || !/^[A-Za-z0-9\-_]+$/.test(b64u)) return null
+    let b64 = b64u.replace(/-/g, '+').replace(/_/g, '/')
+    while (b64.length % 4) b64 += '='
+    const bin = atob(b64)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  }
+  const pipeBytes = async (u8, stream) => {
+    const writer = stream.writable.getWriter()
+    const writePromise = writer.write(u8).then(() => writer.close())
+    const reader = stream.readable.getReader()
+    const chunks = []
+    let total = 0
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      if (value && value.length) {
+        chunks.push(value)
+        total += value.length
+      }
+    }
+    await writePromise
+    const merged = new Uint8Array(total)
+    let off = 0
+    for (const c of chunks) {
+      merged.set(c, off)
+      off += c.length
+    }
+    return merged
+  }
+  const encodeSharePayload = async (jsonStr) => {
+    const raw = new TextEncoder().encode(jsonStr)
+    if (typeof CompressionStream === 'function') {
+      try {
+        const compressed = await pipeBytes(raw, new CompressionStream('deflate-raw'))
+        return 'v1.' + bytesToBase64Url(compressed)
+      } catch {}
+    }
+    return 'v0.' + bytesToBase64Url(raw)
+  }
+  const decodeSharePayload = async (token) => {
+    try {
+      if (typeof token !== 'string' || token.length < 4) return null
+      if (token.startsWith('v1.')) {
+        if (typeof DecompressionStream !== 'function') return null
+        const compressed = base64UrlToBytes(token.slice(3))
+        if (!compressed) return null
+        const raw = await pipeBytes(compressed, new DecompressionStream('deflate-raw'))
+        return new TextDecoder().decode(raw)
+      }
+      if (token.startsWith('v0.')) {
+        const raw = base64UrlToBytes(token.slice(3))
+        if (!raw) return null
+        return new TextDecoder().decode(raw)
+      }
+      return null
+    } catch {
+      return null
+    }
+  }
+  const stripHash = () => {
+    try {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+    } catch {}
+  }
   const hideToast = () => {
     if (flashTimer) clearTimeout(flashTimer)
     flashTimer = 0
@@ -1386,6 +1462,7 @@ function tabulaInstall(ui, send, cleanups) {
     flashTimer = setTimeout(hideToast, 5000)
   }
   const persistNow = () => {
+    if (autosaveDisabled) return true
     try {
       if (!ui || ui.dead) return false
       const json = ui.tabulaRead('export_state_json')
@@ -1398,6 +1475,7 @@ function tabulaInstall(ui, send, cleanups) {
   }
   let saveTimer = 0
   ui.tabulaTouch = () => {
+    if (autosaveDisabled) return
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       saveTimer = 0
@@ -1411,15 +1489,80 @@ function tabulaInstall(ui, send, cleanups) {
     saveTimer = 0
     flashTimer = 0
   })
-  try {
-    const saved = localStorage.getItem('tabula_state_v1')
-    if (saved && !ui.tabulaImport(saved)) flash('保存データを読めませんでした', false)
-  } catch {
-    flash('保存データを読めませんでした', false)
+  const rawHash = (location.hash || '').replace(/^#/, '')
+  const viewToken = rawHash.startsWith('view=') ? rawHash.slice(5) : null
+  const editToken = rawHash.startsWith('edit=') ? rawHash.slice(5) : null
+  const modeViewQuery = (() => {
+    try { return new URLSearchParams(location.search).get('mode') === 'view' } catch { return false }
+  })()
+  const isLockedViewBoot = viewToken !== null || (modeViewQuery && editToken === null)
+  const handoffModal = document.getElementById('handoff-modal')
+  const closeHandoff = () => {
+    pendingHandoffJson = ''
+    if (handoffModal) handoffModal.hidden = true
   }
-  try {
-    if (new URLSearchParams(location.search).get('mode') === 'view') ui.tabulaSetViewer(true)
-  } catch {}
+  if (isLockedViewBoot) {
+    autosaveDisabled = true
+    ui.tabulaSetViewerLocked(true)
+    if (viewToken === null) {
+      try {
+        const saved = localStorage.getItem('tabula_state_v1')
+        if (saved && !ui.tabulaImport(saved)) flash('保存データを読めませんでした', false)
+      } catch {
+        flash('保存データを読めませんでした', false)
+      }
+      ui.tabulaSetViewerLocked(true)
+    } else if (viewToken.length > 0) {
+      decodeSharePayload(viewToken).then((json) => {
+        if (!json || !ui.tabulaImport(json)) {
+          flash('共有リンクを読み込めませんでした', false)
+          return
+        }
+        ui.tabulaSetViewerLocked(true)
+        send()
+      })
+    } else {
+      flash('共有リンクを読み込めませんでした', false)
+    }
+  } else {
+    let savedRaw = null
+    try {
+      savedRaw = localStorage.getItem('tabula_state_v1')
+      if (savedRaw && !ui.tabulaImport(savedRaw)) flash('保存データを読めませんでした', false)
+    } catch {
+      flash('保存データを読めませんでした', false)
+    }
+    if (editToken !== null) {
+      decodeSharePayload(editToken).then((incomingJson) => {
+        if (!incomingJson) {
+          stripHash()
+          flash('引き継ぎリンクを読み込めませんでした', false)
+          return
+        }
+        let hasOwnTournament = false
+        if (savedRaw) {
+          try {
+            const parsed = JSON.parse(savedRaw)
+            if (parsed && parsed.is_sample === false) hasOwnTournament = true
+          } catch {}
+        }
+        if (hasOwnTournament && handoffModal) {
+          pendingHandoffJson = incomingJson
+          handoffModal.hidden = false
+        } else {
+          if (!ui.tabulaImport(incomingJson)) {
+            stripHash()
+            flash('引き継ぎリンクを読み込めませんでした', false)
+            return
+          }
+          send()
+          persistNow()
+          stripHash()
+          flash('引き継ぎデータを読み込みました')
+        }
+      })
+    }
+  }
 
   const readOrNull = (name) => {
     try { return ui.tabulaRead(name) } catch { return '' }
@@ -1889,6 +2032,35 @@ function tabulaInstall(ui, send, cleanups) {
     flashUndo(removed)
   }
   on('sh-copy', () => { copyText(preview ? preview.textContent : '', 'コピーしました') })
+  on('sh-link-view', async () => {
+    const json = readOrNull('export_state_json')
+    if (!json) { flash('出力に失敗しました'); return }
+    const token = await encodeSharePayload(json)
+    await copyText(location.origin + location.pathname + '#view=' + token, '閲覧専用リンクをコピーしました')
+  })
+  on('sh-link-edit', async () => {
+    const json = readOrNull('export_state_json')
+    if (!json) { flash('出力に失敗しました'); return }
+    const token = await encodeSharePayload(json)
+    await copyText(location.origin + location.pathname + '#edit=' + token, '引き継ぎリンクをコピーしました')
+  })
+  on('ho-cancel', () => {
+    closeHandoff()
+    stripHash()
+  })
+  on('ho-apply', () => {
+    const incoming = pendingHandoffJson
+    closeHandoff()
+    if (!incoming || !ui.tabulaImport(incoming)) {
+      stripHash()
+      flash('引き継ぎリンクを読み込めませんでした')
+      return
+    }
+    send()
+    persistNow()
+    stripHash()
+    flash('引き継ぎデータを読み込みました')
+  })
   on('sh-cancel', closeShare)
   on('at-cancel', closeAddTeams)
   on('aj-cancel', closeAddJudges)
@@ -2038,6 +2210,7 @@ function tabulaInstall(ui, send, cleanups) {
       if (startModal && ev.currentTarget === startModal) closeStartModal()
       if (renameModal && ev.currentTarget === renameModal) closeRename()
       if (affModal && ev.currentTarget === affModal) closeAff()
+      if (handoffModal && ev.currentTarget === handoffModal) { closeHandoff(); stripHash() }
       return
     }
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
@@ -2048,7 +2221,7 @@ function tabulaInstall(ui, send, cleanups) {
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
   })
-  ;[share, addTeams, addJudges, startModal, renameModal, affModal].forEach(node => {
+  ;[share, addTeams, addJudges, startModal, renameModal, affModal, handoffModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))

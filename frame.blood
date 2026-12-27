@@ -195,6 +195,15 @@ pub fn set_viewer_mode(handle: u64, enabled: bool) -> bool {
     true
 }
 
+@export("set_viewer_locked")
+pub fn set_viewer_locked(handle: u64, locked: bool) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    apply_viewer_locked(mut s.model, locked)
+    s.surface.win.invalidate()
+    true
+}
+
 @export("export_master_tsv")
 pub fn export_master_tsv(handle: u64, mut out: [u8]) -> u32 {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
