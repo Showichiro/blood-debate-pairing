@@ -208,7 +208,7 @@ pub struct Model {
     viewer_mode: bool = false
     show_help: bool = false
     show_advanced: bool = false
-    // Host poll. 0 none, 1 share, 2 add teams, 3 add judges,
+    // Host poll. 0 none, 1 share, 2 add teams, 3 add judges, 4 start fresh modal,
     // 100+i team edit, 200+i judge edit, 300+i new team aff, 400+i new judge aff.
     pending_ui_action: u32 = 0
     // 0 closed, 1 team affiliation, 2 judge affiliation, 3 judge round window.
@@ -3145,26 +3145,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.show_advanced = adv
             s.show_help = help
         }
-        .StartFreshTournament => {
-            s.is_sample = false
-            s.has_generated = false
-            s.team_count = 0
-            s.judge_count = 0
-            s.ng_count = 0
-            s.tab = 0
-            s.viewer_mode = false
-            s.master_menu = 0
-            s.viewer_team = 0
-            s.viewer_judge = 0
-            for i in 0..MAX_TEAMS { s.team_active[i] = false }
-            for i in 0..MAX_JUDGES { s.judge_active[i] = false }
-            for i in 0..MAX_NG {
-                s.ng_judge[i] = 0
-                s.ng_team[i] = 0
-                s.ng_active[i] = false
-            }
-            clear_matches(mut s)
-        }
+        .StartFreshTournament => queue_ui(mut s, 4)
         .CreateScheduleFromMaster => {
             leave_sample(mut s)
             rebuild_slots(mut s)
@@ -3817,6 +3798,69 @@ pub fn import_master_json(mut s: Model, data: [u8]) -> bool {
     s.master_menu = 0
     if tc == 0 || s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
     if jc == 0 || s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
+    true
+}
+
+pub fn start_fresh_tournament_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_master(data) else { return false }
+    let tc = p.teams.len()
+    let jc = p.judges.len()
+    if tc > MAX_TEAMS || jc > MAX_JUDGES { return false }
+    for i in 0..tc {
+        if clip_name(p.teams[i].name).len() == 0 { return false }
+    }
+    for i in 0..jc {
+        if clip_name(p.judges[i].name).len() == 0 { return false }
+        if !round_ok(p.judges[i].min_r) || !round_ok(p.judges[i].max_r) { return false }
+    }
+    clear_aff(mut s)
+    s.is_sample = false
+    s.has_generated = false
+    s.tab = 0
+    s.viewer_mode = false
+    s.viewer_team = 0
+    s.viewer_judge = 0
+    s.master_menu = 0
+    s.ng_count = 0
+    for i in 0..MAX_NG {
+        s.ng_judge[i] = 0
+        s.ng_team[i] = 0
+        s.ng_active[i] = false
+    }
+    s.team_count = tc.to_u8()
+    s.judge_count = jc.to_u8()
+    for i in 0..MAX_TEAMS {
+        if i < tc {
+            s.team_names[i] = clip_name(p.teams[i].name)
+            s.team_aff[i] = intern_aff(mut s, p.teams[i].aff)
+            s.team_active[i] = p.teams[i].active
+        } else {
+            s.team_names[i] = ""
+            s.team_aff[i] = 0
+            s.team_active[i] = false
+        }
+    }
+    for i in 0..MAX_JUDGES {
+        if i < jc {
+            let min_r = p.judges[i].min_r
+            let max_r = p.judges[i].max_r
+            let lo = if max_r < 9 && min_r > max_r { max_r } else { min_r }
+            let hi = if max_r < 9 && min_r > max_r { min_r } else { max_r }
+            s.judge_names[i] = clip_name(p.judges[i].name)
+            s.judge_aff[i] = intern_aff(mut s, p.judges[i].aff)
+            s.judge_active[i] = p.judges[i].active
+            s.judge_min_r[i] = lo
+            s.judge_max_r[i] = hi
+        } else {
+            s.judge_names[i] = ""
+            s.judge_aff[i] = 0
+            s.judge_active[i] = false
+            s.judge_min_r[i] = 1
+            s.judge_max_r[i] = 9
+        }
+    }
+    clear_matches(mut s)
     true
 }
 

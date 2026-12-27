@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=afc53a3621'
-import { load, renderer } from './render.js?v=afc53a3621'
+import { openWindow } from './window.js?v=bd508d6c47'
+import { load, renderer } from './render.js?v=bd508d6c47'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=afc53a3621').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=bd508d6c47').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1489,6 +1489,11 @@ function tabulaInstall(ui, send, cleanups) {
   const preview = document.getElementById('sh-preview')
   const addTeams = document.getElementById('add-teams')
   const addJudges = document.getElementById('add-judges')
+  const startModal = document.getElementById('start-modal')
+  const stTeams = document.getElementById('st-teams')
+  const stJudges = document.getElementById('st-judges')
+  const stNote = document.getElementById('st-note')
+  const stApply = document.getElementById('st-apply')
   const renameModal = document.getElementById('rename-modal')
   const affModal = document.getElementById('aff-modal')
   const atBox = document.getElementById('at-names')
@@ -1573,12 +1578,14 @@ function tabulaInstall(ui, send, cleanups) {
   const closeShare = () => { if (share) share.hidden = true }
   const closeAddTeams = () => { if (addTeams) addTeams.hidden = true }
   const closeAddJudges = () => { if (addJudges) addJudges.hidden = true }
+  const closeStartModal = () => { if (startModal) startModal.hidden = true }
   const closeRename = () => { if (renameModal) renameModal.hidden = true }
   const closeAff = () => { if (affModal) affModal.hidden = true }
   const closeSheets = () => {
     closeShare()
     closeAddTeams()
     closeAddJudges()
+    closeStartModal()
     closeRename()
     closeAff()
   }
@@ -1741,6 +1748,45 @@ function tabulaInstall(ui, send, cleanups) {
       paintAffChips(host, state, key, setCurrent)
     })
   }
+  const refreshStartModal = () => {
+    const tParsed = splitPlain(stTeams ? stTeams.value : '')
+    const jParsed = splitPlain(stJudges ? stJudges.value : '')
+    const tTake = tParsed.rows.slice(0, 24)
+    const jTake = jParsed.rows.slice(0, 32)
+    const bits = ['登録予定: ' + tTake.length + 'チーム · ' + jTake.length + 'ジャッジ']
+    const dupes = tParsed.dupes.concat(jParsed.dupes)
+    if (dupes.length) bits.push('重複を除外: ' + dupes.join('、'))
+    if (tParsed.rows.length > 24) bits.push('チームは上限24件まで')
+    if (jParsed.rows.length > 32) bits.push('ジャッジは上限32件まで')
+    if (stNote) stNote.textContent = bits.join(' / ')
+    if (stApply) stApply.disabled = tTake.length === 0 && jTake.length === 0
+    return { tTake, jTake }
+  }
+  const openStartModal = () => {
+    if (!startModal) return
+    closeSheets()
+    if (stTeams) stTeams.value = ''
+    if (stJudges) stJudges.value = ''
+    refreshStartModal()
+    startModal.hidden = false
+    if (stTeams) stTeams.focus()
+  }
+  const applyStartFresh = (teams, judges, toastMsg) => {
+    try {
+      if (!ui.tabulaStartFresh(JSON.stringify({ teams, judges }))) {
+        flash('開始できませんでした')
+        return false
+      }
+      send()
+      persistNow()
+      closeStartModal()
+      flash(toastMsg)
+      return true
+    } catch {
+      flash('開始できませんでした')
+      return false
+    }
+  }
   const openAddTeams = () => {
     const state = readState()
     if (!addTeams || !state) return
@@ -1846,8 +1892,41 @@ function tabulaInstall(ui, send, cleanups) {
   on('sh-cancel', closeShare)
   on('at-cancel', closeAddTeams)
   on('aj-cancel', closeAddJudges)
+  on('st-cancel', closeStartModal)
   on('rn-cancel', closeRename)
   on('na-cancel', closeAff)
+  if (stTeams) stTeams.addEventListener('input', refreshStartModal)
+  if (stJudges) stJudges.addEventListener('input', refreshStartModal)
+  on('st-empty', () => {
+    applyStartFresh([], [], '空の大会を開始しました')
+  })
+  on('st-apply', () => {
+    const plan = refreshStartModal()
+    if (plan.tTake.length === 0 && plan.jTake.length === 0) return
+    const teams = plan.tTake.map(row => {
+      if (row.cells) {
+        const active = parseBool(row.cells[2] == null ? 'TRUE' : row.cells[2])
+        return { name: row.name, aff: String(row.cells[1] || '').trim(), active: active !== false }
+      }
+      return { name: row.name, aff: '', active: true }
+    })
+    const judges = plan.jTake.map(row => {
+      if (row.cells) {
+        const active = parseBool(row.cells[2] == null ? 'TRUE' : row.cells[2])
+        const minR = parseRound(row.cells[3] == null || String(row.cells[3]).trim() === '' ? '1' : row.cells[3])
+        const maxR = parseRound(row.cells[4] == null || String(row.cells[4]).trim() === '' ? '9' : row.cells[4])
+        return {
+          name: row.name,
+          aff: String(row.cells[1] || '').trim(),
+          active: active !== false,
+          min_r: minR == null ? 1 : minR,
+          max_r: maxR == null ? 9 : maxR,
+        }
+      }
+      return { name: row.name, aff: '', active: true, min_r: 1, max_r: 9 }
+    })
+    applyStartFresh(teams, judges, teams.length + 'チーム・' + judges.length + 'ジャッジを登録しました（所属を設定できます）')
+  })
   if (atBox) atBox.addEventListener('input', refreshTeamAdd)
   if (ajBox) ajBox.addEventListener('input', refreshJudgeAdd)
   if (atNew) atNew.addEventListener('input', refreshTeamAdd)
@@ -1956,6 +2035,7 @@ function tabulaInstall(ui, send, cleanups) {
       if (share && ev.currentTarget === share) closeShare()
       if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
       if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
+      if (startModal && ev.currentTarget === startModal) closeStartModal()
       if (renameModal && ev.currentTarget === renameModal) closeRename()
       if (affModal && ev.currentTarget === affModal) closeAff()
       return
@@ -1963,12 +2043,12 @@ function tabulaInstall(ui, send, cleanups) {
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
   }
   const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
-  ;[atBox, atNew, ajBox, ajNew, rnName, naName].forEach(el => {
+  ;[atBox, atNew, ajBox, ajNew, stTeams, stJudges, rnName, naName].forEach(el => {
     if (!el) return
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
   })
-  ;[share, addTeams, addJudges, renameModal, affModal].forEach(node => {
+  ;[share, addTeams, addJudges, startModal, renameModal, affModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))
@@ -1985,6 +2065,7 @@ function tabulaInstall(ui, send, cleanups) {
     if (action === 1) openShare()
     else if (action === 2) openAddTeams()
     else if (action === 3) openAddJudges()
+    else if (action === 4) openStartModal()
     else if (action >= 100 && action < 200) openRename('team', action - 100)
     else if (action >= 200 && action < 300) openRename('judge', action - 200)
     else if (action >= 300 && action < 400) openNewAff('team', action - 300)

@@ -208,6 +208,14 @@ pub fn import_master_data(handle: u64, data: [u8]) -> bool {
     import_master_json(mut s.model, data[0u64..len])
 }
 
+@export("start_fresh_tournament")
+pub fn start_fresh_tournament(handle: u64, data: [u8]) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = data.len()
+    start_fresh_tournament_json(mut s.model, data[0u64..len])
+}
+
 @export("hard_violation_count")
 pub fn hard_violation_count_export(handle: u64) -> u32 {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }

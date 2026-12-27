@@ -36,12 +36,13 @@ $pkgText = [System.IO.File]::ReadAllText($pkgPath)
 $pkgOld = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*"] }'
 $pkgMid = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode"] }'
 $pkgPhase32 = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count"] }'
-$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action"] }'
-$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
+$pkgPrevPoll = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action"] }'
+$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament"] }'
+$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
 if ($pkgPrev) {
     $utf8Early = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgPrev, $pkgNew), $utf8Early)
-} elseif (-not $pkgText.Contains('"poll_ui_action"')) {
+} elseif (-not $pkgText.Contains('"start_fresh_tournament"')) {
     throw "preview package.blood FFI symbol list is not in a recognized form"
 }
 
@@ -194,6 +195,16 @@ $winJs = Patch-Text $winJs `
         ensurePlane(planes.input, payload.length)
         new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
         return !!e.import_master_data(handle, planes.input.ptr, payload.length)
+      })
+    },
+    tabulaStartFresh(text) {
+      if (typeof text !== 'string' || typeof e.start_fresh_tournament !== 'function') return false
+      const payload = encoder.encode(text)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.start_fresh_tournament(handle, planes.input.ptr, payload.length)
       })
     },
     tabulaPoll() {
@@ -379,6 +390,11 @@ function tabulaInstall(ui, send, cleanups) {
   const preview = document.getElementById('sh-preview')
   const addTeams = document.getElementById('add-teams')
   const addJudges = document.getElementById('add-judges')
+  const startModal = document.getElementById('start-modal')
+  const stTeams = document.getElementById('st-teams')
+  const stJudges = document.getElementById('st-judges')
+  const stNote = document.getElementById('st-note')
+  const stApply = document.getElementById('st-apply')
   const renameModal = document.getElementById('rename-modal')
   const affModal = document.getElementById('aff-modal')
   const atBox = document.getElementById('at-names')
@@ -463,12 +479,14 @@ function tabulaInstall(ui, send, cleanups) {
   const closeShare = () => { if (share) share.hidden = true }
   const closeAddTeams = () => { if (addTeams) addTeams.hidden = true }
   const closeAddJudges = () => { if (addJudges) addJudges.hidden = true }
+  const closeStartModal = () => { if (startModal) startModal.hidden = true }
   const closeRename = () => { if (renameModal) renameModal.hidden = true }
   const closeAff = () => { if (affModal) affModal.hidden = true }
   const closeSheets = () => {
     closeShare()
     closeAddTeams()
     closeAddJudges()
+    closeStartModal()
     closeRename()
     closeAff()
   }
@@ -631,6 +649,45 @@ function tabulaInstall(ui, send, cleanups) {
       paintAffChips(host, state, key, setCurrent)
     })
   }
+  const refreshStartModal = () => {
+    const tParsed = splitPlain(stTeams ? stTeams.value : '')
+    const jParsed = splitPlain(stJudges ? stJudges.value : '')
+    const tTake = tParsed.rows.slice(0, 24)
+    const jTake = jParsed.rows.slice(0, 32)
+    const bits = ['登録予定: ' + tTake.length + 'チーム · ' + jTake.length + 'ジャッジ']
+    const dupes = tParsed.dupes.concat(jParsed.dupes)
+    if (dupes.length) bits.push('重複を除外: ' + dupes.join('、'))
+    if (tParsed.rows.length > 24) bits.push('チームは上限24件まで')
+    if (jParsed.rows.length > 32) bits.push('ジャッジは上限32件まで')
+    if (stNote) stNote.textContent = bits.join(' / ')
+    if (stApply) stApply.disabled = tTake.length === 0 && jTake.length === 0
+    return { tTake, jTake }
+  }
+  const openStartModal = () => {
+    if (!startModal) return
+    closeSheets()
+    if (stTeams) stTeams.value = ''
+    if (stJudges) stJudges.value = ''
+    refreshStartModal()
+    startModal.hidden = false
+    if (stTeams) stTeams.focus()
+  }
+  const applyStartFresh = (teams, judges, toastMsg) => {
+    try {
+      if (!ui.tabulaStartFresh(JSON.stringify({ teams, judges }))) {
+        flash('開始できませんでした')
+        return false
+      }
+      send()
+      persistNow()
+      closeStartModal()
+      flash(toastMsg)
+      return true
+    } catch {
+      flash('開始できませんでした')
+      return false
+    }
+  }
   const openAddTeams = () => {
     const state = readState()
     if (!addTeams || !state) return
@@ -736,8 +793,41 @@ function tabulaInstall(ui, send, cleanups) {
   on('sh-cancel', closeShare)
   on('at-cancel', closeAddTeams)
   on('aj-cancel', closeAddJudges)
+  on('st-cancel', closeStartModal)
   on('rn-cancel', closeRename)
   on('na-cancel', closeAff)
+  if (stTeams) stTeams.addEventListener('input', refreshStartModal)
+  if (stJudges) stJudges.addEventListener('input', refreshStartModal)
+  on('st-empty', () => {
+    applyStartFresh([], [], '空の大会を開始しました')
+  })
+  on('st-apply', () => {
+    const plan = refreshStartModal()
+    if (plan.tTake.length === 0 && plan.jTake.length === 0) return
+    const teams = plan.tTake.map(row => {
+      if (row.cells) {
+        const active = parseBool(row.cells[2] == null ? 'TRUE' : row.cells[2])
+        return { name: row.name, aff: String(row.cells[1] || '').trim(), active: active !== false }
+      }
+      return { name: row.name, aff: '', active: true }
+    })
+    const judges = plan.jTake.map(row => {
+      if (row.cells) {
+        const active = parseBool(row.cells[2] == null ? 'TRUE' : row.cells[2])
+        const minR = parseRound(row.cells[3] == null || String(row.cells[3]).trim() === '' ? '1' : row.cells[3])
+        const maxR = parseRound(row.cells[4] == null || String(row.cells[4]).trim() === '' ? '9' : row.cells[4])
+        return {
+          name: row.name,
+          aff: String(row.cells[1] || '').trim(),
+          active: active !== false,
+          min_r: minR == null ? 1 : minR,
+          max_r: maxR == null ? 9 : maxR,
+        }
+      }
+      return { name: row.name, aff: '', active: true, min_r: 1, max_r: 9 }
+    })
+    applyStartFresh(teams, judges, teams.length + 'チーム・' + judges.length + 'ジャッジを登録しました（所属を設定できます）')
+  })
   if (atBox) atBox.addEventListener('input', refreshTeamAdd)
   if (ajBox) ajBox.addEventListener('input', refreshJudgeAdd)
   if (atNew) atNew.addEventListener('input', refreshTeamAdd)
@@ -846,6 +936,7 @@ function tabulaInstall(ui, send, cleanups) {
       if (share && ev.currentTarget === share) closeShare()
       if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
       if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
+      if (startModal && ev.currentTarget === startModal) closeStartModal()
       if (renameModal && ev.currentTarget === renameModal) closeRename()
       if (affModal && ev.currentTarget === affModal) closeAff()
       return
@@ -853,12 +944,12 @@ function tabulaInstall(ui, send, cleanups) {
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
   }
   const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
-  ;[atBox, atNew, ajBox, ajNew, rnName, naName].forEach(el => {
+  ;[atBox, atNew, ajBox, ajNew, stTeams, stJudges, rnName, naName].forEach(el => {
     if (!el) return
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
   })
-  ;[share, addTeams, addJudges, renameModal, affModal].forEach(node => {
+  ;[share, addTeams, addJudges, startModal, renameModal, affModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))
@@ -875,6 +966,7 @@ function tabulaInstall(ui, send, cleanups) {
     if (action === 1) openShare()
     else if (action === 2) openAddTeams()
     else if (action === 3) openAddJudges()
+    else if (action === 4) openStartModal()
     else if (action >= 100 && action < 200) openRename('team', action - 100)
     else if (action >= 200 && action < 300) openRename('judge', action - 200)
     else if (action >= 300 && action < 400) openNewAff('team', action - 300)
@@ -906,8 +998,8 @@ $html = @"
   #toast.undo { pointer-events:auto }
   #toast-undo { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:3px 8px; font:600 12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer; pointer-events:auto }
   #toast-undo[hidden] { display:none !important }
-  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #rename-modal[hidden], #aff-modal[hidden] { display:none !important }
-  #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
+  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #start-modal[hidden], #rename-modal[hidden], #aff-modal[hidden] { display:none !important }
+  #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
   .mm-back { position:absolute; inset:0; background:rgba(9,9,11,.72) }
   .mm-panel { position:relative; width:min(560px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; color:#F4F4F5 }
   .mm-panel h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
@@ -957,7 +1049,7 @@ $html = @"
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
     #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
-    #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
+    #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
     .mm-panel, .sh-panel { width:100%; max-height:calc(100dvh - 24px); }
     .mm-panel textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
@@ -984,6 +1076,23 @@ $html = @"
       </div>
       <div class="mm-actions">
         <button type="button" id="sh-cancel">キャンセル</button>
+      </div>
+    </div>
+  </div>
+  <div id="start-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="st-title">
+      <h2 id="st-title">自分の大会を始める</h2>
+      <p class="mm-help">チーム名とジャッジ名を1行に1つずつ入力（貼り付けも可）。所属や参加Rは次のマスタ画面で選べます。</p>
+      <label for="st-teams">チーム名（1行に1つ）</label>
+      <textarea id="st-teams" spellcheck="false" placeholder="チームA&#10;チームB&#10;チームC&#10;チームD"></textarea>
+      <label for="st-judges">ジャッジ名（1行に1つ）</label>
+      <textarea id="st-judges" spellcheck="false" placeholder="ジャッジ1&#10;ジャッジ2"></textarea>
+      <p id="st-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="st-cancel">キャンセル</button>
+        <button type="button" class="mm-cancel" id="st-empty">空のまま始める</button>
+        <button type="button" class="mm-primary" id="st-apply" disabled>このメンバーで始める</button>
       </div>
     </div>
   </div>
