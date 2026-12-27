@@ -11,22 +11,32 @@
   #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 800px); height:min(calc(100dvh - 32px), 800px); min-height:480px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
   #io-file { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0 }
   #toast[hidden] { display:none !important }
-  #toast { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:50; max-width:min(420px, calc(100% - 32px)); padding:8px 12px; background:#18181D; color:#F4F4F5; border:1px solid #2E2E37; border-radius:6px; font:12px/1.4 system-ui,-apple-system,sans-serif; pointer-events:none; text-align:center }
-  #master-modal[hidden], #share-sheet[hidden] { display:none !important }
-  #master-modal, #share-sheet { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
+  #toast { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:50; max-width:min(440px, calc(100% - 32px)); padding:8px 12px; background:#18181D; color:#F4F4F5; border:1px solid #2E2E37; border-radius:6px; font:12px/1.4 system-ui,-apple-system,sans-serif; pointer-events:none; display:flex; align-items:center; gap:8px; text-align:left }
+  #toast.undo { pointer-events:auto }
+  #toast-undo { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:3px 8px; font:600 12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer; pointer-events:auto }
+  #toast-undo[hidden] { display:none !important }
+  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #rename-modal[hidden], #aff-modal[hidden] { display:none !important }
+  #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
   .mm-back { position:absolute; inset:0; background:rgba(9,9,11,.72) }
   .mm-panel { position:relative; width:min(560px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; color:#F4F4F5 }
-  #master-modal h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
-  .mm-help { margin:0; color:#A1A1AA; font-size:12px; line-height:1.45 }
-  #master-modal label { font-size:12px; font-weight:600; color:#F4F4F5 }
-  #master-modal textarea { width:100%; min-height:132px; resize:vertical; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
-  #master-modal textarea:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
+  .mm-panel h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
+  .mm-help, .mm-note { margin:0; color:#A1A1AA; font-size:12px; line-height:1.45 }
+  .mm-panel label { font-size:12px; font-weight:600; color:#F4F4F5 }
+  .mm-panel textarea, .mm-panel input[type="text"] { width:100%; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
+  .mm-panel textarea { min-height:132px; resize:vertical }
+  .mm-panel textarea:focus-visible, .mm-panel input:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
   .mm-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:4px }
-  #mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
-  #mm-apply, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 12px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-primary, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 12px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-primary { min-width:132px }
   #sh-copy { width:100% }
-  #mm-apply:hover, #sh-copy:hover { background:#FFFFFF }
-  #mm-cancel:hover, #sh-cancel:hover, .sh-quiet:hover { background:#1E1E24 }
+  .mm-primary:hover, #sh-copy:hover { background:#FFFFFF }
+  .mm-cancel:hover, #sh-cancel:hover, .sh-quiet:hover, .chip:hover { background:#1E1E24 }
+  .mm-primary:disabled, .mm-danger:disabled { opacity:0.4; cursor:default }
+  .mm-danger { appearance:none; background:#2A1C18; color:#E7C2B0; border:1px solid #5C3A32; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .chip-row { display:flex; flex-wrap:wrap; gap:6px }
+  .chip { appearance:none; background:#141417; color:#A1A1AA; border:1px solid #2E2E37; border-radius:999px; padding:4px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .chip.on { background:#24242B; color:#F4F4F5; border-color:#454552 }
   #sh-scope { display:flex; flex-wrap:wrap; gap:6px }
   #sh-scope button { appearance:none; background:#141417; color:#A1A1AA; border:1px solid #2E2E37; border-radius:999px; padding:4px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
   #sh-scope button.on { background:#24242B; color:#F4F4F5; border-color:#454552 }
@@ -56,9 +66,9 @@
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
     #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
-    #master-modal, #share-sheet { padding:8px; align-items:stretch }
+    #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { padding:8px; align-items:stretch }
     .mm-panel, .sh-panel { width:100%; max-height:100%; }
-    #master-modal textarea, #sh-preview { min-height:96px; max-height:28dvh }
+    .mm-panel textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
 </style>
 <main>
@@ -68,7 +78,7 @@
     <div id="access"></div>
   </div>
   <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
-  <div id="toast" hidden role="status" aria-live="polite"></div>
+  <div id="toast" hidden role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>元に戻す</button></div>
   <div id="share-sheet" hidden>
     <div class="mm-back"></div>
     <div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sh-title">
@@ -86,23 +96,68 @@
       </div>
     </div>
   </div>
-  <div id="master-modal" hidden>
+  <div id="add-teams" hidden>
     <div class="mm-back"></div>
-    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="mm-title">
-      <h2 id="mm-title">マスタ編集</h2>
-      <label for="mm-teams">チーム一覧</label>
-      <p class="mm-help">チーム名、所属、参加。1行1チーム。Tabまたはカンマ区切り。GoogleスプレッドシートのA〜C列をそのまま貼り付けできます。</p>
-      <textarea id="mm-teams" spellcheck="false" aria-label="チーム一覧"></textarea>
-      <label for="mm-judges">ジャッジ一覧</label>
-      <p class="mm-help">ジャッジ名、所属、稼働、開始R、終了R。1行1名。GoogleスプレッドシートのE〜I列をそのまま貼り付けできます。</p>
-      <textarea id="mm-judges" spellcheck="false" aria-label="ジャッジ一覧"></textarea>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="at-title">
+      <h2 id="at-title">チームをまとめて追加</h2>
+      <label for="at-names">チーム名（1行に1つ）</label>
+      <textarea id="at-names" spellcheck="false" placeholder="サークルA1&#10;サークルA2&#10;サークルA3"></textarea>
+      <p class="mm-help">まとめて付ける所属</p>
+      <div id="at-aff" class="chip-row"></div>
+      <input id="at-new-aff" type="text" placeholder="新しい所属名..." autocomplete="off">
+      <p id="at-note" class="mm-note"></p>
       <div class="mm-actions">
-        <button type="button" id="mm-cancel">キャンセル</button>
-        <button type="button" id="mm-apply">適用して枠を更新</button>
+        <button type="button" class="mm-cancel" id="at-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="at-apply">追加する（0件）</button>
+      </div>
+    </div>
+  </div>
+  <div id="add-judges" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="aj-title">
+      <h2 id="aj-title">ジャッジをまとめて追加</h2>
+      <label for="aj-names">ジャッジ名（1行に1つ）</label>
+      <textarea id="aj-names" spellcheck="false" placeholder="審判甲&#10;審判乙&#10;審判丙"></textarea>
+      <p class="mm-help">まとめて付ける所属</p>
+      <div id="aj-aff" class="chip-row"></div>
+      <input id="aj-new-aff" type="text" placeholder="新しい所属名..." autocomplete="off">
+      <p class="mm-help">参加可能ラウンド</p>
+      <div id="aj-round" class="chip-row"></div>
+      <p id="aj-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="aj-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="aj-apply">追加する（0件）</button>
+      </div>
+    </div>
+  </div>
+  <div id="rename-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="rn-title">
+      <h2 id="rn-title">名前を変更 / 削除</h2>
+      <label for="rn-name">名前</label>
+      <input id="rn-name" type="text" autocomplete="off">
+      <p id="rn-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-danger" id="rn-delete">削除</button>
+        <button type="button" class="mm-cancel" id="rn-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="rn-save">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="aff-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="na-title">
+      <h2 id="na-title">新しい所属を追加</h2>
+      <label for="na-name">所属名</label>
+      <input id="na-name" type="text" placeholder="例: サークルD" autocomplete="off">
+      <p id="na-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="na-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="na-save">保存</button>
       </div>
     </div>
   </div>
   <p id="error" role="alert" hidden></p>
 </main>
-<script type="module" src="host.js?v=e369bd2d3b"></script>
+<script type="module" src="host.js?v=283e8bf420"></script>
 </html>

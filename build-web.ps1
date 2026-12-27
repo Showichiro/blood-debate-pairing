@@ -237,16 +237,41 @@ $hostJs = Patch-Text $hostJs `
 $tabulaJs = @'
 function tabulaInstall(ui, send, cleanups) {
   const toastEl = document.getElementById('toast')
+  const toastText = document.getElementById('toast-text')
+  const undoBtn = document.getElementById('toast-undo')
   let flashTimer = 0
+  let undoJson = ''
+  const hideToast = () => {
+    if (flashTimer) clearTimeout(flashTimer)
+    flashTimer = 0
+    if (toastEl) {
+      toastEl.hidden = true
+      toastEl.classList.remove('undo')
+    }
+    if (undoBtn) undoBtn.hidden = true
+    undoJson = ''
+  }
   const flash = (text) => {
-    if (!toastEl) return
-    toastEl.textContent = text
+    if (!toastEl || !toastText) return
+    undoJson = ''
+    toastEl.classList.remove('undo')
+    if (undoBtn) undoBtn.hidden = true
+    toastText.textContent = text
     toastEl.hidden = false
     if (flashTimer) clearTimeout(flashTimer)
     flashTimer = setTimeout(() => {
       flashTimer = 0
       toastEl.hidden = true
     }, 1600)
+  }
+  const flashUndo = (label) => {
+    if (!toastEl || !toastText || !undoBtn) return
+    toastEl.classList.add('undo')
+    undoBtn.hidden = false
+    toastText.textContent = '「' + label + '」を削除しました'
+    toastEl.hidden = false
+    if (flashTimer) clearTimeout(flashTimer)
+    flashTimer = setTimeout(hideToast, 5000)
   }
   const persistNow = () => {
     try {
@@ -347,13 +372,44 @@ function tabulaInstall(ui, send, cleanups) {
     cleanups.push(() => file.removeEventListener('change', onFile))
   }
 
-  const modal = document.getElementById('master-modal')
   const share = document.getElementById('share-sheet')
   const scope = document.getElementById('sh-scope')
   const preview = document.getElementById('sh-preview')
-  const teamsBox = document.getElementById('mm-teams')
-  const judgesBox = document.getElementById('mm-judges')
+  const addTeams = document.getElementById('add-teams')
+  const addJudges = document.getElementById('add-judges')
+  const renameModal = document.getElementById('rename-modal')
+  const affModal = document.getElementById('aff-modal')
+  const atBox = document.getElementById('at-names')
+  const atAff = document.getElementById('at-aff')
+  const atNew = document.getElementById('at-new-aff')
+  const atNote = document.getElementById('at-note')
+  const atApply = document.getElementById('at-apply')
+  const ajBox = document.getElementById('aj-names')
+  const ajAff = document.getElementById('aj-aff')
+  const ajNew = document.getElementById('aj-new-aff')
+  const ajRound = document.getElementById('aj-round')
+  const ajNote = document.getElementById('aj-note')
+  const ajApply = document.getElementById('aj-apply')
+  const rnName = document.getElementById('rn-name')
+  const rnNote = document.getElementById('rn-note')
+  const rnSave = document.getElementById('rn-save')
+  const rnDelete = document.getElementById('rn-delete')
+  const naName = document.getElementById('na-name')
+  const naNote = document.getElementById('na-note')
   let shareRound = 0
+  let teamAffPick = ''
+  let judgeAffPick = ''
+  let judgeRoundPick = 'all'
+  let renameKind = 'team'
+  let renameIdx = 0
+  let affKind = 'team'
+  let affIdx = 0
+  const roundPresets = {
+    all: { min_r: 1, max_r: 9, label: '全R' },
+    r1: { min_r: 1, max_r: 1, label: 'R1のみ' },
+    to2: { min_r: 1, max_r: 2, label: '〜R2' },
+    from2: { min_r: 2, max_r: 9, label: 'R2〜' },
+  }
   const parseBool = (v) => {
     const s = String(v ?? '').trim()
     const u = s.toUpperCase()
@@ -402,8 +458,88 @@ function tabulaInstall(ui, send, cleanups) {
     }
     return judges
   }
-  const closeMaster = () => { if (modal) modal.hidden = true }
   const closeShare = () => { if (share) share.hidden = true }
+  const closeAddTeams = () => { if (addTeams) addTeams.hidden = true }
+  const closeAddJudges = () => { if (addJudges) addJudges.hidden = true }
+  const closeRename = () => { if (renameModal) renameModal.hidden = true }
+  const closeAff = () => { if (affModal) affModal.hidden = true }
+  const closeSheets = () => {
+    closeShare()
+    closeAddTeams()
+    closeAddJudges()
+    closeRename()
+    closeAff()
+  }
+  const readState = () => {
+    try { return JSON.parse(readOrNull('export_state_json') || '') } catch { return null }
+  }
+  const applyRoster = (teams, judges) => {
+    try {
+      if (!ui.tabulaMasterImport(JSON.stringify({ teams, judges }))) return false
+      send()
+      persistNow()
+      return true
+    } catch {
+      return false
+    }
+  }
+  const blankAff = (name) => {
+    const t = String(name || '').trim()
+    return t === '' || t === '—' || t === '-' || t === '－' || t === 'なし' || t === '無し'
+  }
+  const affList = (state) => {
+    const seen = []
+    const push = (name) => {
+      const t = String(name || '').trim()
+      if (blankAff(t) || seen.indexOf(t) >= 0) return
+      seen.push(t)
+    }
+    ;(state.teams || []).forEach(row => push(row.aff))
+    ;(state.judges || []).forEach(row => push(row.aff))
+    return seen
+  }
+  const paintChips = (host, values, current, onPick) => {
+    if (!host) return
+    host.replaceChildren()
+    values.forEach(value => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'chip' + (value.key === current ? ' on' : '')
+      b.textContent = value.label
+      b.addEventListener('click', () => onPick(value.key))
+      host.appendChild(b)
+    })
+  }
+  const chosenAff = (typed, picked) => {
+    const custom = String(typed || '').trim()
+    if (custom) return custom
+    return picked || ''
+  }
+  const splitPlain = (text) => {
+    const rows = []
+    const dupes = []
+    const seen = Object.create(null)
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      if (line.startsWith('チーム名') || line.startsWith('ジャッジ名')) continue
+      const cells = line.includes('\t') ? line.split('\t') : null
+      const name = (cells ? cells[0] : line).trim()
+      if (!name) continue
+      if (seen[name]) { dupes.push(name); continue }
+      seen[name] = true
+      rows.push({ name, cells })
+    }
+    return { rows, dupes }
+  }
+  const noteText = (okCount, dupes, room, kind) => {
+    const bits = []
+    bits.push(okCount > 0 ? (kind + ' ' + okCount + '件を追加できます') : '追加できる名前がありません')
+    if (dupes.length) bits.push('重複を除外: ' + dupes.join('、'))
+    if (room <= 0) bits.push('これ以上追加できません')
+    else if (okCount > room) bits.push('上限のため ' + room + '件まで')
+    return bits.join(' / ')
+  }
   const roundCountFromState = () => {
     try {
       const parsed = JSON.parse(readOrNull('export_state_json') || '{}')
@@ -443,56 +579,268 @@ function tabulaInstall(ui, send, cleanups) {
   }
   const openShare = () => {
     if (!share) return
-    closeMaster()
+    closeSheets()
     shareRound = 0
     refreshShare()
     share.hidden = false
   }
-  const openMaster = () => {
-    if (!modal || !teamsBox || !judgesBox) return
-    closeShare()
-    const tsv = readOrNull('export_master_tsv')
-    const cut = tsv.indexOf('#JUDGES')
-    const teamPart = cut >= 0 ? tsv.slice(0, cut) : tsv
-    const judgePart = cut >= 0 ? tsv.slice(cut + '#JUDGES'.length) : ''
-    teamsBox.value = teamPart.replace(/^#TEAMS\s*/, '').trim()
-    judgesBox.value = judgePart.trim()
-    modal.hidden = false
-    teamsBox.focus()
+  const refreshTeamAdd = () => {
+    const state = readState()
+    const existing = ((state && state.teams) || []).map(row => String(row.name || '').trim())
+    const parsed = splitPlain(atBox ? atBox.value : '')
+    const room = Math.max(0, 24 - existing.length)
+    const fresh = []
+    const dupes = parsed.dupes.slice()
+    parsed.rows.forEach(row => {
+      if (existing.indexOf(row.name) >= 0 || fresh.some(item => item.name === row.name)) dupes.push(row.name)
+      else fresh.push(row)
+    })
+    const take = fresh.slice(0, room)
+    if (atNote) atNote.textContent = noteText(take.length, dupes, room, 'チーム')
+    if (atApply) {
+      atApply.disabled = take.length === 0
+      atApply.textContent = '追加する（' + take.length + '件）'
+    }
+    return { state, take, room }
+  }
+  const refreshJudgeAdd = () => {
+    const state = readState()
+    const existing = ((state && state.judges) || []).map(row => String(row.name || '').trim())
+    const parsed = splitPlain(ajBox ? ajBox.value : '')
+    const room = Math.max(0, 32 - existing.length)
+    const fresh = []
+    const dupes = parsed.dupes.slice()
+    parsed.rows.forEach(row => {
+      if (existing.indexOf(row.name) >= 0 || fresh.some(item => item.name === row.name)) dupes.push(row.name)
+      else fresh.push(row)
+    })
+    const take = fresh.slice(0, room)
+    if (ajNote) ajNote.textContent = noteText(take.length, dupes, room, 'ジャッジ')
+    if (ajApply) {
+      ajApply.disabled = take.length === 0
+      ajApply.textContent = '追加する（' + take.length + '件）'
+    }
+    return { state, take, room }
+  }
+  const paintAffChips = (host, state, current, setCurrent) => {
+    const values = [{ key: '', label: '所属なし' }].concat(affList(state || {}).map(name => ({ key: name, label: name })))
+    paintChips(host, values, current, (key) => {
+      setCurrent(key)
+      paintAffChips(host, state, key, setCurrent)
+    })
+  }
+  const openAddTeams = () => {
+    const state = readState()
+    if (!addTeams || !state) return
+    closeSheets()
+    teamAffPick = ''
+    if (atBox) atBox.value = ''
+    if (atNew) atNew.value = ''
+    paintAffChips(atAff, state, teamAffPick, (key) => { teamAffPick = key; if (atNew) atNew.value = '' })
+    refreshTeamAdd()
+    addTeams.hidden = false
+    if (atBox) atBox.focus()
+  }
+  const openAddJudges = () => {
+    const state = readState()
+    if (!addJudges || !state) return
+    closeSheets()
+    judgeAffPick = ''
+    judgeRoundPick = 'all'
+    if (ajBox) ajBox.value = ''
+    if (ajNew) ajNew.value = ''
+    paintAffChips(ajAff, state, judgeAffPick, (key) => { judgeAffPick = key; if (ajNew) ajNew.value = '' })
+    const paintJudgeRounds = () => {
+      paintChips(ajRound, Object.keys(roundPresets).map(key => ({ key, label: roundPresets[key].label })), judgeRoundPick, (key) => {
+        judgeRoundPick = key
+        paintJudgeRounds()
+      })
+    }
+    paintJudgeRounds()
+    refreshJudgeAdd()
+    addJudges.hidden = false
+    if (ajBox) ajBox.focus()
+  }
+  const openRename = (kind, idx) => {
+    const state = readState()
+    if (!renameModal || !state || !rnName) return
+    const list = kind === 'judge' ? state.judges : state.teams
+    if (!list || idx < 0 || idx >= list.length) return
+    closeSheets()
+    renameKind = kind
+    renameIdx = idx
+    rnName.value = list[idx].name || ''
+    if (rnNote) rnNote.textContent = ''
+    if (rnDelete) rnDelete.disabled = kind === 'team' ? list.length <= 2 : list.length <= 1
+    renameModal.hidden = false
+    rnName.focus()
+  }
+  const openNewAff = (kind, idx) => {
+    const state = readState()
+    if (!affModal || !state || !naName) return
+    const list = kind === 'judge' ? state.judges : state.teams
+    if (!list || idx < 0 || idx >= list.length) return
+    closeSheets()
+    affKind = kind
+    affIdx = idx
+    naName.value = ''
+    if (naNote) naNote.textContent = ''
+    affModal.hidden = false
+    naName.focus()
+  }
+  const shiftIndex = (value, idx) => {
+    const n = Number(value) || 0
+    if (n === idx) return 0
+    if (n > idx) return n - 1
+    return n
+  }
+  const deletePerson = () => {
+    const before = readOrNull('export_state_json')
+    const state = readState()
+    if (!before || !state) { flash('削除できませんでした'); return }
+    const key = renameKind === 'judge' ? 'judges' : 'teams'
+    const list = (state[key] || []).slice()
+    if (renameIdx < 0 || renameIdx >= list.length) return
+    if (renameKind === 'team' && list.length <= 2) return
+    if (renameKind === 'judge' && list.length <= 1) return
+    const removed = String(list[renameIdx].name || '')
+    list.splice(renameIdx, 1)
+    const teams = renameKind === 'team' ? list : state.teams
+    const judges = renameKind === 'judge' ? list : state.judges
+    undoJson = before
+    if (!applyRoster(teams, judges)) { undoJson = ''; flash('削除できませんでした'); return }
+    const after = readState()
+    if (after) {
+      if (renameKind === 'team') {
+        after.ng_team = (after.ng_team || []).map(n => shiftIndex(n, renameIdx))
+        after.aff = (after.aff || []).map(n => shiftIndex(n, renameIdx))
+        after.neg = (after.neg || []).map(n => shiftIndex(n, renameIdx))
+      } else {
+        after.ng_judge = (after.ng_judge || []).map(n => shiftIndex(n, renameIdx))
+        after.j1 = (after.j1 || []).map(n => shiftIndex(n, renameIdx))
+        after.j2 = (after.j2 || []).map(n => shiftIndex(n, renameIdx))
+        after.j3 = (after.j3 || []).map(n => shiftIndex(n, renameIdx))
+      }
+      try {
+        if (ui.tabulaImport(JSON.stringify(after))) { send(); persistNow() }
+      } catch {}
+    }
+    closeRename()
+    flashUndo(removed)
   }
   on('sh-copy', () => { copyText(preview ? preview.textContent : '', 'コピーしました') })
   on('sh-cancel', closeShare)
-  on('mm-cancel', closeMaster)
-  on('mm-apply', () => {
-    const teams = parseTeams(teamsBox ? teamsBox.value : '')
-    const judges = parseJudges(judgesBox ? judgesBox.value : '')
-    if (!teams || teams.length < 2 || teams.length > 24) { flash('チームは2〜24件です'); return }
-    if (!judges || judges.length < 1 || judges.length > 32) { flash('ジャッジは1〜32名です'); return }
-    try {
-      const payload = JSON.stringify({ teams, judges })
-      if (!ui.tabulaMasterImport(payload)) { flash('マスタを更新できませんでした'); return }
-      send()
-      persistNow()
-      closeMaster()
-      flash('マスタを更新しました（' + teams.length + 'チーム・' + judges.length + 'ジャッジ）')
-    } catch {
-      flash('マスタを更新できませんでした')
-    }
+  on('at-cancel', closeAddTeams)
+  on('aj-cancel', closeAddJudges)
+  on('rn-cancel', closeRename)
+  on('na-cancel', closeAff)
+  if (atBox) atBox.addEventListener('input', refreshTeamAdd)
+  if (ajBox) ajBox.addEventListener('input', refreshJudgeAdd)
+  if (atNew) atNew.addEventListener('input', refreshTeamAdd)
+  if (ajNew) ajNew.addEventListener('input', refreshJudgeAdd)
+  on('at-apply', () => {
+    const plan = refreshTeamAdd()
+    if (!plan.state || !plan.take.length) return
+    const affFallback = chosenAff(atNew ? atNew.value : '', teamAffPick)
+    const added = plan.take.map(row => {
+      if (row.cells) {
+        const active = parseBool(row.cells[2] == null ? 'TRUE' : row.cells[2])
+        return { name: row.name, aff: String(row.cells[1] || '').trim(), active: active !== false }
+      }
+      return { name: row.name, aff: affFallback, active: true }
+    })
+    const teams = plan.state.teams.concat(added)
+    if (!applyRoster(teams, plan.state.judges)) { flash('追加できませんでした'); return }
+    closeAddTeams()
+    flash(added.length + 'チームを追加しました')
   })
-  const onSheetBack = (ev) => {
-    if (ev.target && ev.target.classList && ev.target.classList.contains('mm-back')) {
-      if (share && ev.currentTarget === share) closeShare()
-      if (modal && ev.currentTarget === modal) closeMaster()
+  on('aj-apply', () => {
+    const plan = refreshJudgeAdd()
+    if (!plan.state || !plan.take.length) return
+    const affFallback = chosenAff(ajNew ? ajNew.value : '', judgeAffPick)
+    const preset = roundPresets[judgeRoundPick] || roundPresets.all
+    const added = plan.take.map(row => {
+      if (row.cells) {
+        const active = parseBool(row.cells[2] == null ? 'TRUE' : row.cells[2])
+        const minR = parseRound(row.cells[3] == null || String(row.cells[3]).trim() === '' ? '1' : row.cells[3])
+        const maxR = parseRound(row.cells[4] == null || String(row.cells[4]).trim() === '' ? '9' : row.cells[4])
+        return {
+          name: row.name,
+          aff: String(row.cells[1] || '').trim(),
+          active: active !== false,
+          min_r: minR == null ? 1 : minR,
+          max_r: maxR == null ? 9 : maxR,
+        }
+      }
+      return { name: row.name, aff: affFallback, active: true, min_r: preset.min_r, max_r: preset.max_r }
+    })
+    const judges = plan.state.judges.concat(added)
+    if (!applyRoster(plan.state.teams, judges)) { flash('追加できませんでした'); return }
+    closeAddJudges()
+    flash(added.length + 'ジャッジを追加しました')
+  })
+  on('rn-save', () => {
+    const state = readState()
+    const name = rnName ? rnName.value.trim() : ''
+    if (!state || !name) { if (rnNote) rnNote.textContent = '名前を入力してください'; return }
+    const key = renameKind === 'judge' ? 'judges' : 'teams'
+    const list = (state[key] || []).slice()
+    if (list.some((row, i) => i !== renameIdx && String(row.name || '').trim() === name)) {
+      if (rnNote) rnNote.textContent = '同じ名前があります'
+      return
     }
+    list[renameIdx] = Object.assign({}, list[renameIdx], { name })
+    const teams = renameKind === 'team' ? list : state.teams
+    const judges = renameKind === 'judge' ? list : state.judges
+    if (!applyRoster(teams, judges)) { flash('保存できませんでした'); return }
+    closeRename()
+    flash('名前を保存しました')
+  })
+  on('rn-delete', deletePerson)
+  on('na-save', () => {
+    const state = readState()
+    const name = naName ? naName.value.trim() : ''
+    if (!state || !name) { if (naNote) naNote.textContent = '所属名を入力してください'; return }
+    const key = affKind === 'judge' ? 'judges' : 'teams'
+    const list = (state[key] || []).slice()
+    if (!list[affIdx]) return
+    list[affIdx] = Object.assign({}, list[affIdx], { aff: name })
+    const teams = affKind === 'team' ? list : state.teams
+    const judges = affKind === 'judge' ? list : state.judges
+    if (!applyRoster(teams, judges)) { flash('保存できませんでした'); return }
+    closeAff()
+    flash('所属を設定しました')
+  })
+  if (undoBtn) {
+    const onUndo = () => {
+      const snap = undoJson
+      if (!snap) return
+      try {
+        if (!ui.tabulaImport(snap)) { flash('元に戻せませんでした'); return }
+        send()
+        persistNow()
+        hideToast()
+        flash('元に戻しました')
+      } catch {
+        flash('元に戻せませんでした')
+      }
+    }
+    undoBtn.addEventListener('click', onUndo)
+    cleanups.push(() => undoBtn.removeEventListener('click', onUndo))
   }
-  if (share) {
-    share.addEventListener('click', onSheetBack)
-    cleanups.push(() => share.removeEventListener('click', onSheetBack))
+  const onSheetBack = (ev) => {
+    if (!(ev.target && ev.target.classList && ev.target.classList.contains('mm-back'))) return
+    if (share && ev.currentTarget === share) closeShare()
+    if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
+    if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
+    if (renameModal && ev.currentTarget === renameModal) closeRename()
+    if (affModal && ev.currentTarget === affModal) closeAff()
   }
-  if (modal) {
-    modal.addEventListener('click', onSheetBack)
-    cleanups.push(() => modal.removeEventListener('click', onSheetBack))
-  }
+  ;[share, addTeams, addJudges, renameModal, affModal].forEach(node => {
+    if (!node) return
+    node.addEventListener('click', onSheetBack)
+    cleanups.push(() => node.removeEventListener('click', onSheetBack))
+  })
   const rawStep = ui.step.bind(ui)
   ui.step = (now, type, mods, a, b) => {
     const frame = rawStep(now, type, mods, a, b)
@@ -503,7 +851,12 @@ function tabulaInstall(ui, send, cleanups) {
       action = 0
     }
     if (action === 1) openShare()
-    else if (action === 2) openMaster()
+    else if (action === 2) openAddTeams()
+    else if (action === 3) openAddJudges()
+    else if (action >= 100 && action < 200) openRename('team', action - 100)
+    else if (action >= 200 && action < 300) openRename('judge', action - 200)
+    else if (action >= 300 && action < 400) openNewAff('team', action - 300)
+    else if (action >= 400 && action < 500) openNewAff('judge', action - 400)
     return frame
   }
 }
@@ -527,22 +880,32 @@ $html = @"
   #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 800px); height:min(calc(100dvh - 32px), 800px); min-height:480px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
   #io-file { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0 }
   #toast[hidden] { display:none !important }
-  #toast { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:50; max-width:min(420px, calc(100% - 32px)); padding:8px 12px; background:#18181D; color:#F4F4F5; border:1px solid #2E2E37; border-radius:6px; font:12px/1.4 system-ui,-apple-system,sans-serif; pointer-events:none; text-align:center }
-  #master-modal[hidden], #share-sheet[hidden] { display:none !important }
-  #master-modal, #share-sheet { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
+  #toast { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:50; max-width:min(440px, calc(100% - 32px)); padding:8px 12px; background:#18181D; color:#F4F4F5; border:1px solid #2E2E37; border-radius:6px; font:12px/1.4 system-ui,-apple-system,sans-serif; pointer-events:none; display:flex; align-items:center; gap:8px; text-align:left }
+  #toast.undo { pointer-events:auto }
+  #toast-undo { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:3px 8px; font:600 12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer; pointer-events:auto }
+  #toast-undo[hidden] { display:none !important }
+  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #rename-modal[hidden], #aff-modal[hidden] { display:none !important }
+  #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
   .mm-back { position:absolute; inset:0; background:rgba(9,9,11,.72) }
   .mm-panel { position:relative; width:min(560px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; color:#F4F4F5 }
-  #master-modal h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
-  .mm-help { margin:0; color:#A1A1AA; font-size:12px; line-height:1.45 }
-  #master-modal label { font-size:12px; font-weight:600; color:#F4F4F5 }
-  #master-modal textarea { width:100%; min-height:132px; resize:vertical; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
-  #master-modal textarea:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
+  .mm-panel h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
+  .mm-help, .mm-note { margin:0; color:#A1A1AA; font-size:12px; line-height:1.45 }
+  .mm-panel label { font-size:12px; font-weight:600; color:#F4F4F5 }
+  .mm-panel textarea, .mm-panel input[type="text"] { width:100%; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
+  .mm-panel textarea { min-height:132px; resize:vertical }
+  .mm-panel textarea:focus-visible, .mm-panel input:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
   .mm-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:4px }
-  #mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
-  #mm-apply, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 12px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-primary, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 12px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .mm-primary { min-width:132px }
   #sh-copy { width:100% }
-  #mm-apply:hover, #sh-copy:hover { background:#FFFFFF }
-  #mm-cancel:hover, #sh-cancel:hover, .sh-quiet:hover { background:#1E1E24 }
+  .mm-primary:hover, #sh-copy:hover { background:#FFFFFF }
+  .mm-cancel:hover, #sh-cancel:hover, .sh-quiet:hover, .chip:hover { background:#1E1E24 }
+  .mm-primary:disabled, .mm-danger:disabled { opacity:0.4; cursor:default }
+  .mm-danger { appearance:none; background:#2A1C18; color:#E7C2B0; border:1px solid #5C3A32; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .chip-row { display:flex; flex-wrap:wrap; gap:6px }
+  .chip { appearance:none; background:#141417; color:#A1A1AA; border:1px solid #2E2E37; border-radius:999px; padding:4px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  .chip.on { background:#24242B; color:#F4F4F5; border-color:#454552 }
   #sh-scope { display:flex; flex-wrap:wrap; gap:6px }
   #sh-scope button { appearance:none; background:#141417; color:#A1A1AA; border:1px solid #2E2E37; border-radius:999px; padding:4px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
   #sh-scope button.on { background:#24242B; color:#F4F4F5; border-color:#454552 }
@@ -572,9 +935,9 @@ $html = @"
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
     #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
-    #master-modal, #share-sheet { padding:8px; align-items:stretch }
+    #share-sheet, #add-teams, #add-judges, #rename-modal, #aff-modal { padding:8px; align-items:stretch }
     .mm-panel, .sh-panel { width:100%; max-height:100%; }
-    #master-modal textarea, #sh-preview { min-height:96px; max-height:28dvh }
+    .mm-panel textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
 </style>
 <main>
@@ -584,7 +947,7 @@ $html = @"
     <div id="access"></div>
   </div>
   <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
-  <div id="toast" hidden role="status" aria-live="polite"></div>
+  <div id="toast" hidden role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>元に戻す</button></div>
   <div id="share-sheet" hidden>
     <div class="mm-back"></div>
     <div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sh-title">
@@ -602,19 +965,64 @@ $html = @"
       </div>
     </div>
   </div>
-  <div id="master-modal" hidden>
+  <div id="add-teams" hidden>
     <div class="mm-back"></div>
-    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="mm-title">
-      <h2 id="mm-title">マスタ編集</h2>
-      <label for="mm-teams">チーム一覧</label>
-      <p class="mm-help">チーム名、所属、参加。1行1チーム。Tabまたはカンマ区切り。GoogleスプレッドシートのA〜C列をそのまま貼り付けできます。</p>
-      <textarea id="mm-teams" spellcheck="false" aria-label="チーム一覧"></textarea>
-      <label for="mm-judges">ジャッジ一覧</label>
-      <p class="mm-help">ジャッジ名、所属、稼働、開始R、終了R。1行1名。GoogleスプレッドシートのE〜I列をそのまま貼り付けできます。</p>
-      <textarea id="mm-judges" spellcheck="false" aria-label="ジャッジ一覧"></textarea>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="at-title">
+      <h2 id="at-title">チームをまとめて追加</h2>
+      <label for="at-names">チーム名（1行に1つ）</label>
+      <textarea id="at-names" spellcheck="false" placeholder="サークルA1&#10;サークルA2&#10;サークルA3"></textarea>
+      <p class="mm-help">まとめて付ける所属</p>
+      <div id="at-aff" class="chip-row"></div>
+      <input id="at-new-aff" type="text" placeholder="新しい所属名..." autocomplete="off">
+      <p id="at-note" class="mm-note"></p>
       <div class="mm-actions">
-        <button type="button" id="mm-cancel">キャンセル</button>
-        <button type="button" id="mm-apply">適用して枠を更新</button>
+        <button type="button" class="mm-cancel" id="at-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="at-apply">追加する（0件）</button>
+      </div>
+    </div>
+  </div>
+  <div id="add-judges" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="aj-title">
+      <h2 id="aj-title">ジャッジをまとめて追加</h2>
+      <label for="aj-names">ジャッジ名（1行に1つ）</label>
+      <textarea id="aj-names" spellcheck="false" placeholder="審判甲&#10;審判乙&#10;審判丙"></textarea>
+      <p class="mm-help">まとめて付ける所属</p>
+      <div id="aj-aff" class="chip-row"></div>
+      <input id="aj-new-aff" type="text" placeholder="新しい所属名..." autocomplete="off">
+      <p class="mm-help">参加可能ラウンド</p>
+      <div id="aj-round" class="chip-row"></div>
+      <p id="aj-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="aj-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="aj-apply">追加する（0件）</button>
+      </div>
+    </div>
+  </div>
+  <div id="rename-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="rn-title">
+      <h2 id="rn-title">名前を変更 / 削除</h2>
+      <label for="rn-name">名前</label>
+      <input id="rn-name" type="text" autocomplete="off">
+      <p id="rn-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-danger" id="rn-delete">削除</button>
+        <button type="button" class="mm-cancel" id="rn-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="rn-save">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="aff-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="na-title">
+      <h2 id="na-title">新しい所属を追加</h2>
+      <label for="na-name">所属名</label>
+      <input id="na-name" type="text" placeholder="例: サークルD" autocomplete="off">
+      <p id="na-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="na-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="na-save">保存</button>
       </div>
     </div>
   </div>
