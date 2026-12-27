@@ -38,12 +38,13 @@ $pkgMid = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface",
 $pkgPhase32 = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count"] }'
 $pkgPrevPoll = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action"] }'
 $pkgPrevStart = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament"] }'
-$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked"] }'
-$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll, $pkgPrevStart) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
+$pkgPrevLock = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked"] }'
+$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked", "append_history_session"] }'
+$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll, $pkgPrevStart, $pkgPrevLock) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
 if ($pkgPrev) {
     $utf8Early = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgPrev, $pkgNew), $utf8Early)
-} elseif (-not $pkgText.Contains('"set_viewer_locked"')) {
+} elseif (-not $pkgText.Contains('"append_history_session"')) {
     throw "preview package.blood FFI symbol list is not in a recognized form"
 }
 
@@ -210,6 +211,16 @@ $winJs = Patch-Text $winJs `
         ensurePlane(planes.input, payload.length)
         new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
         return !!e.start_fresh_tournament(handle, planes.input.ptr, payload.length)
+      })
+    },
+    tabulaAppendHistory(text) {
+      if (typeof text !== 'string' || typeof e.append_history_session !== 'function') return false
+      const payload = encoder.encode(text)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.append_history_session(handle, planes.input.ptr, payload.length)
       })
     },
     tabulaPoll() {
@@ -543,6 +554,11 @@ function tabulaInstall(ui, send, cleanups) {
   const stJudges = document.getElementById('st-judges')
   const stNote = document.getElementById('st-note')
   const stApply = document.getElementById('st-apply')
+  const histModal = document.getElementById('history-modal')
+  const hiLabel = document.getElementById('hi-label')
+  const hiText = document.getElementById('hi-text')
+  const hiNote = document.getElementById('hi-note')
+  const hiApply = document.getElementById('hi-apply')
   const renameModal = document.getElementById('rename-modal')
   const affModal = document.getElementById('aff-modal')
   const atBox = document.getElementById('at-names')
@@ -628,6 +644,7 @@ function tabulaInstall(ui, send, cleanups) {
   const closeAddTeams = () => { if (addTeams) addTeams.hidden = true }
   const closeAddJudges = () => { if (addJudges) addJudges.hidden = true }
   const closeStartModal = () => { if (startModal) startModal.hidden = true }
+  const closeHistoryModal = () => { if (histModal) histModal.hidden = true }
   const closeRename = () => { if (renameModal) renameModal.hidden = true }
   const closeAff = () => { if (affModal) affModal.hidden = true }
   const closeSheets = () => {
@@ -635,6 +652,7 @@ function tabulaInstall(ui, send, cleanups) {
     closeAddTeams()
     closeAddJudges()
     closeStartModal()
+    closeHistoryModal()
     closeRename()
     closeAff()
   }
@@ -836,6 +854,89 @@ function tabulaInstall(ui, send, cleanups) {
       return false
     }
   }
+  const formatMMDD = () => {
+    const d = new Date()
+    return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0')
+  }
+  const parseHistoryLines = (text) => {
+    const pairs = []
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      let line = raw.trim()
+      if (!line || line.startsWith('#') || line.startsWith('【') || line.startsWith('■')) continue
+      // Tabula format: "Room 1: サークルA2 (Aff) vs 一般B (Neg) | Judge: J"
+      const mTab = line.match(/(?:Room\s*\d+\s*:\s*)?(.+?)\s*\(Aff\)\s*vs\s*(.+?)\s*\(Neg\)/i)
+      if (mTab) {
+        const a = mTab[1].trim(), n = mTab[2].trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+        continue
+      }
+      if (line.includes('|')) line = line.split('|')[0].trim()
+      if (line.includes('\t')) {
+        const cols = line.split('\t')
+        const a = (cols[0] || '').trim(), n = (cols[1] || '').trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+        continue
+      }
+      const mVs = line.match(/^(.+?)\s+(?:vs\.?|v\.?|×|✕)\s+(.+)$/i)
+      if (mVs) {
+        const a = mVs[1].trim(), n = mVs[2].trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+        continue
+      }
+      if (line.includes(',')) {
+        const cols = line.split(',')
+        const a = (cols[0] || '').trim(), n = (cols[1] || '').trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+      }
+    }
+    return pairs.slice(0, 32)
+  }
+  const refreshHistoryModal = () => {
+    const pairs = parseHistoryLines(hiText ? hiText.value : '')
+    if (hiNote) hiNote.textContent = '抽出できた対戦: ' + pairs.length + '試合'
+    if (hiApply) {
+      hiApply.disabled = pairs.length === 0
+      hiApply.textContent = '履歴に追加（' + pairs.length + '試合）'
+    }
+    return pairs
+  }
+  const openHistoryModal = () => {
+    if (!histModal) return
+    closeSheets()
+    if (hiLabel) hiLabel.value = ''
+    if (hiText) hiText.value = ''
+    refreshHistoryModal()
+    histModal.hidden = false
+    if (hiText) hiText.focus()
+  }
+  const recordCurrentHistory = () => {
+    const state = readState()
+    if (!state || !state.teams || !state.match_count) {
+      flash('記録できる対戦がありません')
+      return
+    }
+    const pairs = []
+    for (let m = 0; m < state.match_count; m++) {
+      const a = state.teams[state.aff[m]]
+      const n = state.teams[state.neg[m]]
+      if (a && n && a.name && n.name && a.name !== n.name) {
+        pairs.push({ aff: a.name, neg: n.name })
+      }
+    }
+    if (!pairs.length) {
+      flash('記録できる対戦がありません')
+      return
+    }
+    const payload = { label: formatMMDD() + ' 記録', pairs }
+    if (!ui.tabulaAppendHistory(JSON.stringify(payload))) {
+      flash('履歴に記録できませんでした')
+      return
+    }
+    closeShare()
+    send()
+    persistNow()
+    flash('練習履歴に記録しました（' + pairs.length + '試合）')
+  }
   const openAddTeams = () => {
     const state = readState()
     if (!addTeams || !state) return
@@ -966,6 +1067,23 @@ function tabulaInstall(ui, send, cleanups) {
     persistNow()
     stripHash()
     flash('引き継ぎデータを読み込みました')
+  })
+  on('sh-record-history', recordCurrentHistory)
+  on('hi-cancel', closeHistoryModal)
+  if (hiText) hiText.addEventListener('input', refreshHistoryModal)
+  on('hi-apply', () => {
+    const pairs = refreshHistoryModal()
+    if (!pairs.length) return
+    const rawLbl = hiLabel ? hiLabel.value.trim() : ''
+    const label = rawLbl || (formatMMDD() + ' 貼付')
+    if (!ui.tabulaAppendHistory(JSON.stringify({ label, pairs }))) {
+      flash('履歴に追加できませんでした')
+      return
+    }
+    closeHistoryModal()
+    send()
+    persistNow()
+    flash('練習履歴に追加しました（' + pairs.length + '試合）')
   })
   on('sh-cancel', closeShare)
   on('at-cancel', closeAddTeams)
@@ -1114,6 +1232,7 @@ function tabulaInstall(ui, send, cleanups) {
       if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
       if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
       if (startModal && ev.currentTarget === startModal) closeStartModal()
+      if (histModal && ev.currentTarget === histModal) closeHistoryModal()
       if (renameModal && ev.currentTarget === renameModal) closeRename()
       if (affModal && ev.currentTarget === affModal) closeAff()
       if (handoffModal && ev.currentTarget === handoffModal) { closeHandoff(); stripHash() }
@@ -1122,12 +1241,12 @@ function tabulaInstall(ui, send, cleanups) {
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
   }
   const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
-  ;[atBox, atNew, ajBox, ajNew, stTeams, stJudges, rnName, naName].forEach(el => {
+  ;[atBox, atNew, ajBox, ajNew, stTeams, stJudges, hiLabel, hiText, rnName, naName].forEach(el => {
     if (!el) return
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
   })
-  ;[share, addTeams, addJudges, startModal, renameModal, affModal, handoffModal].forEach(node => {
+  ;[share, addTeams, addJudges, startModal, histModal, renameModal, affModal, handoffModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))
@@ -1145,6 +1264,8 @@ function tabulaInstall(ui, send, cleanups) {
     else if (action === 2) openAddTeams()
     else if (action === 3) openAddJudges()
     else if (action === 4) openStartModal()
+    else if (action === 5) openHistoryModal()
+    else if (action === 6) setTimeout(() => recordCurrentHistory(), 0)
     else if (action >= 100 && action < 200) openRename('team', action - 100)
     else if (action >= 200 && action < 300) openRename('judge', action - 200)
     else if (action >= 300 && action < 400) openNewAff('team', action - 300)
@@ -1176,8 +1297,8 @@ $html = @"
   #toast.undo { pointer-events:auto }
   #toast-undo { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:3px 8px; font:600 12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer; pointer-events:auto }
   #toast-undo[hidden] { display:none !important }
-  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #start-modal[hidden], #rename-modal[hidden], #aff-modal[hidden], #handoff-modal[hidden] { display:none !important }
-  #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal, #handoff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
+  #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #start-modal[hidden], #history-modal[hidden], #rename-modal[hidden], #aff-modal[hidden], #handoff-modal[hidden] { display:none !important }
+  #share-sheet, #add-teams, #add-judges, #start-modal, #history-modal, #rename-modal, #aff-modal, #handoff-modal { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
   .mm-back { position:absolute; inset:0; background:rgba(9,9,11,.72) }
   .mm-panel { position:relative; width:min(560px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; color:#F4F4F5 }
   .mm-panel h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
@@ -1227,7 +1348,7 @@ $html = @"
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
     #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
-    #share-sheet, #add-teams, #add-judges, #start-modal, #rename-modal, #aff-modal, #handoff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
+    #share-sheet, #add-teams, #add-judges, #start-modal, #history-modal, #rename-modal, #aff-modal, #handoff-modal { padding:12px 10px; align-items:flex-start; overflow-y:auto; -webkit-overflow-scrolling:touch }
     .mm-panel, .sh-panel { width:100%; max-height:calc(100dvh - 24px); }
     .mm-panel textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
@@ -1252,6 +1373,7 @@ $html = @"
         <button type="button" class="sh-quiet" id="sh-link-edit">運営引き継ぎリンクをコピー（編集可）</button>
       </div>
       <div class="sh-secondary">
+        <button type="button" class="sh-quiet" id="sh-record-history">今回の対戦を練習履歴に記録</button>
         <button type="button" class="sh-quiet" id="sh-csv">CSV で書き出し</button>
         <button type="button" class="sh-quiet" id="sh-json-save">バックアップ保存</button>
         <button type="button" class="sh-quiet" id="sh-json-load">バックアップ復元</button>
@@ -1334,6 +1456,22 @@ $html = @"
       <div class="mm-actions">
         <button type="button" class="mm-cancel" id="ho-cancel">キャンセル</button>
         <button type="button" class="mm-primary" id="ho-apply">読み込む</button>
+      </div>
+    </div>
+  </div>
+  <div id="history-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="hi-title">
+      <h2 id="hi-title">テキストから履歴を追加</h2>
+      <p class="mm-help">Tabulaの出力・チームA vs チームB・タブ/カンマ区切りの対戦行からチーム対戦履歴を抽出します。</p>
+      <label for="hi-label">ラベル（任意）</label>
+      <input id="hi-label" type="text" placeholder="例: 12/20 練習会" autocomplete="off">
+      <label for="hi-text">対戦テキスト</label>
+      <textarea id="hi-text" spellcheck="false" placeholder="Room 1: チームA (Aff) vs チームB (Neg) | Judge: J1&#10;チームC vs チームD"></textarea>
+      <p id="hi-note" class="mm-note">抽出できた対戦: 0試合</p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="hi-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="hi-apply" disabled>履歴に追加（0試合）</button>
       </div>
     </div>
   </div>

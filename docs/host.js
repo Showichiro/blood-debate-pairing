@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=36d6d8bd99'
-import { load, renderer } from './render.js?v=36d6d8bd99'
+import { openWindow } from './window.js?v=a400e057c8'
+import { load, renderer } from './render.js?v=a400e057c8'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=36d6d8bd99').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=a400e057c8').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1637,6 +1637,11 @@ function tabulaInstall(ui, send, cleanups) {
   const stJudges = document.getElementById('st-judges')
   const stNote = document.getElementById('st-note')
   const stApply = document.getElementById('st-apply')
+  const histModal = document.getElementById('history-modal')
+  const hiLabel = document.getElementById('hi-label')
+  const hiText = document.getElementById('hi-text')
+  const hiNote = document.getElementById('hi-note')
+  const hiApply = document.getElementById('hi-apply')
   const renameModal = document.getElementById('rename-modal')
   const affModal = document.getElementById('aff-modal')
   const atBox = document.getElementById('at-names')
@@ -1722,6 +1727,7 @@ function tabulaInstall(ui, send, cleanups) {
   const closeAddTeams = () => { if (addTeams) addTeams.hidden = true }
   const closeAddJudges = () => { if (addJudges) addJudges.hidden = true }
   const closeStartModal = () => { if (startModal) startModal.hidden = true }
+  const closeHistoryModal = () => { if (histModal) histModal.hidden = true }
   const closeRename = () => { if (renameModal) renameModal.hidden = true }
   const closeAff = () => { if (affModal) affModal.hidden = true }
   const closeSheets = () => {
@@ -1729,6 +1735,7 @@ function tabulaInstall(ui, send, cleanups) {
     closeAddTeams()
     closeAddJudges()
     closeStartModal()
+    closeHistoryModal()
     closeRename()
     closeAff()
   }
@@ -1930,6 +1937,89 @@ function tabulaInstall(ui, send, cleanups) {
       return false
     }
   }
+  const formatMMDD = () => {
+    const d = new Date()
+    return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0')
+  }
+  const parseHistoryLines = (text) => {
+    const pairs = []
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      let line = raw.trim()
+      if (!line || line.startsWith('#') || line.startsWith('【') || line.startsWith('■')) continue
+      // Tabula format: "Room 1: サークルA2 (Aff) vs 一般B (Neg) | Judge: J"
+      const mTab = line.match(/(?:Room\s*\d+\s*:\s*)?(.+?)\s*\(Aff\)\s*vs\s*(.+?)\s*\(Neg\)/i)
+      if (mTab) {
+        const a = mTab[1].trim(), n = mTab[2].trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+        continue
+      }
+      if (line.includes('|')) line = line.split('|')[0].trim()
+      if (line.includes('\t')) {
+        const cols = line.split('\t')
+        const a = (cols[0] || '').trim(), n = (cols[1] || '').trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+        continue
+      }
+      const mVs = line.match(/^(.+?)\s+(?:vs\.?|v\.?|×|✕)\s+(.+)$/i)
+      if (mVs) {
+        const a = mVs[1].trim(), n = mVs[2].trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+        continue
+      }
+      if (line.includes(',')) {
+        const cols = line.split(',')
+        const a = (cols[0] || '').trim(), n = (cols[1] || '').trim()
+        if (a && n && a !== n) pairs.push({ aff: a, neg: n })
+      }
+    }
+    return pairs.slice(0, 32)
+  }
+  const refreshHistoryModal = () => {
+    const pairs = parseHistoryLines(hiText ? hiText.value : '')
+    if (hiNote) hiNote.textContent = '抽出できた対戦: ' + pairs.length + '試合'
+    if (hiApply) {
+      hiApply.disabled = pairs.length === 0
+      hiApply.textContent = '履歴に追加（' + pairs.length + '試合）'
+    }
+    return pairs
+  }
+  const openHistoryModal = () => {
+    if (!histModal) return
+    closeSheets()
+    if (hiLabel) hiLabel.value = ''
+    if (hiText) hiText.value = ''
+    refreshHistoryModal()
+    histModal.hidden = false
+    if (hiText) hiText.focus()
+  }
+  const recordCurrentHistory = () => {
+    const state = readState()
+    if (!state || !state.teams || !state.match_count) {
+      flash('記録できる対戦がありません')
+      return
+    }
+    const pairs = []
+    for (let m = 0; m < state.match_count; m++) {
+      const a = state.teams[state.aff[m]]
+      const n = state.teams[state.neg[m]]
+      if (a && n && a.name && n.name && a.name !== n.name) {
+        pairs.push({ aff: a.name, neg: n.name })
+      }
+    }
+    if (!pairs.length) {
+      flash('記録できる対戦がありません')
+      return
+    }
+    const payload = { label: formatMMDD() + ' 記録', pairs }
+    if (!ui.tabulaAppendHistory(JSON.stringify(payload))) {
+      flash('履歴に記録できませんでした')
+      return
+    }
+    closeShare()
+    send()
+    persistNow()
+    flash('練習履歴に記録しました（' + pairs.length + '試合）')
+  }
   const openAddTeams = () => {
     const state = readState()
     if (!addTeams || !state) return
@@ -2060,6 +2150,23 @@ function tabulaInstall(ui, send, cleanups) {
     persistNow()
     stripHash()
     flash('引き継ぎデータを読み込みました')
+  })
+  on('sh-record-history', recordCurrentHistory)
+  on('hi-cancel', closeHistoryModal)
+  if (hiText) hiText.addEventListener('input', refreshHistoryModal)
+  on('hi-apply', () => {
+    const pairs = refreshHistoryModal()
+    if (!pairs.length) return
+    const rawLbl = hiLabel ? hiLabel.value.trim() : ''
+    const label = rawLbl || (formatMMDD() + ' 貼付')
+    if (!ui.tabulaAppendHistory(JSON.stringify({ label, pairs }))) {
+      flash('履歴に追加できませんでした')
+      return
+    }
+    closeHistoryModal()
+    send()
+    persistNow()
+    flash('練習履歴に追加しました（' + pairs.length + '試合）')
   })
   on('sh-cancel', closeShare)
   on('at-cancel', closeAddTeams)
@@ -2208,6 +2315,7 @@ function tabulaInstall(ui, send, cleanups) {
       if (addTeams && ev.currentTarget === addTeams) closeAddTeams()
       if (addJudges && ev.currentTarget === addJudges) closeAddJudges()
       if (startModal && ev.currentTarget === startModal) closeStartModal()
+      if (histModal && ev.currentTarget === histModal) closeHistoryModal()
       if (renameModal && ev.currentTarget === renameModal) closeRename()
       if (affModal && ev.currentTarget === affModal) closeAff()
       if (handoffModal && ev.currentTarget === handoffModal) { closeHandoff(); stripHash() }
@@ -2216,12 +2324,12 @@ function tabulaInstall(ui, send, cleanups) {
     if (t && !t.closest('input, textarea, button, label, a')) blurActive()
   }
   const onFieldBlur = () => { setTimeout(() => { try { window.scrollTo(0, 0) } catch {} }, 60) }
-  ;[atBox, atNew, ajBox, ajNew, stTeams, stJudges, rnName, naName].forEach(el => {
+  ;[atBox, atNew, ajBox, ajNew, stTeams, stJudges, hiLabel, hiText, rnName, naName].forEach(el => {
     if (!el) return
     el.addEventListener('blur', onFieldBlur)
     cleanups.push(() => el.removeEventListener('blur', onFieldBlur))
   })
-  ;[share, addTeams, addJudges, startModal, renameModal, affModal, handoffModal].forEach(node => {
+  ;[share, addTeams, addJudges, startModal, histModal, renameModal, affModal, handoffModal].forEach(node => {
     if (!node) return
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))
@@ -2239,6 +2347,8 @@ function tabulaInstall(ui, send, cleanups) {
     else if (action === 2) openAddTeams()
     else if (action === 3) openAddJudges()
     else if (action === 4) openStartModal()
+    else if (action === 5) openHistoryModal()
+    else if (action === 6) setTimeout(() => recordCurrentHistory(), 0)
     else if (action >= 100 && action < 200) openRename('team', action - 100)
     else if (action >= 200 && action < 300) openRename('judge', action - 200)
     else if (action >= 300 && action < 400) openNewAff('team', action - 300)

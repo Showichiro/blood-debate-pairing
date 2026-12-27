@@ -252,6 +252,16 @@ export async function openWindow(bytes, width, height, reduced) {
         return !!e.start_fresh_tournament(handle, planes.input.ptr, payload.length)
       })
     },
+    tabulaAppendHistory(text) {
+      if (typeof text !== 'string' || typeof e.append_history_session !== 'function') return false
+      const payload = encoder.encode(text)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.append_history_session(handle, planes.input.ptr, payload.length)
+      })
+    },
     tabulaPoll() {
       if (typeof e.poll_ui_action !== 'function') return 0
       return guard(() => e.poll_ui_action(handle) >>> 0)

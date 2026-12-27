@@ -9,6 +9,8 @@ const MAX_MATCHES: u64 = 32
 const MAX_NG: u64 = 16
 const MAX_AFF: u64 = 32
 const MAX_ROOMS: u64 = 6
+const MAX_HISTORY: u64 = 5
+const MAX_HIST_PAIRS: u64 = 32
 const CONSTRAINT_COUNT: u64 = 8
 const NAME_LIMIT: u64 = 120
 
@@ -177,6 +179,11 @@ pub enum Msg {
     AddNg,
     RemoveNg(u64),
     CycleConstraint(u64),
+    CycleHistoryMode,
+    ToggleHistorySession(u64),
+    DeleteHistorySession(u64),
+    RequestRecordHistory,
+    RequestPasteHistory,
     SetJudgesPerMatch(u8),
     SetMatchesPerTeam(u8),
     SetMaxRooms(u8),
@@ -259,6 +266,11 @@ pub struct Model {
     ng_active: [bool; 16] = DEFAULT_NG_ACTIVE
     // Constraint modes from "設定": 2=ハード, 1=ソフト, 0=無視
     constraints: [u8; 8] = [2, 2, 2, 2, 1, 2, 1, 1]
+    // Tournament-scoped practice match history (team-vs-team only, newest at index 0)
+    history_mode: u8 = 1
+    history: Vec<HistorySession> = []
+    // Precomputed 24x24 history penalty matrix (non-persisted cache, rebuilt outside optimize loop)
+    hist_mat: [i64; 576] = [0i64; 576]
 }
 
 fn next_rand(seed: u64) -> u64 {
@@ -553,6 +565,76 @@ fn round_window_label(min_r: u8, max_r: u8) -> str {
     "R${lo}〜R${hi}"
 }
 
+fn find_team_index(s: Model, name: str) -> u64 {
+    let target = std.text.trim(name)
+    if target.len() == 0 { return 999 }
+    let tc = s.team_count.to_u64()
+    let lim = if tc > MAX_TEAMS { MAX_TEAMS } else { tc }
+    for i in 0..lim {
+        if std.text.trim(s.team_names[i]) == target {
+            return i
+        }
+    }
+    999
+}
+
+fn history_rank_weight(rank: u64) -> i64 {
+    if rank == 0 { 220 }
+    else if rank == 1 { 120 }
+    else if rank == 2 { 60 }
+    else { 30 }
+}
+
+fn build_history_matrix(s: Model) -> [i64; 576] {
+    let mat: [i64; 576] = [0i64; 576]
+    if s.history_mode == 0 { return mat }
+    let mult: i64 = if s.history_mode == 2 { 20 } else { 1 }
+    let rank: u64 = 0
+    let hlen = s.history.len()
+    let hlim = if hlen > MAX_HISTORY { MAX_HISTORY } else { hlen }
+    for hi in 0..hlim {
+        if !s.history[hi].active { continue }
+        let base_w = history_rank_weight(rank) * mult
+        rank += 1
+        let plen = s.history[hi].pairs.len()
+        for pi in 0..plen {
+            let ia = find_team_index(s, s.history[hi].pairs[pi].aff)
+            let in_t = find_team_index(s, s.history[hi].pairs[pi].neg)
+            if ia < MAX_TEAMS && in_t < MAX_TEAMS && ia != in_t {
+                mat[ia * MAX_TEAMS + in_t] += base_w + (20 * mult)
+                mat[in_t * MAX_TEAMS + ia] += base_w
+            }
+        }
+    }
+    mat
+}
+
+fn rebuild_history_matrix(mut s: Model) {
+    s.hist_mat = build_history_matrix(s)
+}
+
+fn hist_pair_cost(s: Model, a: u8, n: u8) -> i64 {
+    if s.history_mode == 0 { return 0 }
+    let ia = a.to_u64()
+    let in_t = n.to_u64()
+    if ia >= MAX_TEAMS || in_t >= MAX_TEAMS { return 0 }
+    s.hist_mat[ia * MAX_TEAMS + in_t]
+}
+
+fn count_history_matched(s: Model, idx: u64) -> u64 {
+    if idx >= s.history.len() { return 0 }
+    let c: u64 = 0
+    let plen = s.history[idx].pairs.len()
+    for i in 0..plen {
+        let ia = find_team_index(s, s.history[idx].pairs[i].aff)
+        let in_t = find_team_index(s, s.history[idx].pairs[i].neg)
+        if ia < MAX_TEAMS && in_t < MAX_TEAMS && ia != in_t {
+            c += 1
+        }
+    }
+    c
+}
+
 /// 1 試合あたりの違反・ソフトペナルティを計算する。
 fn match_penalty(s: Model, m: u64) -> i64 {
     let p: i64 = 0
@@ -561,6 +643,8 @@ fn match_penalty(s: Model, m: u64) -> i64 {
     let r = match_round(s, m)
     let jp = s.judges_per_match
     let mc = active_match_count(s)
+
+    p += hist_pair_cost(s, a, n)
 
     if (!s.team_active[a.to_u64()] || !s.team_active[n.to_u64()]) && s.constraints[0] > 0 {
         p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
@@ -709,6 +793,7 @@ fn match_issue_for_mode(s: Model, m: u64, target_mode: u8) -> u8 {
             }
         }
     }
+    if s.history_mode == target_mode && hist_pair_cost(s, a, n) > 0 { return 8 }
     0
 }
 
@@ -728,6 +813,7 @@ fn violation_label(code: u8) -> str {
     else if code == 4 { "同門" }
     else if code == 5 { "再戦" }
     else if code == 6 { "同側J" }
+    else if code == 8 { "履歴" }
     else { "不参加" }
 }
 
@@ -848,6 +934,7 @@ fn restore_pairs(mut s: Model, p: PairSnap) {
 /// 制約考慮型ラウンド初期化 + マルチリスタート近傍探索（焼きなまし付き）でロック外の枠を最適化する。
 /// 内ループは数値配列だけを読み、名前文字列はコピーしない。
 fn optimize(mut s: Model) {
+    rebuild_history_matrix(mut s)
     let active_teams: [u8; 24] = [0u8; 24]
     let tc: u64 = 0
     for i in 0..s.team_count.to_u64() {
@@ -2851,6 +2938,90 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 }
             }
         }
+        slate_divider(mut v, "cd_hist")
+        let hmt = constraint_mode_tone(s.history_mode)
+        if compact {
+            if s.show_advanced {
+                v.col("cr_hist", ui.Box { gap: 4.0, style: pad }) { mut v =>
+                    v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                    v.row("crb_hist", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                        v.text_box("cp_hist", "重み: 220", .Fixed { pt: 150.0 }, .Hug, muted_l)
+                        v.space()
+                        fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 88.0, hmt, false, .CycleHistoryMode)
+                    }
+                }
+            } else {
+                v.row("cr_hist", ui.Box { gap: 6.0, style: pad, align: .Center }) { mut v =>
+                    v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fixed { pt: 224.0 }, .Hug, cell_st)
+                    v.space()
+                    fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 76.0, hmt, false, .CycleHistoryMode)
+                }
+            }
+        } else {
+            v.row("cr_hist", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+                v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fixed { pt: 420.0 }, .Hug, cell_st)
+                v.space()
+                if s.show_advanced {
+                    v.text_box("cp_hist", "p:220", .Fixed { pt: 110.0 }, .Hug, muted_r)
+                }
+                fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 100.0, hmt, false, .CycleHistoryMode)
+            }
+        }
+    }
+
+    // Tournament-scoped Practice Match History (team-vs-team, up to 5 sessions)
+    if compact {
+        v.col("hist-hdr", ui.Box { gap: 6.0 }) { mut v =>
+            v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fill, .Hug, sec_st)
+            v.row("hist-btns", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                fixed_btn(mut v, "hist-rec", "今回の対戦を記録", 142.0, .Secondary, s.match_count == 0, .RequestRecordHistory)
+                fixed_btn(mut v, "hist-paste", "テキスト貼付", 112.0, .Secondary, false, .RequestPasteHistory)
+            }
+        }
+    } else {
+        v.row("hist-hdr", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+            v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fixed { pt: 280.0 }, .Hug, sec_st)
+            v.space()
+            fixed_btn(mut v, "hist-rec", "今回の対戦を記録", 148.0, .Secondary, s.match_count == 0, .RequestRecordHistory)
+            fixed_btn(mut v, "hist-paste", "テキスト貼付", 116.0, .Secondary, false, .RequestPasteHistory)
+        }
+    }
+    v.col("hist-card", ui.Box { style: card }) { mut v =>
+        let hlen = s.history.len()
+        if hlen == 0 {
+            v.row("hist-empty", ui.Box { style: pad }) { mut v =>
+                v.text_box("hist-empty-t", "履歴はまだありません（記録すると次回から直近と同じ組を避けて組みます）", .Fill, .Hug, muted_l)
+            }
+        } else {
+            for hi in 0..hlen {
+                if hi > 0 { slate_divider(mut v, "hd${hi}") }
+                let h_lbl = s.history[hi].label.clone()
+                let h_cnt = s.history[hi].pairs.len()
+                let h_match = count_history_matched(s, hi)
+                let h_on = s.history[hi].active
+                let h_tone: BtnTone = if h_on { .Active } else { .Muted }
+                let h_txt = if h_on { "反映中" } else { "OFF" }
+                if compact {
+                    v.col("hr${hi}", ui.Box { gap: 4.0, style: pad }) { mut v =>
+                        v.row("hr1_${hi}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+                            v.text_box("hl${hi}", h_lbl, .Fixed { pt: 168.0 }, .Hug, cell_st)
+                            v.space()
+                            fixed_btn_h(mut v, "ht${hi}", h_txt, 64.0, 24.0, 11.0, h_tone, false, .ToggleHistorySession(hi))
+                            fixed_btn_h(mut v, "hx${hi}", "削除", 54.0, 24.0, 11.0, .Danger, false, .DeleteHistorySession(hi))
+                        }
+                        v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fill, .Hug, muted_l)
+                    }
+                } else {
+                    v.row("hr${hi}", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+                        v.text_box("hl${hi}", h_lbl, .Fixed { pt: 210.0 }, .Hug, cell_st)
+                        v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fixed { pt: 160.0 }, .Hug, muted_l)
+                        v.space()
+                        fixed_btn_h(mut v, "ht${hi}", h_txt, 76.0, 25.0, 11.5, h_tone, false, .ToggleHistorySession(hi))
+                        fixed_btn_h(mut v, "hx${hi}", "削除", 64.0, 25.0, 11.5, .Danger, false, .DeleteHistorySession(hi))
+                    }
+                }
+            }
+        }
     }
 
     // Progressive Disclosure Toggle
@@ -3321,6 +3492,31 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             let cur = s.constraints[ci]
             s.constraints[ci] = if cur == 0 { 2 } else { cur - 1 }
         }
+        .CycleHistoryMode => {
+            let cur = s.history_mode
+            s.history_mode = if cur == 0 { 2 } else { cur - 1 }
+            rebuild_history_matrix(mut s)
+        }
+        .ToggleHistorySession(idx) => {
+            if idx < s.history.len() {
+                s.history[idx].active = !s.history[idx].active
+                rebuild_history_matrix(mut s)
+            }
+        }
+        .DeleteHistorySession(idx) => {
+            if idx < s.history.len() {
+                let next: Vec<HistorySession> = []
+                for i in 0..s.history.len() {
+                    if i != idx {
+                        next.push(s.history[i].clone())
+                    }
+                }
+                s.history = next
+                rebuild_history_matrix(mut s)
+            }
+        }
+        .RequestRecordHistory => queue_ui(mut s, 6)
+        .RequestPasteHistory => queue_ui(mut s, 5)
         .SetJudgesPerMatch(n) => {
             s.judges_per_match = n
             s.picker_open = false
@@ -3413,6 +3609,25 @@ struct JudgeRec {
 }
 
 @derive(std.Json)
+struct HistoryPair {
+    aff: str
+    neg: str
+}
+
+@derive(std.Json)
+struct HistorySession {
+    label: str
+    active: bool
+    pairs: Vec<HistoryPair>
+}
+
+@derive(std.Json)
+struct HistoryIn {
+    label: str
+    pairs: Vec<HistoryPair>
+}
+
+@derive(std.Json)
 struct PersistV2 {
     tab: u8
     viewer_mode: bool
@@ -3437,6 +3652,8 @@ struct PersistV2 {
     judges: Vec<JudgeRec>
     is_sample: bool = true
     has_generated: bool = false
+    history_mode: u8 = 1
+    history: Vec<HistorySession> = []
 }
 
 @derive(std.Json)
@@ -3530,6 +3747,36 @@ fn model_to_persist(s: Model) -> PersistV2 {
         judges: judges_to_vec(s)
         is_sample: s.is_sample
         has_generated: s.has_generated
+        history_mode: s.history_mode
+        history: clone_history(s.history)
+    }
+}
+
+fn clone_history_pairs(src: Vec<HistoryPair>) -> Vec<HistoryPair> {
+    let out: Vec<HistoryPair> = []
+    let lim = if src.len() > MAX_HIST_PAIRS { MAX_HIST_PAIRS } else { src.len() }
+    for i in 0..lim {
+        out.push(HistoryPair { aff: src[i].aff.clone(), neg: src[i].neg.clone() })
+    }
+    out
+}
+
+fn clone_history(src: Vec<HistorySession>) -> Vec<HistorySession> {
+    let out: Vec<HistorySession> = []
+    let lim = if src.len() > MAX_HISTORY { MAX_HISTORY } else { src.len() }
+    for i in 0..lim {
+        out.push(HistorySession {
+            label: src[i].label.clone()
+            active: src[i].active
+            pairs: clone_history_pairs(src[i].pairs)
+        })
+    }
+    out
+}
+
+fn decode_history_in(data: [u8]) -> Option<HistoryIn> {
+    try { .Some(std.json.decode_bytes<HistoryIn>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
     }
 }
 
@@ -3767,6 +4014,9 @@ fn apply_v2(mut s: Model, p: PersistV2) -> bool {
     if s.viewer_round > round_count(s) { s.viewer_round = 0 }
     if tc == 0 || s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
     if jc == 0 || s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
+    s.history_mode = if p.history_mode > 2 { 1 } else { p.history_mode }
+    s.history = clone_history(p.history)
+    rebuild_history_matrix(mut s)
     select_boot_tab(mut s)
     true
 }
@@ -3858,6 +4108,39 @@ pub fn import_master_json(mut s: Model, data: [u8]) -> bool {
     s.master_menu = 0
     if tc == 0 || s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
     if jc == 0 || s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
+    rebuild_history_matrix(mut s)
+    true
+}
+
+pub fn append_history_session_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_history_in(data) else { return false }
+    let pairs: Vec<HistoryPair> = []
+    let plen = p.pairs.len()
+    for i in 0..plen {
+        if pairs.len() >= MAX_HIST_PAIRS { break }
+        let a = clip_name(p.pairs[i].aff)
+        let n = clip_name(p.pairs[i].neg)
+        if a.len() > 0 && n.len() > 0 && a != n {
+            pairs.push(HistoryPair { aff: a, neg: n })
+        }
+    }
+    if pairs.len() == 0 { return false }
+    let lbl = clip_name(p.label)
+    let final_lbl = if lbl.len() == 0 { "記録".clone() } else { lbl }
+    let next: Vec<HistorySession> = []
+    next.push(HistorySession { label: final_lbl, active: true, pairs: pairs })
+    let keep = if s.history.len() >= MAX_HISTORY { MAX_HISTORY - 1 } else { s.history.len() }
+    for i in 0..keep {
+        next.push(HistorySession {
+            label: s.history[i].label.clone()
+            active: s.history[i].active
+            pairs: clone_history_pairs(s.history[i].pairs)
+        })
+    }
+    s.history = next
+    leave_sample(mut s)
+    rebuild_history_matrix(mut s)
     true
 }
 
@@ -3883,6 +4166,8 @@ pub fn start_fresh_tournament_json(mut s: Model, data: [u8]) -> bool {
     s.viewer_judge = 0
     s.master_menu = 0
     s.ng_count = 0
+    s.history = []
+    s.hist_mat = [0i64; 576]
     for i in 0..MAX_NG {
         s.ng_judge[i] = 0
         s.ng_team[i] = 0

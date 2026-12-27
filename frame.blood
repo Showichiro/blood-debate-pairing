@@ -232,6 +232,16 @@ pub fn start_fresh_tournament(handle: u64, data: [u8]) -> bool {
     ok
 }
 
+@export("append_history_session")
+pub fn append_history_session(handle: u64, data: [u8]) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = data.len()
+    let ok = append_history_session_json(mut s.model, data[0u64..len])
+    if ok { s.surface.win.invalidate() }
+    ok
+}
+
 @export("hard_violation_count")
 pub fn hard_violation_count_export(handle: u64) -> u32 {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
