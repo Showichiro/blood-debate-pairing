@@ -204,6 +204,22 @@ pub fn set_viewer_locked(handle: u64, locked: bool) -> bool {
     true
 }
 
+@export("set_theme")
+pub fn set_theme(handle: u64, is_dark: bool) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    apply_theme(mut s.model, is_dark)
+    s.surface.win.invalidate()
+    true
+}
+
+@export("get_theme")
+pub fn get_theme(handle: u64) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    if s.model.is_dark { 1u32 } else { 0u32 }
+}
+
 @export("export_master_tsv")
 pub fn export_master_tsv(handle: u64, mut out: [u8]) -> u32 {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }

@@ -4,7 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tabula — ディベート対戦表</title>
 <meta name="description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、ディベート対戦表の作成から配布までワンストップで完結。">
-<meta name="theme-color" content="#09090b">
+<meta name="theme-color" content="#F7F7F5" id="meta-theme-color">
+<script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#F7F7F5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tabula">
@@ -25,9 +26,9 @@
 <meta name="twitter:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
 <meta name="twitter:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png">
 <style>
-  /* === Unified HIG Design System Tokens (4px base, M3 Window Size Classes, WCAG AA) === */
+  /* === Unified HIG Design System Tokens (4px base, M3 Window Size Classes, WCAG AA/AAA) === */
   :root {
-    color-scheme: dark;
+    color-scheme: light;
     /* Strict 4px spacing scale (2px optical-only) */
     --space-0: 0;
     --space-0-5: 0.125rem; /* 2px optical-only */
@@ -57,33 +58,59 @@
     --text-callout: 0.8125rem;  /* 13px */
     --text-caption: 0.75rem;    /* 12px min */
 
-    /* Calm Minimal Monochrome Palette (WCAG AA >=4.5:1 text / >=3:1 UI borders) */
-    --bg-page: #09090B;
-    --bg-root: #0E0E10;
-    --bg-rail: #111114;
-    --bg-surface: #141417;
-    --bg-btn: #18181D;
-    --bg-hover: #202027;
-    --bg-active: #262630;
-    --border-subtle: #2C2C34;
-    --border-control: #62626E;
-    --border-active: #8A8A98;
-    --text-main: #F4F4F5;
-    --text-sec: #B4B4BE;
-    --text-muted: #9A9AA6;
-    --cta-bg: #F4F4F5;
-    --cta-hover: #FFFFFF;
-    --cta-fg: #09090B;
-    --danger-bg: #221315;
-    --danger-fg: #F87171;
-    --danger-border: #9E3E44;
-    --focus-ring: #F4F4F5;
+    /* Option 1: Warm Paper Light (Default) */
+    --bg-page: #F7F7F5;
+    --bg-root: #F7F7F5;
+    --bg-rail: #FFFFFF;
+    --bg-surface: #FAFAF8;
+    --bg-btn: #FFFFFF;
+    --bg-hover: #F4F4F5;
+    --bg-active: #EFEFEB;
+    --border-subtle: #ECECE7;
+    --border-control: #D4D4D8;
+    --border-active: #A1A1AA;
+    --text-main: #111113;
+    --text-sec: #52525B;
+    --text-muted: #63636E;
+    --cta-bg: #111113;
+    --cta-hover: #27272A;
+    --cta-fg: #FFFFFF;
+    --danger-bg: #FEE2E2;
+    --danger-fg: #B91C1C;
+    --danger-border: #FCA5A5;
+    --focus-ring: #111113;
+    --backdrop: rgba(17, 17, 19, .38);
 
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
     color: var(--text-main);
     background: var(--bg-page);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    /* Option 3: High-Contrast Dark */
+    --bg-page: #0B0B0E;
+    --bg-root: #0B0B0E;
+    --bg-rail: #16161B;
+    --bg-surface: #1D1D24;
+    --bg-btn: #1D1D24;
+    --bg-hover: #282832;
+    --bg-active: #2A2A34;
+    --border-subtle: #2C2C35;
+    --border-control: #525260;
+    --border-active: #8A8A98;
+    --text-main: #FAFAFA;
+    --text-sec: #B4B4BE;
+    --text-muted: #A1A1AE;
+    --cta-bg: #FAFAFA;
+    --cta-hover: #FFFFFF;
+    --cta-fg: #09090B;
+    --danger-bg: #3B181B;
+    --danger-fg: #FCA5A5;
+    --danger-border: #B94A4E;
+    --focus-ring: #FAFAFA;
+    --backdrop: rgba(9, 9, 11, .76);
   }
   * { box-sizing: border-box }
   body {
@@ -178,7 +205,7 @@
     justify-content: center;
     padding: var(--space-4);
   }
-  .mm-back { position: absolute; inset: 0; background: rgba(9, 9, 11, .76) }
+  .mm-back { position: absolute; inset: 0; background: var(--backdrop) }
   .mm-panel {
     position: relative;
     width: min(560px, 100%);
@@ -570,5 +597,5 @@
   </div>
   <p id="error" role="alert" hidden></p>
 </main>
-<script type="module" src="host.js?v=d179037e6e"></script>
+<script type="module" src="host.js?v=f1f7868483"></script>
 </html>

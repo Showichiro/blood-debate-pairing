@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=d179037e6e'
-import { load, renderer } from './render.js?v=d179037e6e'
+import { openWindow } from './window.js?v=f1f7868483'
+import { load, renderer } from './render.js?v=f1f7868483'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=d179037e6e').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=f1f7868483').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1349,6 +1349,20 @@ if (typeof document !== 'undefined' && document.getElementById('surface')) {
 }
 
 function tabulaInstall(ui, send, cleanups) {
+  const THEME_KEY = 'tabula_theme'
+  const applyHostTheme = (isDark, persist) => {
+    const mode = isDark ? 'dark' : 'light'
+    document.documentElement.dataset.theme = mode
+    const meta = document.getElementById('meta-theme-color') || document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', isDark ? '#0B0B0E' : '#F7F7F5')
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, mode) } catch {}
+    }
+  }
+  let initialDark = false
+  try { initialDark = localStorage.getItem(THEME_KEY) === 'dark' } catch {}
+  applyHostTheme(initialDark, false)
+  if (typeof ui.tabulaSetTheme === 'function') ui.tabulaSetTheme(initialDark)
   const toastEl = document.getElementById('toast')
   const toastText = document.getElementById('toast-text')
   const undoBtn = document.getElementById('toast-undo')
@@ -2364,6 +2378,8 @@ function tabulaInstall(ui, send, cleanups) {
     else if (action === 4) openStartModal()
     else if (action === 5) openHistoryModal()
     else if (action === 6) setTimeout(() => recordCurrentHistory(), 0)
+    else if (action === 7) applyHostTheme(false, true)
+    else if (action === 8) applyHostTheme(true, true)
     else if (action >= 100 && action < 200) openRename('team', action - 100)
     else if (action >= 200 && action < 300) openRename('judge', action - 200)
     else if (action >= 300 && action < 400) openNewAff('team', action - 300)

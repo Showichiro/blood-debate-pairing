@@ -232,6 +232,14 @@ export async function openWindow(bytes, width, height, reduced) {
       if (typeof e.set_viewer_locked !== 'function') return false
       return guard(() => !!e.set_viewer_locked(handle, locked ? 1 : 0))
     },
+    tabulaSetTheme(isDark) {
+      if (typeof e.set_theme !== 'function') return false
+      return guard(() => !!e.set_theme(handle, isDark ? 1 : 0))
+    },
+    tabulaGetTheme() {
+      if (typeof e.get_theme !== 'function') return 0
+      return guard(() => e.get_theme(handle) >>> 0)
+    },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false
       const payload = encoder.encode(text)

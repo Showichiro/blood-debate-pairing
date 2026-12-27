@@ -39,12 +39,13 @@ $pkgPhase32 = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surfa
 $pkgPrevPoll = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action"] }'
 $pkgPrevStart = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament"] }'
 $pkgPrevLock = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked"] }'
-$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked", "append_history_session"] }'
-$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll, $pkgPrevStart, $pkgPrevLock) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
+$pkgPrevHist = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked", "append_history_session"] }'
+$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action", "start_fresh_tournament", "set_viewer_locked", "append_history_session", "set_theme", "get_theme"] }'
+$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32, $pkgPrevPoll, $pkgPrevStart, $pkgPrevLock, $pkgPrevHist) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
 if ($pkgPrev) {
     $utf8Early = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgPrev, $pkgNew), $utf8Early)
-} elseif (-not $pkgText.Contains('"append_history_session"')) {
+} elseif (-not $pkgText.Contains('"set_theme"')) {
     throw "preview package.blood FFI symbol list is not in a recognized form"
 }
 
@@ -203,6 +204,14 @@ $winJs = Patch-Text $winJs `
       if (typeof e.set_viewer_locked !== 'function') return false
       return guard(() => !!e.set_viewer_locked(handle, locked ? 1 : 0))
     },
+    tabulaSetTheme(isDark) {
+      if (typeof e.set_theme !== 'function') return false
+      return guard(() => !!e.set_theme(handle, isDark ? 1 : 0))
+    },
+    tabulaGetTheme() {
+      if (typeof e.get_theme !== 'function') return 0
+      return guard(() => e.get_theme(handle) >>> 0)
+    },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false
       const payload = encoder.encode(text)
@@ -275,6 +284,20 @@ $hostJs = Patch-Text $hostJs `
 
 $tabulaJs = @'
 function tabulaInstall(ui, send, cleanups) {
+  const THEME_KEY = 'tabula_theme'
+  const applyHostTheme = (isDark, persist) => {
+    const mode = isDark ? 'dark' : 'light'
+    document.documentElement.dataset.theme = mode
+    const meta = document.getElementById('meta-theme-color') || document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', isDark ? '#0B0B0E' : '#F7F7F5')
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, mode) } catch {}
+    }
+  }
+  let initialDark = false
+  try { initialDark = localStorage.getItem(THEME_KEY) === 'dark' } catch {}
+  applyHostTheme(initialDark, false)
+  if (typeof ui.tabulaSetTheme === 'function') ui.tabulaSetTheme(initialDark)
   const toastEl = document.getElementById('toast')
   const toastText = document.getElementById('toast-text')
   const undoBtn = document.getElementById('toast-undo')
@@ -1290,6 +1313,8 @@ function tabulaInstall(ui, send, cleanups) {
     else if (action === 4) openStartModal()
     else if (action === 5) openHistoryModal()
     else if (action === 6) setTimeout(() => recordCurrentHistory(), 0)
+    else if (action === 7) applyHostTheme(false, true)
+    else if (action === 8) applyHostTheme(true, true)
     else if (action >= 100 && action < 200) openRename('team', action - 100)
     else if (action >= 200 && action < 300) openRename('judge', action - 200)
     else if (action >= 300 && action < 400) openNewAff('team', action - 300)
@@ -1310,7 +1335,8 @@ $html = @"
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tabula — ディベート対戦表</title>
 <meta name="description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、ディベート対戦表の作成から配布までワンストップで完結。">
-<meta name="theme-color" content="#09090b">
+<meta name="theme-color" content="#F7F7F5" id="meta-theme-color">
+<script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#F7F7F5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tabula">
@@ -1331,9 +1357,9 @@ $html = @"
 <meta name="twitter:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
 <meta name="twitter:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png">
 <style>
-  /* === Unified HIG Design System Tokens (4px base, M3 Window Size Classes, WCAG AA) === */
+  /* === Unified HIG Design System Tokens (4px base, M3 Window Size Classes, WCAG AA/AAA) === */
   :root {
-    color-scheme: dark;
+    color-scheme: light;
     /* Strict 4px spacing scale (2px optical-only) */
     --space-0: 0;
     --space-0-5: 0.125rem; /* 2px optical-only */
@@ -1363,33 +1389,59 @@ $html = @"
     --text-callout: 0.8125rem;  /* 13px */
     --text-caption: 0.75rem;    /* 12px min */
 
-    /* Calm Minimal Monochrome Palette (WCAG AA >=4.5:1 text / >=3:1 UI borders) */
-    --bg-page: #09090B;
-    --bg-root: #0E0E10;
-    --bg-rail: #111114;
-    --bg-surface: #141417;
-    --bg-btn: #18181D;
-    --bg-hover: #202027;
-    --bg-active: #262630;
-    --border-subtle: #2C2C34;
-    --border-control: #62626E;
-    --border-active: #8A8A98;
-    --text-main: #F4F4F5;
-    --text-sec: #B4B4BE;
-    --text-muted: #9A9AA6;
-    --cta-bg: #F4F4F5;
-    --cta-hover: #FFFFFF;
-    --cta-fg: #09090B;
-    --danger-bg: #221315;
-    --danger-fg: #F87171;
-    --danger-border: #9E3E44;
-    --focus-ring: #F4F4F5;
+    /* Option 1: Warm Paper Light (Default) */
+    --bg-page: #F7F7F5;
+    --bg-root: #F7F7F5;
+    --bg-rail: #FFFFFF;
+    --bg-surface: #FAFAF8;
+    --bg-btn: #FFFFFF;
+    --bg-hover: #F4F4F5;
+    --bg-active: #EFEFEB;
+    --border-subtle: #ECECE7;
+    --border-control: #D4D4D8;
+    --border-active: #A1A1AA;
+    --text-main: #111113;
+    --text-sec: #52525B;
+    --text-muted: #63636E;
+    --cta-bg: #111113;
+    --cta-hover: #27272A;
+    --cta-fg: #FFFFFF;
+    --danger-bg: #FEE2E2;
+    --danger-fg: #B91C1C;
+    --danger-border: #FCA5A5;
+    --focus-ring: #111113;
+    --backdrop: rgba(17, 17, 19, .38);
 
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
     color: var(--text-main);
     background: var(--bg-page);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    /* Option 3: High-Contrast Dark */
+    --bg-page: #0B0B0E;
+    --bg-root: #0B0B0E;
+    --bg-rail: #16161B;
+    --bg-surface: #1D1D24;
+    --bg-btn: #1D1D24;
+    --bg-hover: #282832;
+    --bg-active: #2A2A34;
+    --border-subtle: #2C2C35;
+    --border-control: #525260;
+    --border-active: #8A8A98;
+    --text-main: #FAFAFA;
+    --text-sec: #B4B4BE;
+    --text-muted: #A1A1AE;
+    --cta-bg: #FAFAFA;
+    --cta-hover: #FFFFFF;
+    --cta-fg: #09090B;
+    --danger-bg: #3B181B;
+    --danger-fg: #FCA5A5;
+    --danger-border: #B94A4E;
+    --focus-ring: #FAFAFA;
+    --backdrop: rgba(9, 9, 11, .76);
   }
   * { box-sizing: border-box }
   body {
@@ -1484,7 +1536,7 @@ $html = @"
     justify-content: center;
     padding: var(--space-4);
   }
-  .mm-back { position: absolute; inset: 0; background: rgba(9, 9, 11, .76) }
+  .mm-back { position: absolute; inset: 0; background: var(--backdrop) }
   .mm-panel {
     position: relative;
     width: min(560px, 100%);
