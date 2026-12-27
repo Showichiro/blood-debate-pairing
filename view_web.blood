@@ -2109,12 +2109,9 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     if compact {
         v.row("sched-bar", ui.Box { gap: 6.0, align: .Center }) { mut v =>
             fixed_btn(mut v, "btn-gen", "自動生成", 104.0, .Primary, false, .AutoGenerate)
-            fixed_btn(mut v, "btn-reset", "サンプル復元", 108.0, .Quiet, false, .ResetSample)
+            fixed_btn(mut v, "btn-rebuild", "枠を再作成", 108.0, .Secondary, false, .RebuildSlots)
             v.space()
             v.text_box("sched-sum", summary_txt, .Fixed { pt: 108.0 }, .Hug, summary_st)
-        }
-        v.row("sched-rebuild", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-            fixed_btn(mut v, "btn-rebuild", "対戦枠を再作成", 148.0, .Secondary, false, .RebuildSlots)
         }
         v.text_box("sched-hint", "枠をタップしてプルダウン選択・固定枠は自動生成で維持", .Fill, .Hug, muted_st)
 
@@ -2218,7 +2215,6 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
 
     v.row("sched-bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         fixed_btn(mut v, "btn-gen", "自動生成（最適化）", 176.0, .Primary, false, .AutoGenerate)
-        fixed_btn(mut v, "btn-reset", "サンプル復元", 132.0, .Quiet, false, .ResetSample)
         fixed_btn(mut v, "btn-rebuild", "対戦枠を再作成", 148.0, .Secondary, false, .RebuildSlots)
         v.space()
         v.text_box("sched-sum", summary_txt, .Fixed { pt: 168.0 }, .Hug, summary_st)
