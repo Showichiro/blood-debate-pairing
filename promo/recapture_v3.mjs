@@ -94,8 +94,10 @@ try {
   await page.waitForSelector('#start-modal', { state: 'hidden' });
   await page.waitForTimeout(500);
 
-  // Click 対戦表を作成する → directly from マスタ
-  await page.getByRole('button', { name: '対戦表を作成する →', exact: true }).click({ force: true });
+  // Switch to 対戦表 tab and click 対戦表を自動生成する (safe regardless of マスタ scroll height)
+  await page.getByRole('button', { name: '対戦表', exact: true }).click({ force: true });
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: '対戦表を自動生成する', exact: true }).click({ force: true });
   await page.waitForTimeout(900);
 
   // Wait for any toast like 保存済み to fade out so schedule screenshot is ultra clean

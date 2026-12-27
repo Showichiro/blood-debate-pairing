@@ -27,23 +27,24 @@ const imgs = {
   v04: loadDataUri('v3_04_viewer_own.png'),
 };
 
-// Stage width = 960px => 390px capture fills full width (~2.4615x zoom!)
-const STAGE_W = 960;
-const SCALE = STAGE_W / 390; // 2.461538
-const IMG_H = STAGE_W * (844 / 390); // 2077.54px
-
-// Clean, zero-clipping crop geometry (in original 390x844 CSS coordinates):
-// v01 (start modal):       y = 12..444  => h = 432  => 1063px (hugs modal, hides dimmed sample behind!)
-// v02 (own schedule):      y = 0..428   => h = 428  => 1054px (Header + Tabs + Toolbar + complete Round 1)
-// v03 (own share sheet):   y = 12..442  => h = 430  => 1058px (Top 共有・出力 + preview + copy + view link)
-// v04 (own locked viewer): y = 0..404   => h = 404  => 995px  (Header 閲覧専用 + Tabs + Filters + complete Round 1)
-const SHOT_H = {
-  tacit: 1180,
-  v01: Math.round(432 * SCALE), // 1063 (hugs modal cleanly)
-  v02: Math.round(396 * SCALE), // 975  (Header + Tabs + Toolbar + complete Round 1, no Round 2 peek!)
-  v03: Math.round(430 * SCALE), // 1058 (Top 共有・出力 + preview + copy + view link)
-  v04: Math.round(358 * SCALE), // 881  (Header 閲覧専用 + Tabs + Filters + complete Round 1, no Round 2 peek!)
+// Exact measured HIG (d8b9206) crop geometry in 390x844 CSS coordinates:
+// - tacit: 880 x 1180 (centered at x=100, y=392)
+// - v01 (start modal):       y=16..574  (h=558) @ W=880 (S=2.25641) => 880 x 1259 (100% modal, 0% sample behind)
+// - v02 (own schedule):      y=0..840   (h=840) @ W=660 (S=1.69231) => 660 x 1422 (Header+Tabs+Toolbar+ALL 3 R1 matches!)
+// - v03 (own share sheet):   y=16..482  (h=466) @ W=880 (S=2.25641) => 880 x 1052 (Top 共有・出力 + preview + copy + view link)
+// - v04 (own locked viewer): y=0..576   (h=576) @ W=880 (S=2.25641) => 880 x 1300 (Header 閲覧専用 + Tabs + Filters + ALL 3 R1 rooms)
+const SHOTS = {
+  tacit: { w: 880, h: 1180, top: 392 },
+  v01:   { w: 880, h: Math.round(558 * (880 / 390)), top: 392, origY: 16 },
+  v02:   { w: 660, h: Math.round(840 * (660 / 390)), top: 372, origY: 0 },
+  v03:   { w: 880, h: Math.round(466 * (880 / 390)), top: 392, origY: 16 },
+  v04:   { w: 840, h: Math.round(628 * (840 / 390)), top: 388, origY: 0 },
 };
+
+const S_V01 = SHOTS.v01.w / 390;
+const S_V02 = SHOTS.v02.w / 390;
+const S_V03 = SHOTS.v03.w / 390;
+const S_V04 = SHOTS.v04.w / 390;
 
 const html = `<!doctype html>
 <html lang="ja">
@@ -76,11 +77,10 @@ const html = `<!doctype html>
   #emerald-glow {
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 940px 840px at 50% 50%, rgba(52,211,153,0.24), rgba(16,185,129,0.08) 46%, rgba(0,0,0,0) 76%);
+    background: radial-gradient(ellipse 940px 880px at 50% 54%, rgba(52,211,153,0.24), rgba(16,185,129,0.08) 46%, rgba(0,0,0,0) 76%);
     opacity: 0;
     pointer-events: none;
   }
-  /* Opening hook */
   #opening {
     position: absolute;
     inset: 0;
@@ -107,12 +107,11 @@ const html = `<!doctype html>
     letter-spacing: -0.02em;
     color: #F4F4F5;
   }
-  /* Safe-zone headline above macro UI stage */
   #headline-wrap {
     position: absolute;
     left: 48px;
     right: 48px;
-    top: 152px;
+    top: 148px;
     height: 196px;
     display: flex;
     flex-direction: column;
@@ -131,12 +130,11 @@ const html = `<!doctype html>
     text-shadow: 0 2px 24px rgba(0,0,0,0.45);
     white-space: pre-line;
   }
-  /* Macro UI Stage (width 960, height fitted cleanly per shot!) */
   #macro-wrap {
     position: absolute;
-    left: 60px;
+    left: 100px;
     top: 392px;
-    width: ${STAGE_W}px;
+    width: 880px;
     height: 1180px;
     transform-origin: center top;
     opacity: 0;
@@ -144,8 +142,8 @@ const html = `<!doctype html>
   }
   #macro-card {
     position: relative;
-    width: ${STAGE_W}px;
-    height: 1180px;
+    width: 100%;
+    height: 100%;
     border-radius: 36px;
     background: #111114;
     border: 2px solid #27272A;
@@ -166,18 +164,15 @@ const html = `<!doctype html>
     position: absolute;
     left: 0;
     top: 0;
-    width: ${STAGE_W}px;
-    height: ${IMG_H.toFixed(2)}px;
     display: block;
     transform-origin: top center;
     will-change: transform;
   }
-  /* Scene 1: Tacit Knowledge Checklist */
   #tacit-layer {
     position: absolute;
     inset: 0;
     background: #111114;
-    padding: 68px 52px 54px 52px;
+    padding: 68px 46px 54px 46px;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -187,7 +182,7 @@ const html = `<!doctype html>
   }
   .tacit-header {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    font-size: 22px;
+    font-size: 21px;
     letter-spacing: 0.16em;
     color: #71717A;
     margin-bottom: 6px;
@@ -198,46 +193,46 @@ const html = `<!doctype html>
     background: #18181B;
     border: 1px solid #27272A;
     border-radius: 22px;
-    padding: 0 32px;
+    padding: 0 28px;
     display: flex;
     align-items: center;
-    gap: 28px;
+    gap: 24px;
     opacity: 0;
     transform: translateY(28px);
     will-change: opacity, transform;
   }
   .rule-num {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 600;
     color: #71717A;
-    flex: 0 0 46px;
+    flex: 0 0 42px;
   }
   .rule-text {
-    font-size: 38px;
+    font-size: 35px;
     font-weight: 600;
     color: #F4F4F5;
     letter-spacing: -0.015em;
     flex: 1 1 auto;
   }
   .rule-check {
-    width: 52px;
-    height: 52px;
+    width: 50px;
+    height: 50px;
     border-radius: 999px;
     background: rgba(52,211,153,0.14);
     border: 1.5px solid rgba(52,211,153,0.42);
     color: #34D399;
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 700;
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 52px;
+    flex: 0 0 50px;
     transform: scale(0.4);
     opacity: 0;
   }
   #tacit-badge-wrap {
-    margin-top: 34px;
+    margin-top: 30px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -251,22 +246,21 @@ const html = `<!doctype html>
     background: #27272A;
   }
   .tacit-badge {
-    font-size: 30px;
+    font-size: 29px;
     font-weight: 600;
     color: #E4E4E7;
     background: #18181B;
     border: 1px solid #3F3F46;
     border-radius: 999px;
-    padding: 16px 46px;
+    padding: 15px 44px;
     letter-spacing: 0.03em;
   }
-  /* Crisp white tap ripple ring */
   .tap-ripple {
     position: absolute;
-    width: 170px;
-    height: 170px;
-    margin-left: -85px;
-    margin-top: -85px;
+    width: 164px;
+    height: 164px;
+    margin-left: -82px;
+    margin-top: -82px;
     border-radius: 999px;
     border: 5px solid rgba(255,255,255,0.95);
     background: rgba(255,255,255,0.20);
@@ -277,10 +271,10 @@ const html = `<!doctype html>
   }
   .tap-dot {
     position: absolute;
-    width: 34px;
-    height: 34px;
-    margin-left: -17px;
-    margin-top: -17px;
+    width: 32px;
+    height: 32px;
+    margin-left: -16px;
+    margin-top: -16px;
     border-radius: 999px;
     background: #FFFFFF;
     box-shadow: 0 0 22px rgba(255,255,255,0.85);
@@ -302,7 +296,6 @@ const html = `<!doctype html>
     border: 1px solid rgba(255,255,255,0.07);
     pointer-events: none;
   }
-  /* End card */
   #endcard {
     position: absolute;
     inset: 0;
@@ -361,7 +354,6 @@ const html = `<!doctype html>
 
   <div id="macro-wrap">
     <div id="macro-card">
-      <!-- Scene 1: Tacit Knowledge Checklist -->
       <div id="tacit-layer">
         <div class="tacit-header">TABULA PAIRING ENGINE</div>
         <div class="rule-row" id="rr1"><span class="rule-num">01</span><span class="rule-text">同じチーム同士の再戦を回避</span><span class="rule-check" id="rc1">✓</span></div>
@@ -375,17 +367,17 @@ const html = `<!doctype html>
         </div>
       </div>
 
-      <!-- Scene 2A/2B/3A/3B: Own-Tournament Macro Captures -->
-      <div class="shot-layer" id="l01"><img class="shot-img" id="i01" src="${imgs.v01}"></div>
-      <div class="shot-layer" id="l02"><img class="shot-img" id="i02" src="${imgs.v02}"></div>
-      <div class="shot-layer" id="l03"><img class="shot-img" id="i03" src="${imgs.v03}"></div>
-      <div class="shot-layer" id="l04"><img class="shot-img" id="i04" src="${imgs.v04}"></div>
+      <div class="shot-layer" id="l01"><img class="shot-img" id="i01" src="${imgs.v01}" style="width:${SHOTS.v01.w}px; height:${(844 * S_V01).toFixed(2)}px;"></div>
+      <div class="shot-layer" id="l02"><img class="shot-img" id="i02" src="${imgs.v02}" style="width:${SHOTS.v02.w}px; height:${(844 * S_V02).toFixed(2)}px;"></div>
+      <div class="shot-layer" id="l03"><img class="shot-img" id="i03" src="${imgs.v03}" style="width:${SHOTS.v03.w}px; height:${(844 * S_V03).toFixed(2)}px;"></div>
+      <div class="shot-layer" id="l04"><img class="shot-img" id="i04" src="${imgs.v04}" style="width:${SHOTS.v04.w}px; height:${(844 * S_V04).toFixed(2)}px;"></div>
 
       <div id="snap-flash"></div>
-      <div class="tap-ripple" id="rip-start" style="left:${(297.52 * SCALE).toFixed(1)}px; top:${((408.12 - 12) * SCALE).toFixed(1)}px;"></div>
-      <div class="tap-dot" id="dot-start" style="left:${(297.52 * SCALE).toFixed(1)}px; top:${((408.12 - 12) * SCALE).toFixed(1)}px;"></div>
-      <div class="tap-ripple" id="rip-link" style="left:${(195.0 * SCALE).toFixed(1)}px; top:${((411.74 - 12) * SCALE).toFixed(1)}px;"></div>
-      <div class="tap-dot" id="dot-link" style="left:${(195.0 * SCALE).toFixed(1)}px; top:${((411.74 - 12) * SCALE).toFixed(1)}px;"></div>
+      <!-- Measured pixel centers from recapture_v3.mjs -->
+      <div class="tap-ripple" id="rip-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
+      <div class="tap-dot" id="dot-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
+      <div class="tap-ripple" id="rip-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
+      <div class="tap-dot" id="dot-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
       <div id="card-sheen"></div>
     </div>
   </div>
@@ -398,7 +390,6 @@ const html = `<!doctype html>
   </div>
 </div>
 <script>
-const SCALE = ${SCALE.toFixed(6)};
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
 const easeOutQuart = (x) => 1 - Math.pow(1 - clamp(x), 4);
@@ -423,9 +414,12 @@ function setHeadline(text, opacity, y = 0, sizePx = 62) {
   w.style.transform = 'translateY(' + y.toFixed(2) + 'px)';
 }
 
-function setCardHeight(h) {
-  el('macro-card').style.height = h.toFixed(1) + 'px';
-  el('macro-wrap').style.height = h.toFixed(1) + 'px';
+function setCardBox(w, h, top) {
+  const wrap = el('macro-wrap');
+  wrap.style.width = w.toFixed(1) + 'px';
+  wrap.style.height = h.toFixed(1) + 'px';
+  wrap.style.left = ((1080 - w) * 0.5).toFixed(1) + 'px';
+  wrap.style.top = top.toFixed(1) + 'px';
 }
 
 function setShots(map) {
@@ -493,7 +487,7 @@ window.renderFrame = function(frame) {
   if (t >= 26.0) {
     const pOut = clamp((t - 26.0) / 0.55);
     const pFade = 1 - easeInOutCubic(pOut);
-    setCardHeight(${SHOT_H.v04});
+    setCardBox(${SHOTS.v04.w}, ${SHOTS.v04.h}, ${SHOTS.v04.top});
     el('macro-wrap').style.opacity = pFade.toFixed(4);
     el('macro-wrap').style.transform = 'translateY(' + (pOut * 60).toFixed(2) + 'px) scale(' + (1.0 - pOut * 0.06).toFixed(4) + ')';
     setHeadline('共有も、\\nワンタップで。', 1 - easeOutCubic((t - 26.0) / 0.35), (t - 26.0) * -20, 62);
@@ -506,14 +500,13 @@ window.renderFrame = function(frame) {
     return;
   }
 
-  // Macro card entrance at 3.5s
   const enter = easeOutQuart((t - 3.5) / 0.72);
   el('macro-wrap').style.opacity = clamp((t - 3.5) / 0.4).toFixed(4);
   el('macro-wrap').style.transform = 'translateY(' + ((1 - enter) * 100).toFixed(2) + 'px) scale(' + (0.95 + 0.05 * enter).toFixed(4) + ')';
 
-  // Scene 1: Tacit Knowledge Algorithmized (0:03.5 - 0:10.5, 7.0s)
+  // Scene 1: Tacit Knowledge Algorithmized (0:03.5 - 0:10.5)
   if (t < 10.5) {
-    setCardHeight(${SHOT_H.tacit});
+    setCardBox(${SHOTS.tacit.w}, ${SHOTS.tacit.h}, ${SHOTS.tacit.top});
     const hIn = easeOutCubic((t - 3.55) / 0.45);
     const hOut = 1 - easeInOutCubic((t - 10.15) / 0.35);
     setHeadline('運営のノウハウを、\\nアルゴリズムに。', hIn * hOut, (1 - hIn) * 18, 62);
@@ -523,21 +516,18 @@ window.renderFrame = function(frame) {
     el('tacit-layer').style.opacity = (inL * outL).toFixed(4);
     el('tacit-layer').style.transform = 'scale(' + (1 - (1 - outL) * 0.04).toFixed(4) + ')';
 
-    // 5 items stagger every 0.55s: 3.8, 4.35, 4.9, 5.45, 6.0
     for (let i = 1; i <= 5; i++) {
       const st = 3.8 + (i - 1) * 0.55;
       const rp = easeOutCubic((t - st) / 0.42);
       const row = el('rr' + i);
       row.style.opacity = rp.toFixed(4);
       row.style.transform = 'translateY(' + ((1 - rp) * 26).toFixed(2) + 'px)';
-
       const cp = clamp((t - (st + 0.16)) / 0.28);
       const chk = el('rc' + i);
       chk.style.opacity = cp.toFixed(4);
       chk.style.transform = 'scale(' + (0.4 + 0.6 * easeOutBack(cp)).toFixed(4) + ')';
     }
 
-    // Bottom badge: すべて Tabula に内蔵 (fades in at 7.2s)
     const bp = easeOutCubic((t - 7.15) / 0.55);
     el('tacit-badge-wrap').style.opacity = bp.toFixed(4);
     el('tacit-badge-wrap').style.transform = 'translateY(' + ((1 - bp) * 18).toFixed(2) + 'px)';
@@ -545,27 +535,25 @@ window.renderFrame = function(frame) {
     return;
   }
 
-  // Scene 2: Just Enter & Generate (0:10.5 - 0:19.5, 9.0s)
+  // Scene 2: Just Enter & Generate (0:10.5 - 0:19.5)
   if (t < 19.5) {
     const hIn = easeOutCubic((t - 10.55) / 0.45);
     const hOut = 1 - easeInOutCubic((t - 19.15) / 0.35);
     setHeadline('入力するだけで、\\n一瞬で組める。', hIn * hOut, (1 - hIn) * 18, 62);
 
     if (t < 14.3) {
-      // Part 2A: Start Modal (exact hug height, zero dimmed sample visible behind!)
-      setCardHeight(${SHOT_H.v01});
+      setCardBox(${SHOTS.v01.w}, ${SHOTS.v01.h}, ${SHOTS.v01.top});
       const pIn = easeOutCubic((t - 10.5) / 0.38);
       setShots({
-        '01': { o: pIn, y: -12 * SCALE, s: 1.0 + 0.015 * clamp((t - 10.5) / 3.8) },
+        '01': { o: pIn, y: ${-(SHOTS.v01.origY * S_V01).toFixed(2)}, s: 1.0 },
       });
       setRipple('start', t, 13.45, 0.72);
     } else {
-      // Part 2B: Own-Tournament Schedule (constraints OK, zero sample banner, complete Round 1!)
-      setCardHeight(${SHOT_H.v02});
+      setCardBox(${SHOTS.v02.w}, ${SHOTS.v02.h}, ${SHOTS.v02.top});
       const snapP = easeOutCubic((t - 14.3) / 0.16);
       const driftP = clamp((t - 14.3) / 5.2);
       setShots({
-        '02': { o: snapP, y: 0, s: 1.0 + 0.018 * driftP },
+        '02': { o: snapP, y: 0, s: 1.0 + 0.015 * driftP },
       });
       const flash = Math.max(0, 1 - (t - 14.3) / 0.22);
       el('snap-flash').style.opacity = (flash * 0.22).toFixed(4);
@@ -580,28 +568,26 @@ window.renderFrame = function(frame) {
     return;
   }
 
-  // Scene 3: Effortless Sharing (0:19.5 - 0:26.0, 6.5s)
+  // Scene 3: Effortless Sharing (0:19.5 - 0:26.0)
   {
     const hIn = easeOutCubic((t - 19.55) / 0.45);
     setHeadline('共有も、\\nワンタップで。', hIn, (1 - hIn) * 18, 62);
 
     if (t < 22.3) {
-      // Part 3A: Share sheet (starts cleanly at very top 共有・出力, zero clipped top line!)
-      setCardHeight(${SHOT_H.v03});
+      setCardBox(${SHOTS.v03.w}, ${SHOTS.v03.h}, ${SHOTS.v03.top});
       const pIn = easeOutCubic((t - 19.5) / 0.35);
       setShots({
-        '03': { o: pIn, y: -12 * SCALE, s: 1.0 },
+        '03': { o: pIn, y: ${-(SHOTS.v03.origY * S_V03).toFixed(2)}, s: 1.0 },
       });
       setRipple('link', t, 21.65, 0.62);
     } else {
-      // Part 3B: Own-Tournament Locked Viewer (complete Round 1, zero half-cut rows!)
       const xf = easeOutCubic((t - 22.3) / 0.36);
-      const curH = ${SHOT_H.v03} + (${SHOT_H.v04} - ${SHOT_H.v03}) * xf;
-      setCardHeight(curH);
+      const curH = ${SHOTS.v03.h} + (${SHOTS.v04.h} - ${SHOTS.v03.h}) * xf;
+      setCardBox(${SHOTS.v04.w}, curH, ${SHOTS.v04.top});
       const driftP = clamp((t - 22.3) / 3.7);
       setShots({
-        '03': { o: 1 - xf, y: -12 * SCALE, lx: -xf * 38 },
-        '04': { o: xf, y: 0, lx: (1 - xf) * 38, s: 1.0 + 0.015 * driftP },
+        '03': { o: 1 - xf, y: ${-(SHOTS.v03.origY * S_V03).toFixed(2)}, lx: -xf * 38 },
+        '04': { o: xf, y: 0, lx: (1 - xf) * 38, s: 1.0 + 0.012 * driftP },
       });
     }
   }
@@ -611,7 +597,7 @@ window.renderFrame(0);
 </body>
 </html>`;
 
-const htmlFile = path.join(__dirname, '_render_stage_v3.html');
+const htmlFile = path.join(__dirname, '_render_stage_v3_hig.html');
 fs.writeFileSync(htmlFile, html, 'utf8');
 
 console.log('Launching ffmpeg:', ffmpegPath);
@@ -675,4 +661,4 @@ if (code !== 0) {
   throw new Error('ffmpeg exited with code ' + code);
 }
 const st = fs.statSync(outMp4);
-console.log(`DONE v3: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
+console.log(`DONE v3 HIG: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
