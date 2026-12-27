@@ -98,54 +98,89 @@ const CONSTRAINT_PENALTIES: [i64; 8] = [
 
 const TAB_LABELS: [str; 4] = ["マスタ", "設定", "対戦表", "集計"]
 
-// === Direction 1: Notion / Linear Minimal Monochrome Palette ===
+// === Unified HIG Design System Tokens (4px Base, M3 Window Size Classes, WCAG AA) ===
+// Strict 4px spacing scale (2px optical-only)
+const SPACE_0: f32 = 0.0
+const SPACE_OPT: f32 = 2.0
+const SPACE_1: f32 = 4.0
+const SPACE_2: f32 = 8.0
+const SPACE_3: f32 = 12.0
+const SPACE_4: f32 = 16.0
+const SPACE_5: f32 = 20.0
+const SPACE_6: f32 = 24.0
+const SPACE_8: f32 = 32.0
+
+// Corner radii (4 / 8 / 12px)
+const RADIUS_SM: f32 = 4.0
+const RADIUS_MD: f32 = 8.0
+const RADIUS_LG: f32 = 12.0
+
+// M3 Window Size Class breakpoints
+const BP_MEDIUM: f32 = 600.0
+const BP_EXPANDED: f32 = 840.0
+const BP_LARGE: f32 = 1200.0
+const BP_XL: f32 = 1600.0
+
+// Typography scale (Productive UI; >=12px caption min, >=14px body)
+const TEXT_TITLE_1: f32 = 24.0
+const TEXT_TITLE_2: f32 = 20.0
+const TEXT_HEADLINE: f32 = 16.0
+const TEXT_BODY: f32 = 14.0
+const TEXT_CALLOUT: f32 = 13.0
+const TEXT_CAPTION: f32 = 12.0
+
+// Interactive hit target heights (Apple HIG: >=44px mobile, >=32px desktop; 4px multiples)
+const HIT_COMPACT: f32 = 44.0
+const HIT_DESKTOP: f32 = 36.0
+
+// === Calm Notion / Linear Minimal Monochrome Palette (WCAG AA >=4.5:1 text / >=3:1 UI borders) ===
 fn c_bg_root() -> ui.Color           { ui.Color.from_rgb(0x0E0E10u32, 1.0) }
 fn c_bg_surface() -> ui.Color        { ui.Color.from_rgb(0x141417u32, 1.0) }
 fn c_bg_rail() -> ui.Color           { ui.Color.from_rgb(0x111114u32, 1.0) }
-fn c_bg_hover() -> ui.Color          { ui.Color.from_rgb(0x1E1E24u32, 1.0) }
-fn c_bg_pressed() -> ui.Color        { ui.Color.from_rgb(0x26262Eu32, 1.0) }
+fn c_bg_hover() -> ui.Color          { ui.Color.from_rgb(0x202027u32, 1.0) }
+fn c_bg_pressed() -> ui.Color        { ui.Color.from_rgb(0x2A2A33u32, 1.0) }
 fn c_bg_btn_quiet() -> ui.Color      { ui.Color.from_rgb(0x18181Du32, 1.0) }
-fn c_bg_pill_subtle() -> ui.Color    { ui.Color.from_rgb(0x1A1A1Fu32, 1.0) }
-fn c_bg_active() -> ui.Color         { ui.Color.from_rgb(0x24242Bu32, 1.0) }
-fn c_bg_tab_active() -> ui.Color     { ui.Color.from_rgb(0x222228u32, 1.0) }
-fn c_border() -> ui.Color            { ui.Color.from_rgb(0x232329u32, 1.0) }
-fn c_border_quiet() -> ui.Color      { ui.Color.from_rgb(0x26262Eu32, 1.0) }
-fn c_border_control() -> ui.Color    { ui.Color.from_rgb(0x2E2E37u32, 1.0) }
-fn c_border_tab_active() -> ui.Color { ui.Color.from_rgb(0x34343Eu32, 1.0) }
-fn c_border_active() -> ui.Color     { ui.Color.from_rgb(0x454552u32, 1.0) }
+fn c_bg_pill_subtle() -> ui.Color    { ui.Color.from_rgb(0x1B1B21u32, 1.0) }
+fn c_bg_active() -> ui.Color         { ui.Color.from_rgb(0x262630u32, 1.0) }
+fn c_bg_tab_active() -> ui.Color     { ui.Color.from_rgb(0x24242Du32, 1.0) }
+fn c_border() -> ui.Color            { ui.Color.from_rgb(0x2C2C34u32, 1.0) }
+fn c_border_quiet() -> ui.Color      { ui.Color.from_rgb(0x62626Eu32, 1.0) }
+fn c_border_control() -> ui.Color    { ui.Color.from_rgb(0x62626Eu32, 1.0) }
+fn c_border_tab_active() -> ui.Color { ui.Color.from_rgb(0x7A7A88u32, 1.0) }
+fn c_border_active() -> ui.Color     { ui.Color.from_rgb(0x8A8A98u32, 1.0) }
 fn c_text_main() -> ui.Color         { ui.Color.from_rgb(0xF4F4F5u32, 1.0) }
-fn c_text_sec() -> ui.Color          { ui.Color.from_rgb(0xA1A1AAu32, 1.0) }
-fn c_text_muted() -> ui.Color        { ui.Color.from_rgb(0x8E8E98u32, 1.0) }
-fn c_text_dim() -> ui.Color          { ui.Color.from_rgb(0x71717Au32, 1.0) }
-fn c_text_subtle() -> ui.Color       { ui.Color.from_rgb(0x63636Eu32, 1.0) }
+fn c_text_sec() -> ui.Color          { ui.Color.from_rgb(0xB4B4BEu32, 1.0) }
+fn c_text_muted() -> ui.Color        { ui.Color.from_rgb(0x9A9AA6u32, 1.0) }
+fn c_text_dim() -> ui.Color          { ui.Color.from_rgb(0x8E8E9Au32, 1.0) }
+fn c_text_subtle() -> ui.Color       { ui.Color.from_rgb(0x858592u32, 1.0) }
 fn c_cta_bg() -> ui.Color            { ui.Color.from_rgb(0xF4F4F5u32, 1.0) }
 fn c_cta_hov() -> ui.Color           { ui.Color.from_rgb(0xFFFFFFu32, 1.0) }
 fn c_cta_prs() -> ui.Color           { ui.Color.from_rgb(0xE4E4E7u32, 1.0) }
 fn c_cta_fg() -> ui.Color            { ui.Color.from_rgb(0x09090Bu32, 1.0) }
-fn c_aff_bg() -> ui.Color            { ui.Color.from_rgb(0x23232Au32, 1.0) }
+fn c_aff_bg() -> ui.Color            { ui.Color.from_rgb(0x262630u32, 1.0) }
 fn c_neg_bg() -> ui.Color            { ui.Color.from_rgb(0x16161Bu32, 1.0) }
-fn c_neg_border() -> ui.Color        { ui.Color.from_rgb(0x27272Eu32, 1.0) }
+fn c_neg_border() -> ui.Color        { ui.Color.from_rgb(0x62626Eu32, 1.0) }
 fn c_ok_text() -> ui.Color           { ui.Color.from_rgb(0x6EE7B7u32, 1.0) }
 fn c_ok_bg() -> ui.Color             { ui.Color.from_rgb(0x0F1F18u32, 1.0) }
-fn c_ok_border() -> ui.Color         { ui.Color.from_rgb(0x1E3A2Bu32, 1.0) }
+fn c_ok_border() -> ui.Color         { ui.Color.from_rgb(0x347A5Bu32, 1.0) }
 fn c_warn_text() -> ui.Color         { ui.Color.from_rgb(0xFBBF24u32, 1.0) }
 fn c_warn_bg() -> ui.Color           { ui.Color.from_rgb(0x1F1A10u32, 1.0) }
-fn c_warn_border() -> ui.Color       { ui.Color.from_rgb(0x3D3118u32, 1.0) }
+fn c_warn_border() -> ui.Color       { ui.Color.from_rgb(0x8C6820u32, 1.0) }
 fn c_danger_text() -> ui.Color       { ui.Color.from_rgb(0xF87171u32, 1.0) }
 fn c_danger_bg() -> ui.Color         { ui.Color.from_rgb(0x221315u32, 1.0) }
-fn c_danger_border() -> ui.Color     { ui.Color.from_rgb(0x4A2226u32, 1.0) }
-fn c_row_danger() -> ui.Color        { ui.Color.from_rgb(0x191113u32, 1.0) }
-fn c_row_warn() -> ui.Color          { ui.Color.from_rgb(0x191610u32, 1.0) }
-fn c_row_locked() -> ui.Color        { ui.Color.from_rgb(0x18181Du32, 1.0) }
+fn c_danger_border() -> ui.Color     { ui.Color.from_rgb(0x9E3E44u32, 1.0) }
+fn c_row_danger() -> ui.Color        { ui.Color.from_rgb(0x1C1214u32, 1.0) }
+fn c_row_warn() -> ui.Color          { ui.Color.from_rgb(0x1C1810u32, 1.0) }
+fn c_row_locked() -> ui.Color        { ui.Color.from_rgb(0x1A1A21u32, 1.0) }
 
 @derive(Copy, Eq)
 enum BtnTone {
-    Primary,    // Crisp White CTA (#F4F4F5 fill, #09090B text) — ONLY 自動生成 & 編集に戻る
-    Active,     // Restrained monochrome active toggle (#24242B + #454552 border + #F4F4F5)
-    Secondary,  // Standard quiet bordered control (#18181D + #2E2E37 border)
-    Quiet,      // Ultra-quiet action button (#18181D + #26262E border)
-    SubtlePill, // Borderless soft pill for mobile match cells (#1A1A1F, no border)
-    Muted,      // Inactive toggle (#141417 + #232329 border + #71717A text)
+    Primary,    // Crisp White CTA (#F4F4F5 fill, #09090B text) — single primary accent per screen
+    Active,     // Restrained monochrome active toggle (#262630 + #8A8A98 border + #F4F4F5)
+    Secondary,  // Standard quiet bordered control (#18181D + #62626E border >=3:1)
+    Quiet,      // Quiet action button (#18181D + #62626E border >=3:1)
+    SubtlePill, // Soft pill for match cells (#1B1B21 + #62626E border >=3:1)
+    Muted,      // Inactive toggle (#141417 + #62626E border + #8E8E9A text >=4.5:1)
     SoftWarn,   // Muted amber hairline chip
     Danger,     // Muted crimson hairline chip (削除)
 }
@@ -1474,7 +1509,11 @@ fn constraint_mode_tone(mode: u8) -> BtnTone {
     if mode == 2 { .Active } else if mode == 1 { .SoftWarn } else { .Muted }
 }
 
-// === Custom Notion / Linear Minimal Monochrome UI Primitives ===
+// === Unified HIG + Calm Minimal Monochrome UI Primitives ===
+
+fn ctrl_h(compact: bool) -> f32 {
+    if compact { HIT_COMPACT } else { HIT_DESKTOP }
+}
 
 fn slate_divider(mut v: ui.View<Msg>, key: str) {
     let st = v.style(ui.Style { bg: .Some(c_border()), corners: .Sharp })
@@ -1485,12 +1524,12 @@ fn slate_divider(mut v: ui.View<Msg>, key: str) {
 
 fn card_style(mut v: ui.View<Msg>) -> ui.StyleId {
     v.style(ui.Style {
-        radius: 8.0, corners: .Rounded, bg: .Some(c_bg_surface())
+        radius: RADIUS_MD, corners: .Rounded, bg: .Some(c_bg_surface())
         border_w: 1.0, border: .Some(c_border()), clip_children: true
     })
 }
 
-/// 固定幅カスタムボタン（5px 角R・Notion / Linear モノクローム）
+/// 固定幅カスタムボタン（8px 角R・4px スケール・WCAG AA 3:1 枠線・Apple HIG ヒット領域）
 fn fixed_btn_h(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, tone: BtnTone, disabled: bool, move msg: Msg) {
     let (bg, hov, prs, fg, border, bw): (ui.Color, ui.Color, ui.Color, ui.Color, ui.Color, f32) = match tone {
         .Primary => (
@@ -1530,15 +1569,15 @@ fn fixed_btn_h(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_p
             c_bg_hover(),
             c_bg_pressed(),
             c_text_main(),
-            ui.Color.clear(),
-            0.0,
+            c_border_quiet(),
+            1.0,
         )
         .Muted => (
             c_bg_surface(),
             c_bg_hover(),
             c_bg_pressed(),
             c_text_dim(),
-            c_border(),
+            c_border_quiet(),
             1.0,
         )
         .SoftWarn => (
@@ -1558,8 +1597,8 @@ fn fixed_btn_h(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_p
             1.0,
         )
     }
-    let pad_x = if w < 44.0 { 2.0 } else if w < 72.0 { 4.0 } else { 6.0 }
-    let pad = ui.Insets.xy(pad_x, 3.0)
+    let pad_x = if w < 56.0 { SPACE_1 } else if w < 96.0 { SPACE_2 } else { SPACE_3 }
+    let pad = ui.Insets.xy(pad_x, SPACE_1)
     let font_face = match tone {
         .Primary => ui.FACE_SEMIBOLD
         .Active => ui.FACE_SEMIBOLD
@@ -1572,9 +1611,9 @@ fn fixed_btn_h(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_p
             bg: .Some(bg)
             border_w: bw
             border: .Some(border)
-            radius: 5.0
+            radius: RADIUS_MD
             pad: pad
-            opacity: 0.36
+            opacity: 0.42
         })
         v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
             v.describe(ui.DISABLED, "")
@@ -1592,35 +1631,42 @@ fn fixed_btn_h(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_p
         color: .Some(fg)
         border_w: bw
         border: .Some(border)
-        radius: 5.0
+        radius: RADIUS_MD
         pad: pad
         focus_for: id
     })
     v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
 }
 
-fn fixed_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, tone: BtnTone, disabled: bool, move msg: Msg) {
-    fixed_btn_h(mut v, key, label, w, 27.0, 11.5, tone, disabled, move msg)
+fn fixed_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, compact: bool, tone: BtnTone, disabled: bool, move msg: Msg) {
+    let pt = match tone {
+        .Primary => TEXT_BODY
+        _ => TEXT_CALLOUT
+    }
+    fixed_btn_h(mut v, key, label, w, ctrl_h(compact), pt, tone, disabled, move msg)
 }
 
-/// 対戦表のプルダウン開閉セル（アンロック時は ▾ インジケータを表示し、開いている枠はハイライト）
-fn dropdown_cell_btn(mut v: ui.View<Msg>, key: str, name: str, w: f32, left_align: bool, is_open: bool, disabled: bool, move msg: Msg) {
+/// 対戦表・マスタのプルダウン開閉セル（アンロック時は ▾ インジケータを表示し、開いている枠はハイライト）
+fn dropdown_cell_btn(mut v: ui.View<Msg>, key: str, name: str, w: f32, compact: bool, left_align: bool, is_open: bool, disabled: bool, move msg: Msg) {
+    let h = ctrl_h(compact)
     let face = if is_open { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
     let font = if left_align {
-        ui.Font.sized(12.0, face)
+        ui.Font.sized(TEXT_CALLOUT, face)
     } else {
-        ui.Font.aligned(12.0, face, .Center)
+        ui.Font.aligned(TEXT_CALLOUT, face, .Center)
     }
-    let pad = ui.Insets.xy(if w < 52.0 { 2.0 } else { 6.0 }, 3.0)
+    let pad = ui.Insets.xy(if w < 64.0 { SPACE_1 } else { SPACE_3 }, SPACE_1)
     if disabled {
         let _ = move msg
         let st = v.style(ui.Style {
             bg: .Some(ui.Color.clear())
-            radius: 5.0
+            border_w: 1.0
+            border: .Some(c_border())
+            radius: RADIUS_MD
             pad: pad
-            opacity: 0.48
+            opacity: 0.52
         })
-        v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: 27.0 }, align: .Center }) { mut v =>
+        v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
             v.describe(ui.DISABLED, "")
             let lst = v.style(ui.Style { font: font, color: .Some(c_text_sec()) })
             v.text_box("lbl", name, .Fill, .Hug, lst)
@@ -1628,11 +1674,10 @@ fn dropdown_cell_btn(mut v: ui.View<Msg>, key: str, name: str, w: f32, left_alig
         return ()
     }
     let caret = if is_open { "▴" } else { "▾" }
-    let label = if w < 54.0 { "${name}${caret}" } else { "${name} ${caret}" }
-    let bg = if is_open { c_bg_active() } else { ui.Color.clear() }
+    let label = if w < 64.0 { "${name}${caret}" } else { "${name} ${caret}" }
+    let bg = if is_open { c_bg_active() } else { c_bg_pill_subtle() }
     let hov = if is_open { c_bg_pressed() } else { c_bg_hover() }
-    let bd = if is_open { c_border_active() } else { c_border() }
-    let bw: f32 = if is_open { 1.0 } else { 1.0 }
+    let bd = if is_open { c_border_active() } else { c_border_control() }
     let id = v.scope_id().child(key)
     let st = v.style(ui.Style {
         font: font
@@ -1640,34 +1685,34 @@ fn dropdown_cell_btn(mut v: ui.View<Msg>, key: str, name: str, w: f32, left_alig
         hover_bg: .Some(hov)
         pressed_bg: .Some(c_bg_pressed())
         color: .Some(c_text_main())
-        border_w: bw
+        border_w: 1.0
         border: .Some(bd)
-        radius: 5.0
+        radius: RADIUS_MD
         pad: pad
         focus_for: id
     })
-    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: 27.0 }, st, move msg)
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
 }
 
 /// プルダウン候補グリッド内の選択ボタン（選択中 ✓ / 同R使用中 ディム表示 / 利用可能）
 fn picker_item_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, is_selected: bool, is_dimmed: bool, move msg: Msg) {
     let id = v.scope_id().child(key)
     let bg = if is_selected {
-        ui.Color.from_rgb(0x272730u32, 1.0)
+        c_bg_active()
     } else if is_dimmed {
         c_bg_surface()
     } else {
-        ui.Color.from_rgb(0x1F1F25u32, 1.0)
+        c_bg_btn_quiet()
     }
     let hov = if is_selected {
-        ui.Color.from_rgb(0x2F2F3Au32, 1.0)
+        c_bg_pressed()
     } else if is_dimmed {
-        ui.Color.from_rgb(0x1C1C22u32, 1.0)
+        c_bg_hover()
     } else {
-        ui.Color.from_rgb(0x27272Fu32, 1.0)
+        c_bg_hover()
     }
     let bd = if is_selected {
-        ui.Color.from_rgb(0x52525Eu32, 1.0)
+        c_border_active()
     } else if is_dimmed {
         c_border()
     } else {
@@ -1695,8 +1740,8 @@ fn picker_item_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, fo
         color: .Some(fg)
         border_w: 1.0
         border: .Some(bd)
-        radius: 5.0
-        pad: ui.Insets.xy(7.0, 4.0)
+        radius: RADIUS_MD
+        pad: ui.Insets.xy(SPACE_3, SPACE_1)
         focus_for: id
     })
     v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
@@ -1745,13 +1790,13 @@ fn compact_team_aff_short(aff_code: u8) -> str {
     else { "—" }
 }
 
-/// セグメントタブレール内のタブボタン（4px 角R・選択中は #222228 + #34343E border + #F4F4F5）
+/// セグメントタブレール内のタブボタン（4px 角R・選択中は #24242D + #7A7A88 border + #F4F4F5）
 fn tab_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, active: bool, move msg: Msg) {
     let id = v.scope_id().child(key)
     let bg = if active { c_bg_tab_active() } else { ui.Color.clear() }
-    let hov = if active { c_bg_pressed() } else { ui.Color.from_rgb(0x19191Eu32, 1.0) }
+    let hov = if active { c_bg_pressed() } else { c_bg_hover() }
     let prs = if active { c_bg_pressed() } else { c_bg_hover() }
-    let fg = if active { c_text_main() } else { c_text_muted() }
+    let fg = if active { c_text_main() } else { c_text_sec() }
     let border = if active { c_border_tab_active() } else { ui.Color.clear() }
     let bw: f32 = if active { 1.0 } else { 0.0 }
     let face = if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
@@ -1763,25 +1808,25 @@ fn tab_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f
         color: .Some(fg)
         border_w: bw
         border: .Some(border)
-        radius: 4.0
-        pad: ui.Insets.xy(4.0, 2.0)
+        radius: RADIUS_SM
+        pad: ui.Insets.xy(SPACE_2, SPACE_1)
         focus_for: id
     })
     v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
 }
 
-/// マイクロバッジ描画（4px 角R・1px hairline border・ステータス専用ミュート配色）
+/// マイクロバッジ描画（4px 角R・1px border・12px 最小キャプション・色のみに依存しないテキスト前提）
 fn status_pill(mut v: ui.View<Msg>, key: str, text: str, w: f32, h: f32, fg: ui.Color, bg: ui.Color, border: ui.Color) {
     let box_st = v.style(ui.Style {
-        radius: 4.0
+        radius: RADIUS_SM
         corners: .Rounded
         bg: .Some(bg)
         border_w: 1.0
         border: .Some(border)
-        pad: ui.Insets.xy(4.0, 1.0)
+        pad: ui.Insets.xy(SPACE_2, SPACE_OPT)
     })
     let txt_st = v.style(ui.Style {
-        font: ui.Font.aligned(10.5, ui.FACE_SEMIBOLD, .Center)
+        font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_SEMIBOLD, .Center)
         color: .Some(fg)
     })
     v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: box_st }) { mut v =>
@@ -1825,92 +1870,123 @@ fn viewer_match_visible(s: Model, m: u64) -> bool {
 
 fn draw_help_panel(compact: bool, mut v: ui.View<Msg>) {
     let panel_st = v.style(ui.Style {
-        radius: 8.0, corners: .Rounded
+        radius: RADIUS_MD, corners: .Rounded
         bg: .Some(c_bg_surface())
         border_w: 1.0, border: .Some(c_border_control())
-        pad: ui.Insets.all(if compact { 10.0 } else { 14.0 })
+        pad: ui.Insets.all(SPACE_4)
     })
-    let title_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let step_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let body_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+    let title_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let step_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let body_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
 
-    v.col("help-panel", ui.Box { gap: 6.0, style: panel_st }) { mut v =>
-        v.row("hp-hdr", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("hp-t", "Tabula クイックガイド", .Fixed { pt: 180.0 }, .Hug, title_st)
-            v.space()
-            fixed_btn_h(mut v, "hp-close", "閉じる", 64.0, 24.0, 11.0, .Secondary, false, .ToggleHelp)
+    v.col("help-panel", ui.Box { gap: SPACE_3, style: panel_st }) { mut v =>
+        v.row("hp-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("hp-t", "Tabula クイックガイド", .Fill, .Hug, title_st)
+            fixed_btn_h(mut v, "hp-close", "閉じる", 72.0, ctrl_h(compact), TEXT_CALLOUT, .Secondary, false, .ToggleHelp)
         }
         slate_divider(mut v, "hp-div")
         if compact {
-            v.text_box("h1", "1. マスタ・設定を準備", .Fill, .Hug, step_st)
-            v.text_box("h1b", "参加チーム・稼働ジャッジ・制約モードを確認します。", .Fill, .Hug, body_st)
-            v.text_box("h2", "2. 自動生成とプルダウン調整", .Fill, .Hug, step_st)
-            v.text_box("h2b", "「自動生成」で最適化。枠タップで候補選択、「固定」で維持。", .Fill, .Hug, body_st)
-            v.text_box("h3", "3. 閲覧モードで安全に確認", .Fill, .Hug, step_st)
-            v.text_box("h3b", "右上「閲覧」で誤操作なしのラウンド別カードに切り替わります。", .Fill, .Hug, body_st)
+            v.col("hp-steps", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.text_box("h1", "1. マスタ・設定を準備", .Fill, .Hug, step_st)
+                v.text_box("h1b", "参加チーム・稼働ジャッジ・制約モードを確認します。", .Fill, .Hug, body_st)
+                v.text_box("h2", "2. 自動生成とプルダウン調整", .Fill, .Hug, step_st)
+                v.text_box("h2b", "「自動生成」で最適化。枠タップで候補選択、「固定」で維持。", .Fill, .Hug, body_st)
+                v.text_box("h3", "3. 閲覧モードで安全に確認", .Fill, .Hug, step_st)
+                v.text_box("h3b", "右上「閲覧」で誤操作なしのラウンド別カードに切り替わります。", .Fill, .Hug, body_st)
+            }
         } else {
-            v.text_box("h1", "1. マスタ・設定: 参加チーム・稼働ジャッジ（参加可能R・固有NG）と制約優先度を設定します。", .Fill, .Hug, body_st)
-            v.text_box("h2", "2. 編成・微調整: 「自動生成」で一括最適化し、各枠のプルダウン選択・「反転」・「固定」で仕上げます。", .Fill, .Hug, body_st)
-            v.text_box("h3", "3. 閲覧モード: 右上の「閲覧」を押すと編集操作をすべて隠し、出場者・ジャッジ向けの確認画面になります。", .Fill, .Hug, body_st)
+            v.col("hp-steps", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.text_box("h1", "1. マスタ・設定: 参加チーム・稼働ジャッジ（参加可能R・固有NG）と制約優先度を設定します。", .Fill, .Hug, body_st)
+                v.text_box("h2", "2. 編成・微調整: 「自動生成」で一括最適化し、各枠のプルダウン選択・「反転」・「固定」で仕上げます。", .Fill, .Hug, body_st)
+                v.text_box("h3", "3. 閲覧モード: 右上の「閲覧モード」を押すと編集操作をすべて隠し、出場者・ジャッジ向けの確認画面になります。", .Fill, .Hug, body_st)
+            }
         }
     }
 }
 
 // === Read-only Viewer Mode: 対戦表 (`閲覧` mode) ===
 
-fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
-    let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let room_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD), color: .Some(c_text_muted()) })
-    let judge_r = v.style(ui.Style { font: ui.Font.aligned(11.5, ui.FACE_MEDIUM, .Right), color: .Some(c_text_muted()) })
-    let team_st = v.style(ui.Style { font: ui.Font.sized(12.5, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let team_hi = v.style(ui.Style { font: ui.Font.sized(12.5, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let vs_st = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_MEDIUM, .Center), color: .Some(c_text_subtle()) })
-    let muted_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+fn draw_viewer_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let room_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(c_text_sec()) })
+    let judge_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_MEDIUM, .Right), color: .Some(c_text_sec()) })
+    let team_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let vs_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(c_text_subtle()) })
+    let muted_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
     let card = card_style(mut v)
+    let bh = ctrl_h(compact)
 
     let aff_pill_st = v.style(ui.Style {
-        radius: 4.0, corners: .Rounded, bg: .Some(c_aff_bg())
-        pad: ui.Insets.xy(3.0, 1.0)
+        radius: RADIUS_SM, corners: .Rounded, bg: .Some(c_aff_bg())
+        border_w: 1.0, border: .Some(c_border_control())
+        pad: ui.Insets.xy(SPACE_1, SPACE_OPT)
     })
-    let aff_lbl_st = v.style(ui.Style { font: ui.Font.aligned(10.0, ui.FACE_SEMIBOLD, .Center), color: .Some(c_text_main()) })
+    let aff_lbl_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_SEMIBOLD, .Center), color: .Some(c_text_main()) })
     let neg_pill_st = v.style(ui.Style {
-        radius: 4.0, corners: .Rounded, bg: .Some(c_neg_bg())
+        radius: RADIUS_SM, corners: .Rounded, bg: .Some(c_neg_bg())
         border_w: 1.0, border: .Some(c_neg_border())
-        pad: ui.Insets.xy(3.0, 1.0)
+        pad: ui.Insets.xy(SPACE_1, SPACE_OPT)
     })
-    let neg_lbl_st = v.style(ui.Style { font: ui.Font.aligned(10.0, ui.FACE_SEMIBOLD, .Center), color: .Some(c_text_sec()) })
+    let neg_lbl_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_SEMIBOLD, .Center), color: .Some(c_text_sec()) })
 
     // Quick filters: Round pills + Team/Judge cycle filters
-    v.col("vf-bar", ui.Box { gap: 6.0 }) { mut v =>
-        v.row("vf-rounds", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-            let all_t: BtnTone = if s.viewer_round == 0 { .Active } else { .Secondary }
-            fixed_btn_h(mut v, "vfr0", "全R", if compact { 58.0 } else { 72.0 }, 26.0, 11.5, all_t, false, .SetViewerRound(0))
-            let round_n = round_count(s)
+    v.col("vf-bar", ui.Box { gap: SPACE_2 }) { mut v =>
+        let round_n = round_count(s)
+        let r_btn_w: f32 = if compact { 56.0 } else { 76.0 }
+        let all_btn_w: f32 = if compact { 64.0 } else { 84.0 }
+        v.row("vf-rounds", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            let all_on = s.viewer_round == 0
+            let all_t: BtnTone = if all_on { .Active } else { .Secondary }
+            fixed_btn_h(mut v, "vfr0", if all_on { "✓ 全R" } else { "全R" }, all_btn_w, bh, TEXT_CALLOUT, all_t, false, .SetViewerRound(0))
             if round_n >= 1 {
-                for r in 1..=round_n {
-                    let rt: BtnTone = if s.viewer_round == r { .Active } else { .Secondary }
-                    fixed_btn_h(mut v, "vfr${r}", "R${r}", if compact { 52.0 } else { 68.0 }, 26.0, 11.5, rt, false, .SetViewerRound(r))
+                let first_max = if compact && round_n > 4 { 4u8 } else { round_n }
+                for r in 1..=first_max {
+                    let on = s.viewer_round == r
+                    let rt: BtnTone = if on { .Active } else { .Secondary }
+                    fixed_btn_h(mut v, "vfr${r}", if on { "✓ R${r}" } else { "R${r}" }, r_btn_w, bh, TEXT_CALLOUT, rt, false, .SetViewerRound(r))
                 }
             }
         }
-        v.row("vf-who", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+        if compact && round_n > 4 {
+            v.row("vf-rounds2", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                for r in 5..=round_n {
+                    let on = s.viewer_round == r
+                    let rt: BtnTone = if on { .Active } else { .Secondary }
+                    fixed_btn_h(mut v, "vfr${r}", if on { "✓ R${r}" } else { "R${r}" }, r_btn_w, bh, TEXT_CALLOUT, rt, false, .SetViewerRound(r))
+                }
+            }
+        }
+        v.row("vf-who", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            let has_filter = s.viewer_round != 0 || s.viewer_team != 0 || s.viewer_judge != 0
             let t_lbl = if s.viewer_team == 0 {
                 "チーム: すべて"
             } else {
-                "T: ${team_nm(s, (s.viewer_team - 1).to_u64())}"
+                "✓ T: ${team_nm(s, (s.viewer_team - 1).to_u64())}"
             }
             let t_tone: BtnTone = if s.viewer_team == 0 { .Secondary } else { .Active }
             let j_lbl = if s.viewer_judge == 0 {
                 if compact { "J: すべて" } else { "ジャッジ: すべて" }
             } else {
-                "J: ${judge_nm(s, (s.viewer_judge - 1).to_u64())}"
+                "✓ J: ${judge_nm(s, (s.viewer_judge - 1).to_u64())}"
             }
             let j_tone: BtnTone = if s.viewer_judge == 0 { .Secondary } else { .Active }
 
-            fixed_btn_h(mut v, "vft", t_lbl, if compact { 140.0 } else { 184.0 }, 26.0, 11.5, t_tone, false, .CycleViewerTeam)
-            fixed_btn_h(mut v, "vfj", j_lbl, if compact { 104.0 } else { 152.0 }, 26.0, 11.5, j_tone, false, .CycleViewerJudge)
-            if s.viewer_round != 0 || s.viewer_team != 0 || s.viewer_judge != 0 {
-                fixed_btn_h(mut v, "vfc", "解除", if compact { 56.0 } else { 72.0 }, 26.0, 11.0, .Muted, false, .ClearViewerFilter)
+            let clr_w: f32 = if compact { 68.0 } else { 80.0 }
+            let t_w: f32 = if compact {
+                if has_filter { (cw - clr_w - SPACE_2 * 2.0) * 0.54 } else { (cw - SPACE_2) * 0.54 }
+            } else {
+                200.0
+            }
+            let j_w: f32 = if compact {
+                if has_filter { cw - clr_w - t_w - SPACE_2 * 2.0 } else { cw - t_w - SPACE_2 }
+            } else {
+                168.0
+            }
+
+            fixed_btn_h(mut v, "vft", t_lbl, t_w, bh, TEXT_CALLOUT, t_tone, false, .CycleViewerTeam)
+            fixed_btn_h(mut v, "vfj", j_lbl, j_w, bh, TEXT_CALLOUT, j_tone, false, .CycleViewerJudge)
+            if has_filter {
+                fixed_btn_h(mut v, "vfc", "解除", clr_w, bh, TEXT_CALLOUT, .Muted, false, .ClearViewerFilter)
             }
         }
     }
@@ -1924,76 +2000,95 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
 
     let rooms = rooms_of(s)
     let round_n = round_count(s)
-    if round_n >= 1 {
-    for r in 1..=round_n {
-        if s.viewer_round != 0 && s.viewer_round != r { continue }
-        let r_base = (r.to_u64() - 1) * rooms
-        let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
-        let r_matches: u64 = 0
-        for m in r_base..r_end {
-            if viewer_match_visible(s, m) { r_matches += 1 }
-        }
-        if r_matches == 0 { continue }
-        any_shown = true
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let row_pad = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_3) })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 240.0 { 240.0 } else { row_inner_raw }
+    let d_judge_w: f32 = if row_inner >= 920.0 { 240.0 } else { 184.0 }
+    let d_team_w: f32 = (row_inner - 80.0 - 44.0 - 28.0 - 44.0 - d_judge_w - SPACE_3 * 6.0) * 0.5
+    let team_col_w: f32 = if d_team_w < 120.0 { 120.0 } else { d_team_w }
 
-        v.text_box("vr-hdr${r}", "Round ${r}", .Fill, .Hug, sec_st)
-        v.col("vr-card${r}", ui.Box { style: card }) { mut v =>
-            let row_pad = v.style(ui.Style { pad: ui.Insets.xy(if compact { 10.0 } else { 14.0 }, if compact { 8.0 } else { 9.0 }) })
-            let drawn_in_r: u64 = 0
-            for m in r_base..r_end {
-                if !viewer_match_visible(s, m) { continue }
-                if drawn_in_r > 0 { slate_divider(mut v, "vrd${m}") }
-                drawn_in_r += 1
+    v.col("vr-list", ui.Box { gap: if compact { SPACE_4 } else { SPACE_6 } }) { mut v =>
+        if round_n >= 1 {
+            for r in 1..=round_n {
+                if s.viewer_round != 0 && s.viewer_round != r { continue }
+                let r_base = (r.to_u64() - 1) * rooms
+                let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+                let r_matches: u64 = 0
+                for m in r_base..r_end {
+                    if viewer_match_visible(s, m) { r_matches += 1 }
+                }
+                if r_matches == 0 { continue }
+                any_shown = true
 
-                let rm_num = match_room(s, m)
-                let a = s.aff[m]
-                let n = s.neg[m]
-                let a_st = if s.viewer_team != 0 && (s.viewer_team - 1) == a { team_hi } else { team_st }
-                let n_st = if s.viewer_team != 0 && (s.viewer_team - 1) == n { team_hi } else { team_st }
-                let j_txt = "Judge: ${judge_names_line(s, m)}"
+                v.col("vr-sec${r}", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+                    v.text_box("vr-hdr${r}", "Round ${r}", .Fill, .Hug, sec_st)
+                    v.col("vr-card${r}", ui.Box { style: card }) { mut v =>
+                        let drawn_in_r: u64 = 0
+                        for m in r_base..r_end {
+                            if !viewer_match_visible(s, m) { continue }
+                            if drawn_in_r > 0 { slate_divider(mut v, "vrd${m}") }
+                            drawn_in_r += 1
 
-                if compact {
-                    v.col("vm${m}", ui.Box { gap: 5.0, style: row_pad }) { mut v =>
-                        v.row("vm1_${m}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                            v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 68.0 }, .Hug, room_st)
-                            v.space()
-                            v.text_box("vj${m}", j_txt, .Fixed { pt: 170.0 }, .Hug, judge_r)
-                        }
-                        v.row("vm2_${m}", ui.Box { gap: 5.0, align: .Center }) { mut v =>
-                            v.row("vap${m}", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 19.0 }, align: .Center, style: aff_pill_st }) { mut v =>
-                                v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                            let rm_num = match_room(s, m)
+                            let a = s.aff[m]
+                            let n = s.neg[m]
+                            let a_lbl = if s.viewer_team != 0 && (s.viewer_team - 1) == a {
+                                "★ ${team_nm(s, a.to_u64())}"
+                            } else {
+                                team_nm(s, a.to_u64())
                             }
-                            v.text_box("van${m}", team_nm(s, a.to_u64()), .Fixed { pt: 98.0 }, .Hug, a_st)
-                            v.text_box("vvs${m}", "vs", .Fixed { pt: 20.0 }, .Hug, vs_st)
-                            v.row("vnp${m}", ui.Box { w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 19.0 }, align: .Center, style: neg_pill_st }) { mut v =>
-                                v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                            let n_lbl = if s.viewer_team != 0 && (s.viewer_team - 1) == n {
+                                "★ ${team_nm(s, n.to_u64())}"
+                            } else {
+                                team_nm(s, n.to_u64())
                             }
-                            v.text_box("vnn${m}", team_nm(s, n.to_u64()), .Fixed { pt: 98.0 }, .Hug, n_st)
+                            let j_txt = "Judge: ${judge_names_line(s, m)}"
+
+                            if stacked {
+                                v.col("vm${m}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                                    v.row("vm1_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                        v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                        v.space()
+                                        v.text_box("vj${m}", j_txt, .Fixed { pt: row_inner - 88.0 }, .Hug, judge_r)
+                                    }
+                                    v.row("vm2_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                        v.row("vap${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: aff_pill_st }) { mut v =>
+                                            v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                                        }
+                                        v.text_box("van${m}", a_lbl, .Fill, .Hug, team_st)
+                                    }
+                                    v.row("vm3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                        v.row("vnp${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: neg_pill_st }) { mut v =>
+                                            v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                                        }
+                                        v.text_box("vnn${m}", n_lbl, .Fill, .Hug, team_st)
+                                    }
+                                }
+                            } else {
+                                v.row("vm${m}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                                    v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                    v.row("vap${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: aff_pill_st }) { mut v =>
+                                        v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                                    }
+                                    v.text_box("van${m}", a_lbl, .Fixed { pt: team_col_w }, .Hug, team_st)
+                                    v.text_box("vvs${m}", "vs", .Fixed { pt: 28.0 }, .Hug, vs_st)
+                                    v.row("vnp${m}", ui.Box { w: .Fixed { pt: 44.0 }, h: .Fixed { pt: 24.0 }, align: .Center, style: neg_pill_st }) { mut v =>
+                                        v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                                    }
+                                    v.text_box("vnn${m}", n_lbl, .Fixed { pt: team_col_w }, .Hug, team_st)
+                                    v.text_box("vj${m}", j_txt, .Fixed { pt: d_judge_w }, .Hug, judge_r)
+                                }
+                            }
                         }
-                    }
-                } else {
-                    v.row("vm${m}", ui.Box { gap: 10.0, style: row_pad, align: .Center }) { mut v =>
-                        v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 76.0 }, .Hug, room_st)
-                        v.row("vap${m}", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 20.0 }, align: .Center, style: aff_pill_st }) { mut v =>
-                            v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
-                        }
-                        v.text_box("van${m}", team_nm(s, a.to_u64()), .Fixed { pt: 148.0 }, .Hug, a_st)
-                        v.text_box("vvs${m}", "vs", .Fixed { pt: 28.0 }, .Hug, vs_st)
-                        v.row("vnp${m}", ui.Box { w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 20.0 }, align: .Center, style: neg_pill_st }) { mut v =>
-                            v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
-                        }
-                        v.text_box("vnn${m}", team_nm(s, n.to_u64()), .Fixed { pt: 148.0 }, .Hug, n_st)
-                        v.space()
-                        v.text_box("vj${m}", j_txt, .Fixed { pt: 190.0 }, .Hug, judge_r)
                     }
                 }
             }
         }
     }
-    }
 
     if !any_shown {
-        let empty_pad = v.style(ui.Style { pad: ui.Insets.all(14.0) })
+        let empty_pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
         v.col("vf-empty-c", ui.Box { style: card }) { mut v =>
             v.row("vf-empty-r", ui.Box { style: empty_pad }) { mut v =>
                 v.text_box("vf-empty-t", "条件に一致する試合がありません（「解除」で全試合を表示）", .Fill, .Hug, muted_st)
@@ -2004,12 +2099,8 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
 
 // === Organizer Edit Mode: 対戦表 ===
 
-fn match_row_style(mut v: ui.View<Msg>, compact: bool, is_mobile_card: bool, hard_code: u8, soft_code: u8, is_locked: bool) -> ui.StyleId {
-    let pad = if is_mobile_card {
-        ui.Insets.xy(8.0, 6.0)
-    } else {
-        ui.Insets.xy(if compact { 8.0 } else { 10.0 }, 6.0)
-    }
+fn match_row_style(mut v: ui.View<Msg>, compact: bool, hard_code: u8, soft_code: u8, is_locked: bool) -> ui.StyleId {
+    let pad = ui.Insets.xy(if compact { SPACE_3 } else { SPACE_4 }, if compact { SPACE_3 } else { SPACE_2 })
     if hard_code != 0 {
         v.style(ui.Style { pad: pad, bg: .Some(c_row_danger()) })
     } else if soft_code != 0 {
@@ -2021,29 +2112,29 @@ fn match_row_style(mut v: ui.View<Msg>, compact: bool, is_mobile_card: bool, har
     }
 }
 
-/// 選択中の試合行の直下に展開するインライン・プルダウンカード（#18181C 背景・1px #3F3F46 枠・6px 角R）
-fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Msg>) {
-    let wrap_px: f32 = if compact { 6.0 } else { 10.0 }
-    let card_px: f32 = if compact { 8.0 } else { 10.0 }
+/// 選択中の試合行の直下に展開するインライン・プルダウンカード（#18181D 背景・1px #62626E 枠・8px 角R）
+fn draw_match_picker(s: Model, m: u64, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
+    let wrap_px: f32 = if compact { SPACE_2 } else { SPACE_3 }
+    let card_px: f32 = SPACE_3
     let wrap_st = v.style(ui.Style {
         bg: .Some(c_bg_rail())
-        pad: ui.Insets.xy(wrap_px, 8.0)
+        pad: ui.Insets.xy(wrap_px, SPACE_2)
     })
     let drop_st = v.style(ui.Style {
-        radius: 6.0
+        radius: RADIUS_MD
         corners: .Rounded
-        bg: .Some(ui.Color.from_rgb(0x18181Cu32, 1.0))
+        bg: .Some(c_bg_btn_quiet())
         border_w: 1.0
-        border: .Some(ui.Color.from_rgb(0x3F3F46u32, 1.0))
+        border: .Some(c_border_control())
         pad: ui.Insets.all(card_px)
     })
     let title_st = v.style(ui.Style {
-        font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
+        font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD)
         color: .Some(c_text_main())
     })
     let empty_st = v.style(ui.Style {
-        font: ui.Font.sized(11.5, ui.FACE_REGULAR)
-        color: .Some(c_text_muted())
+        font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR)
+        color: .Some(c_text_sec())
     })
 
     let r_num = match_round(s, m)
@@ -2061,23 +2152,26 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
 
     let inner_raw = cw - 4.0 - (wrap_px * 2.0) - (card_px * 2.0)
     let inner_w = if inner_raw < 240.0 { 240.0 } else { inner_raw }
-    let cols: u64 = if compact { 2 } else { 3 }
-    let gap_x: f32 = if compact { 6.0 } else { 8.0 }
-    let item_w = if compact {
-        (inner_w - gap_x) * 0.5
+    let cols: u64 = if compact {
+        if kind <= 1 { 1 } else { 2 }
+    } else if stacked {
+        2
+    } else if cw >= 1040.0 {
+        4
     } else {
-        (inner_w - (gap_x * 2.0)) / 3.0
+        3
     }
-    let item_h: f32 = if compact { 29.0 } else { 30.0 }
-    let item_pt: f32 = if compact { 10.5 } else { 11.5 }
+    let gap_x: f32 = SPACE_2
+    let item_w = (inner_w - gap_x * ((cols - 1).to_f32())) / (cols.to_f32())
+    let item_h: f32 = ctrl_h(compact)
+    let item_pt: f32 = if compact { TEXT_CAPTION } else { TEXT_CALLOUT }
 
     slate_divider(mut v, "pkd${m}")
     v.col("pkw${m}", ui.Box { style: wrap_st }) { mut v =>
-        v.col("pkc${m}", ui.Box { gap: 7.0, style: drop_st }) { mut v =>
-            v.row("pkh${m}", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                v.text_box("pkt${m}", hdr_txt, .Fixed { pt: if compact { 220.0 } else { 340.0 } }, .Hug, title_st)
-                v.space()
-                fixed_btn_h(mut v, "pkx${m}", "閉じる", 60.0, 24.0, 11.0, .Secondary, false, .ClosePicker)
+        v.col("pkc${m}", ui.Box { gap: SPACE_2, style: drop_st }) { mut v =>
+            v.row("pkh${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                v.text_box("pkt${m}", hdr_txt, .Fill, .Hug, title_st)
+                fixed_btn_h(mut v, "pkx${m}", "閉じる", 72.0, ctrl_h(compact), TEXT_CALLOUT, .Secondary, false, .ClosePicker)
             }
             slate_divider(mut v, "pkdiv${m}")
 
@@ -2157,8 +2251,8 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
 
 fn draw_empty_note(mut v: ui.View<Msg>, key: str, text: str) {
     let card = card_style(mut v)
-    let muted = v.style(ui.Style { font: ui.Font.sized(12.5, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
-    let pad = v.style(ui.Style { pad: ui.Insets.xy(14.0, 16.0) })
+    let muted = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+    let pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
     v.col(key, ui.Box { style: card }) { mut v =>
         v.row("${key}-r", ui.Box { style: pad }) { mut v =>
             v.text_box("${key}-t", text, .Fill, .Hug, muted)
@@ -2166,52 +2260,218 @@ fn draw_empty_note(mut v: ui.View<Msg>, key: str, text: str) {
     }
 }
 
-fn draw_schedule_empty(s: Model, mut v: ui.View<Msg>) {
-    let title = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    v.text_box("sch-empty-h", "まだ対戦表がありません", .Fill, .Hug, title)
-    if roster_can_schedule(s) {
-        fixed_btn(mut v, "sch-empty-go", "対戦表を自動生成する", 196.0, .Primary, false, .CreateScheduleFromMaster)
-    } else {
-        fixed_btn(mut v, "sch-empty-go", "マスタでチーム・ジャッジを登録する", 280.0, .Secondary, false, .SetTab(0))
+fn draw_schedule_empty(s: Model, compact: bool, mut v: ui.View<Msg>) {
+    let card = card_style(mut v)
+    let pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
+    let title = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    v.col("sch-empty-card", ui.Box { style: card }) { mut v =>
+        v.col("sch-empty-in", ui.Box { gap: SPACE_3, style: pad }) { mut v =>
+            v.text_box("sch-empty-h", "まだ対戦表がありません", .Fill, .Hug, title)
+            if roster_can_schedule(s) {
+                fixed_btn(mut v, "sch-empty-go", "対戦表を自動生成する", 220.0, compact, .Primary, false, .CreateScheduleFromMaster)
+            } else {
+                fixed_btn(mut v, "sch-empty-go", "マスタでチーム・ジャッジを登録する", 300.0, compact, .Secondary, false, .SetTab(0))
+            }
+        }
     }
 }
 
-fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
+fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
     if active_match_count(s) == 0 {
-        draw_schedule_empty(s, mut v)
+        draw_schedule_empty(s, compact, mut v)
         return ()
     }
-    let header_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD), color: .Some(c_text_sec()) })
-    let round_hdr_st = v.style(ui.Style { font: ui.Font.sized(if compact { 12.0 } else { 12.5 }, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let slot_lock_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let muted_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_REGULAR), color: .Some(c_text_subtle()) })
-    let muted_r = v.style(ui.Style { font: ui.Font.aligned(11.5, ui.FACE_MEDIUM, .Right), color: .Some(c_text_sec()) })
-    let lock_r = v.style(ui.Style { font: ui.Font.aligned(11.5, ui.FACE_SEMIBOLD, .Right), color: .Some(c_text_main()) })
-    let muted_c = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_MEDIUM, .Center), color: .Some(c_text_subtle()) })
+    let slot_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(c_text_sec()) })
+    let round_hdr_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let slot_lock_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(c_text_main()) })
+    let muted_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+    let muted_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_TABULAR_MONO, .Right), color: .Some(c_text_sec()) })
+    let lock_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_TABULAR_MONO, .Right), color: .Some(c_text_main()) })
+    let muted_c = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(c_text_subtle()) })
     let card = card_style(mut v)
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
     let rhdr_norm = v.style(ui.Style {
-        pad: ui.Insets.xy(if compact { 8.0 } else { 10.0 }, if compact { 6.0 } else { 7.0 })
+        pad: ui.Insets.xy(row_px, if compact { SPACE_2 } else { SPACE_3 })
         bg: .Some(c_bg_rail())
     })
-    let rcnt_st = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_MEDIUM), color: .Some(c_text_dim()) })
+    let rcnt_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_TABULAR_MONO), color: .Some(c_text_muted()) })
 
     let mc = active_match_count(s)
     let rooms = rooms_of(s)
     let total_rounds = round_count(s)
     let lock_cnt = count_locked(s)
-    let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "${total_rounds}R×${rooms}室・全${mc}試合" }
+    let summary_txt = if lock_cnt > 0 {
+        "固定 ${lock_cnt}枠"
+    } else if compact {
+        "${total_rounds}R×${rooms}室·全${mc}試合"
+    } else {
+        "${total_rounds}R×${rooms}室 · 全${mc}試合"
+    }
     let summary_st = if lock_cnt > 0 { lock_r } else { muted_r }
 
-    if compact {
-        v.row("sched-bar", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-            fixed_btn(mut v, "btn-gen", "自動生成", 104.0, .Primary, false, .AutoGenerate)
-            fixed_btn(mut v, "btn-rebuild", "枠を再作成", 108.0, .Secondary, false, .RebuildSlots)
-            v.space()
-            v.text_box("sched-sum", summary_txt, .Fixed { pt: 108.0 }, .Hug, summary_st)
-        }
-        v.text_box("sched-hint", "枠をタップしてプルダウン選択・固定枠は自動生成で維持", .Fill, .Hug, muted_st)
+    if stacked {
+        let row_inner_raw = cw - row_px * 2.0 - 2.0
+        let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
+        let team_w = (row_inner - 20.0 - SPACE_2 * 2.0) * 0.5
+        let bh = ctrl_h(compact)
 
+        v.col("sched-top", ui.Box { gap: SPACE_2 }) { mut v =>
+            v.row("sched-bar", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                fixed_btn(mut v, "btn-gen", "自動生成", if compact { 104.0 } else { 136.0 }, compact, .Primary, false, .AutoGenerate)
+                fixed_btn(mut v, "btn-rebuild", "枠を再作成", if compact { 104.0 } else { 136.0 }, compact, .Secondary, false, .RebuildSlots)
+                v.text_box("sched-sum", summary_txt, .Fill, .Hug, summary_st)
+            }
+            v.text_box("sched-hint", "枠をタップしてプルダウン選択 · 固定枠は自動生成で維持", .Fill, .Hug, muted_st)
+        }
+
+        v.col("sched-rounds", ui.Box { gap: if compact { SPACE_4 } else { SPACE_6 } }) { mut v =>
+            if total_rounds >= 1 {
+                for r in 1..=total_rounds {
+                    let r_base = (r.to_u64() - 1) * rooms
+                    let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+                    let r_len = if r_end > r_base { r_end - r_base } else { 0 }
+                    let r_hard: u64 = 0
+                    for m in r_base..r_end {
+                        if match_violation_code(s, m) != 0 { r_hard += 1 }
+                    }
+
+                    v.col("rcard${r}", ui.Box { style: card }) { mut v =>
+                        v.row("rhdr${r}", ui.Box { gap: SPACE_2, style: rhdr_norm, align: .Center }) { mut v =>
+                            v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 76.0 }, .Hug, round_hdr_st)
+                            v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 56.0 }, .Hug, rcnt_st)
+                            if r_hard > 0 {
+                                status_pill(mut v, "rw${r}", "✕ 要確認 ${r_hard}件", 104.0, 24.0, c_danger_text(), c_danger_bg(), c_danger_border())
+                            }
+                            v.space()
+                        }
+
+                        for m in r_base..r_end {
+                            slate_divider(mut v, "sd${m}")
+                            let r_num = match_round(s, m)
+                            let rm_num = match_room(s, m)
+                            let hard_code = match_violation_code(s, m)
+                            let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
+                            let mark = if hard_code != 0 {
+                                "✕ ${violation_label(hard_code)}"
+                            } else if soft_code != 0 {
+                                "⚠ ${violation_label(soft_code)}"
+                            } else {
+                                "✓ OK"
+                            }
+                            let (m_fg, m_bg, m_bd) = if hard_code != 0 {
+                                (c_danger_text(), c_danger_bg(), c_danger_border())
+                            } else if soft_code != 0 {
+                                (c_warn_text(), c_warn_bg(), c_warn_border())
+                            } else {
+                                (c_ok_text(), c_ok_bg(), c_ok_border())
+                            }
+                            let is_lk = s.locked[m]
+                            let rk_st = if is_lk { slot_lock_st } else { slot_st }
+                            let lock_lbl = if is_lk { "✓ 固定中" } else { "固定" }
+                            let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
+                            let row_st = match_row_style(mut v, compact, hard_code, soft_code, is_lk)
+
+                            let row_pk = s.picker_open && s.picker_match == m && !is_lk
+                            let af_open = row_pk && s.picker_kind == 0
+                            let ng_open = row_pk && s.picker_kind == 1
+                            let j0_open = row_pk && s.picker_kind == 2
+                            let j1_open = row_pk && s.picker_kind == 3
+                            let j2_open = row_pk && s.picker_kind == 4
+
+                            let af_lbl = if is_lk {
+                                team_nm(s, s.aff[m].to_u64())
+                            } else if af_open {
+                                "${team_nm(s, s.aff[m].to_u64())} ▴"
+                            } else {
+                                "${team_nm(s, s.aff[m].to_u64())} ▾"
+                            }
+                            let ng_lbl = if is_lk {
+                                team_nm(s, s.neg[m].to_u64())
+                            } else if ng_open {
+                                "${team_nm(s, s.neg[m].to_u64())} ▴"
+                            } else {
+                                "${team_nm(s, s.neg[m].to_u64())} ▾"
+                            }
+                            let af_tone: BtnTone = if af_open { .Active } else { .SubtlePill }
+                            let ng_tone: BtnTone = if ng_open { .Active } else { .SubtlePill }
+                            let j0_tone: BtnTone = if j0_open { .Active } else { .SubtlePill }
+                            let j1_tone: BtnTone = if j1_open { .Active } else { .SubtlePill }
+                            let j2_tone: BtnTone = if j2_open { .Active } else { .SubtlePill }
+
+                            v.col("mr${m}", ui.Box { gap: SPACE_2, style: row_st }) { mut v =>
+                                v.row("mr1_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                    v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 48.0 }, .Hug, rk_st)
+                                    status_pill(mut v, "mk${m}", mark, 76.0, 24.0, m_fg, m_bg, m_bd)
+                                    v.space()
+                                    fixed_btn_h(mut v, "sw${m}", "反転", 64.0, bh, TEXT_CALLOUT, .Quiet, is_lk, .SwapSides(m))
+                                    fixed_btn_h(mut v, "lk${m}", lock_lbl, 84.0, bh, TEXT_CALLOUT, lock_tone, false, .ToggleLock(m))
+                                }
+                                v.row("mr2_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                    fixed_btn(mut v, "af${m}", af_lbl, team_w, compact, af_tone, is_lk, .OpenPicker(m, 0))
+                                    v.text_box("vs${m}", "vs", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                                    fixed_btn(mut v, "ng${m}", ng_lbl, team_w, compact, ng_tone, is_lk, .OpenPicker(m, 1))
+                                }
+                                v.row("mr3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                    let jn0 = judge_nm(s, s.j1[m].to_u64())
+                                    let jn1 = judge_nm(s, s.j2[m].to_u64())
+                                    let jn2 = judge_nm(s, s.j3[m].to_u64())
+                                    if s.judges_per_match == 1 {
+                                        let jl0 = if is_lk { "Judge: ${jn0}" } else if j0_open { "Judge: ${jn0} ▴" } else { "Judge: ${jn0} ▾" }
+                                        fixed_btn(mut v, "j0_${m}", jl0, row_inner, compact, j0_tone, is_lk, .OpenPicker(m, 2))
+                                    } else if s.judges_per_match == 2 {
+                                        let jw2 = (row_inner - SPACE_2) * 0.5
+                                        let jl0 = if is_lk { "J1: ${jn0}" } else if j0_open { "J1: ${jn0} ▴" } else { "J1: ${jn0} ▾" }
+                                        let jl1 = if is_lk { "J2: ${jn1}" } else if j1_open { "J2: ${jn1} ▴" } else { "J2: ${jn1} ▾" }
+                                        fixed_btn(mut v, "j0_${m}", jl0, jw2, compact, j0_tone, is_lk, .OpenPicker(m, 2))
+                                        fixed_btn(mut v, "j1_${m}", jl1, jw2, compact, j1_tone, is_lk, .OpenPicker(m, 3))
+                                    } else {
+                                        let jw3 = (row_inner - SPACE_2 * 2.0) / 3.0
+                                        let jl0 = if is_lk { "J1:${jn0}" } else if j0_open { "J1:${jn0} ▴" } else { "J1:${jn0} ▾" }
+                                        let jl1 = if is_lk { "J2:${jn1}" } else if j1_open { "J2:${jn1} ▴" } else { "J2:${jn1} ▾" }
+                                        let jl2 = if is_lk { "J3:${jn2}" } else if j2_open { "J3:${jn2} ▴" } else { "J3:${jn2} ▾" }
+                                        fixed_btn(mut v, "j0_${m}", jl0, jw3, compact, j0_tone, is_lk, .OpenPicker(m, 2))
+                                        fixed_btn(mut v, "j1_${m}", jl1, jw3, compact, j1_tone, is_lk, .OpenPicker(m, 3))
+                                        fixed_btn(mut v, "j2_${m}", jl2, jw3, compact, j2_tone, is_lk, .OpenPicker(m, 4))
+                                    }
+                                }
+                            }
+                            if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
+                                draw_match_picker(s, m, compact, stacked, cw, mut v)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return ()
+    }
+
+    // Expanded / Large / Extra-large table layout (fluid column widths scaled to cw)
+    let row_inner_raw = cw - SPACE_4 * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 740.0 { 740.0 } else { row_inner_raw }
+    let slot_w: f32 = 64.0
+    let chk_w: f32 = 88.0
+    let op_w: f32 = 176.0
+    let col_gap: f32 = SPACE_3
+    let flex_w = row_inner - slot_w - chk_w - op_w - col_gap * 5.0
+    let aff_w = flex_w * 0.34
+    let neg_w = flex_w * 0.34
+    let j_total = flex_w - aff_w - neg_w
+
+    v.col("sched-top", ui.Box { gap: SPACE_2 }) { mut v =>
+        v.row("sched-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+            fixed_btn(mut v, "btn-gen", "自動生成（最適化）", 196.0, false, .Primary, false, .AutoGenerate)
+            fixed_btn(mut v, "btn-rebuild", "対戦枠を再作成", 156.0, false, .Secondary, false, .RebuildSlots)
+            v.space()
+            v.text_box("sched-sum", summary_txt, .Fixed { pt: 200.0 }, .Hug, summary_st)
+        }
+        v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックしてプルダウンから選択できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
+    }
+
+    v.col("sched-rounds", ui.Box { gap: SPACE_6 }) { mut v =>
         if total_rounds >= 1 {
+            let col_hdr_pad = v.style(ui.Style { pad: ui.Insets.xy(SPACE_4, SPACE_2), bg: .Some(c_bg_surface()) })
+            let chk_hdr_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(c_text_muted()) })
             for r in 1..=total_rounds {
                 let r_base = (r.to_u64() - 1) * rooms
                 let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
@@ -2222,15 +2482,25 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                 }
 
                 v.col("rcard${r}", ui.Box { style: card }) { mut v =>
-                    v.row("rhdr${r}", ui.Box { gap: 6.0, style: rhdr_norm, align: .Center }) { mut v =>
-                        v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 64.0 }, .Hug, round_hdr_st)
-                        v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 48.0 }, .Hug, rcnt_st)
+                    v.row("rhdr${r}", ui.Box { gap: SPACE_3, style: rhdr_norm, align: .Center }) { mut v =>
+                        v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 84.0 }, .Hug, round_hdr_st)
+                        v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 60.0 }, .Hug, rcnt_st)
                         if r_hard > 0 {
-                            status_pill(mut v, "rw${r}", "要確認 ${r_hard}件", 68.0, 19.0, c_danger_text(), c_danger_bg(), c_danger_border())
+                            status_pill(mut v, "rw${r}", "✕ 要確認 ${r_hard}件", 108.0, 24.0, c_danger_text(), c_danger_bg(), c_danger_border())
                         }
                         v.space()
                     }
-
+                    if r == 1 {
+                        slate_divider(mut v, "chd${r}")
+                        v.row("hdr", ui.Box { gap: col_gap, style: col_hdr_pad, align: .Center }) { mut v =>
+                            v.text_box("h-r", "枠", .Fixed { pt: slot_w }, .Hug, rcnt_st)
+                            v.text_box("h-aff", "Aff", .Fixed { pt: aff_w }, .Hug, rcnt_st)
+                            v.text_box("h-neg", "Neg", .Fixed { pt: neg_w }, .Hug, rcnt_st)
+                            v.text_box("h-j", "ジャッジ", .Fixed { pt: j_total }, .Hug, rcnt_st)
+                            v.text_box("h-chk", "判定", .Fixed { pt: chk_w }, .Hug, chk_hdr_st)
+                            v.text_box("h-op", "操作", .Fixed { pt: op_w }, .Hug, rcnt_st)
+                        }
+                    }
                     for m in r_base..r_end {
                         slate_divider(mut v, "sd${m}")
                         let r_num = match_round(s, m)
@@ -2238,11 +2508,11 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                         let hard_code = match_violation_code(s, m)
                         let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
                         let mark = if hard_code != 0 {
-                            violation_label(hard_code)
+                            "✕ ${violation_label(hard_code)}"
                         } else if soft_code != 0 {
-                            violation_label(soft_code)
+                            "⚠ ${violation_label(soft_code)}"
                         } else {
-                            "OK"
+                            "✓ OK"
                         }
                         let (m_fg, m_bg, m_bd) = if hard_code != 0 {
                             (c_danger_text(), c_danger_bg(), c_danger_border())
@@ -2252,180 +2522,43 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                             (c_ok_text(), c_ok_bg(), c_ok_border())
                         }
                         let is_lk = s.locked[m]
-                        let rk_st = if is_lk { slot_lock_st } else { header_st }
-                        let lock_lbl = if is_lk { "固定中" } else { "固定" }
+                        let rk_st = if is_lk { slot_lock_st } else { slot_st }
+                        let lock_lbl = if is_lk { "✓ 固定中" } else { "固定" }
                         let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                        let row_st = match_row_style(mut v, true, true, hard_code, soft_code, is_lk)
-
+                        let row_st = match_row_style(mut v, false, hard_code, soft_code, is_lk)
                         let row_pk = s.picker_open && s.picker_match == m && !is_lk
-                        let af_open = row_pk && s.picker_kind == 0
-                        let ng_open = row_pk && s.picker_kind == 1
-                        let j0_open = row_pk && s.picker_kind == 2
-                        let j1_open = row_pk && s.picker_kind == 3
-                        let j2_open = row_pk && s.picker_kind == 4
 
-                        let af_lbl = if is_lk {
-                            team_nm(s, s.aff[m].to_u64())
-                        } else if af_open {
-                            "${team_nm(s, s.aff[m].to_u64())} ▴"
-                        } else {
-                            "${team_nm(s, s.aff[m].to_u64())} ▾"
-                        }
-                        let ng_lbl = if is_lk {
-                            team_nm(s, s.neg[m].to_u64())
-                        } else if ng_open {
-                            "${team_nm(s, s.neg[m].to_u64())} ▴"
-                        } else {
-                            "${team_nm(s, s.neg[m].to_u64())} ▾"
-                        }
-                        let af_tone: BtnTone = if af_open { .Active } else { .SubtlePill }
-                        let ng_tone: BtnTone = if ng_open { .Active } else { .SubtlePill }
-                        let j0_tone: BtnTone = if j0_open { .Active } else { .SubtlePill }
-                        let j1_tone: BtnTone = if j1_open { .Active } else { .SubtlePill }
-                        let j2_tone: BtnTone = if j2_open { .Active } else { .SubtlePill }
-
-                        v.col("mr${m}", ui.Box { gap: 5.0, style: row_st }) { mut v =>
-                            v.row("mr1_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
-                                v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 44.0 }, .Hug, rk_st)
-                                status_pill(mut v, "mk${m}", mark, 48.0, 20.0, m_fg, m_bg, m_bd)
-                                v.space()
-                                fixed_btn_h(mut v, "sw${m}", "反転", 60.0, 26.0, 11.0, .Quiet, is_lk, .SwapSides(m))
-                                fixed_btn_h(mut v, "lk${m}", lock_lbl, 68.0, 26.0, 11.0, lock_tone, false, .ToggleLock(m))
-                            }
-                            v.row("mr2_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
-                                fixed_btn(mut v, "af${m}", af_lbl, 95.0, af_tone, is_lk, .OpenPicker(m, 0))
-                                v.text_box("vs${m}", "v", .Fixed { pt: 10.0 }, .Hug, muted_c)
-                                fixed_btn(mut v, "ng${m}", ng_lbl, 95.0, ng_tone, is_lk, .OpenPicker(m, 1))
-                                v.space()
-                                v.row("jbox${m}", ui.Box { w: .Fixed { pt: 92.0 }, gap: 2.0, align: .Center }) { mut v =>
-                                    let jn0 = judge_nm(s, s.j1[m].to_u64())
-                                    let jn1 = judge_nm(s, s.j2[m].to_u64())
-                                    let jn2 = judge_nm(s, s.j3[m].to_u64())
-                                    if s.judges_per_match == 1 {
-                                        let jl0 = if is_lk { "J:${jn0}" } else if j0_open { "J:${jn0} ▴" } else { "J:${jn0} ▾" }
-                                        fixed_btn(mut v, "j0_${m}", jl0, 92.0, j0_tone, is_lk, .OpenPicker(m, 2))
-                                    } else if s.judges_per_match == 2 {
-                                        let jl0 = if is_lk { jn0 } else if j0_open { "${jn0} ▴" } else { "${jn0} ▾" }
-                                        let jl1 = if is_lk { jn1 } else if j1_open { "${jn1} ▴" } else { "${jn1} ▾" }
-                                        fixed_btn(mut v, "j0_${m}", jl0, 45.0, j0_tone, is_lk, .OpenPicker(m, 2))
-                                        fixed_btn(mut v, "j1_${m}", jl1, 45.0, j1_tone, is_lk, .OpenPicker(m, 3))
-                                    } else {
-                                        let jl0 = if is_lk { jn0 } else if j0_open { "${jn0}▴" } else { "${jn0}▾" }
-                                        let jl1 = if is_lk { jn1 } else if j1_open { "${jn1}▴" } else { "${jn1}▾" }
-                                        let jl2 = if is_lk { jn2 } else if j2_open { "${jn2}▴" } else { "${jn2}▾" }
-                                        fixed_btn(mut v, "j0_${m}", jl0, 29.0, j0_tone, is_lk, .OpenPicker(m, 2))
-                                        fixed_btn(mut v, "j1_${m}", jl1, 29.0, j1_tone, is_lk, .OpenPicker(m, 3))
-                                        fixed_btn(mut v, "j2_${m}", jl2, 29.0, j2_tone, is_lk, .OpenPicker(m, 4))
-                                    }
+                        v.row("mr${m}", ui.Box { gap: col_gap, style: row_st, align: .Center }) { mut v =>
+                            v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: slot_w }, .Hug, rk_st)
+                            dropdown_cell_btn(mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), aff_w, false, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
+                            dropdown_cell_btn(mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), neg_w, false, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
+                            v.row("jbox${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1, align: .Center }) { mut v =>
+                                if s.judges_per_match == 1 {
+                                    dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), j_total, false, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                } else if s.judges_per_match == 2 {
+                                    let jw2 = (j_total - SPACE_1) * 0.5
+                                    dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), jw2, false, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                    dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), jw2, false, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                                } else {
+                                    let jw3 = (j_total - SPACE_1 * 2.0) / 3.0
+                                    dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                    dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                                    dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), jw3, false, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
                                 }
+                            }
+                            v.row("mkw${m}", ui.Box { w: .Fixed { pt: chk_w }, align: .Center }) { mut v =>
+                                v.space()
+                                status_pill(mut v, "mk${m}", mark, 80.0, 24.0, m_fg, m_bg, m_bd)
+                                v.space()
+                            }
+                            v.row("op${m}", ui.Box { w: .Fixed { pt: op_w }, gap: SPACE_2, align: .Center }) { mut v =>
+                                fixed_btn(mut v, "sw${m}", "反転", 76.0, false, .Quiet, is_lk, .SwapSides(m))
+                                fixed_btn(mut v, "lk${m}", lock_lbl, 92.0, false, lock_tone, false, .ToggleLock(m))
                             }
                         }
                         if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
-                            draw_match_picker(s, m, true, cw, mut v)
+                            draw_match_picker(s, m, false, false, cw, mut v)
                         }
-                    }
-                }
-            }
-        }
-        return ()
-    }
-
-    v.row("sched-bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        fixed_btn(mut v, "btn-gen", "自動生成（最適化）", 176.0, .Primary, false, .AutoGenerate)
-        fixed_btn(mut v, "btn-rebuild", "対戦枠を再作成", 148.0, .Secondary, false, .RebuildSlots)
-        v.space()
-        v.text_box("sched-sum", summary_txt, .Fixed { pt: 168.0 }, .Hug, summary_st)
-    }
-
-    v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックしてプルダウンから選択できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
-
-    if total_rounds >= 1 {
-        let col_hdr_pad = v.style(ui.Style { pad: ui.Insets.xy(10.0, 5.0), bg: .Some(c_bg_surface()) })
-        let chk_hdr_st = v.style(ui.Style { font: ui.Font.aligned(11.0, ui.FACE_MEDIUM, .Center), color: .Some(c_text_dim()) })
-        for r in 1..=total_rounds {
-            let r_base = (r.to_u64() - 1) * rooms
-            let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
-            let r_len = if r_end > r_base { r_end - r_base } else { 0 }
-            let r_hard: u64 = 0
-            for m in r_base..r_end {
-                if match_violation_code(s, m) != 0 { r_hard += 1 }
-            }
-
-            v.col("rcard${r}", ui.Box { style: card }) { mut v =>
-                v.row("rhdr${r}", ui.Box { gap: 8.0, style: rhdr_norm, align: .Center }) { mut v =>
-                    v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 76.0 }, .Hug, round_hdr_st)
-                    v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 52.0 }, .Hug, rcnt_st)
-                    if r_hard > 0 {
-                        status_pill(mut v, "rw${r}", "要確認 ${r_hard}件", 72.0, 20.0, c_danger_text(), c_danger_bg(), c_danger_border())
-                    }
-                    v.space()
-                }
-                if r == 1 {
-                    slate_divider(mut v, "chd${r}")
-                    v.row("hdr", ui.Box { gap: 8.0, style: col_hdr_pad, align: .Center }) { mut v =>
-                        v.text_box("h-r", "枠", .Fixed { pt: 56.0 }, .Hug, rcnt_st)
-                        v.text_box("h-aff", "Aff", .Fixed { pt: 120.0 }, .Hug, rcnt_st)
-                        v.text_box("h-neg", "Neg", .Fixed { pt: 120.0 }, .Hug, rcnt_st)
-                        v.text_box("h-j", "ジャッジ", .Fixed { pt: 140.0 }, .Hug, rcnt_st)
-                        v.text_box("h-chk", "判定", .Fixed { pt: 64.0 }, .Hug, chk_hdr_st)
-                        v.text_box("h-op", "操作", .Fixed { pt: 164.0 }, .Hug, rcnt_st)
-                    }
-                }
-                for m in r_base..r_end {
-                    slate_divider(mut v, "sd${m}")
-                    let r_num = match_round(s, m)
-                    let rm_num = match_room(s, m)
-                    let hard_code = match_violation_code(s, m)
-                    let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
-                    let mark = if hard_code != 0 {
-                        violation_label(hard_code)
-                    } else if soft_code != 0 {
-                        violation_label(soft_code)
-                    } else {
-                        "OK"
-                    }
-                    let (m_fg, m_bg, m_bd) = if hard_code != 0 {
-                        (c_danger_text(), c_danger_bg(), c_danger_border())
-                    } else if soft_code != 0 {
-                        (c_warn_text(), c_warn_bg(), c_warn_border())
-                    } else {
-                        (c_ok_text(), c_ok_bg(), c_ok_border())
-                    }
-                    let is_lk = s.locked[m]
-                    let rk_st = if is_lk { slot_lock_st } else { header_st }
-                    let lock_lbl = if is_lk { "固定中" } else { "固定" }
-                    let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                    let row_st = match_row_style(mut v, false, false, hard_code, soft_code, is_lk)
-                    let row_pk = s.picker_open && s.picker_match == m && !is_lk
-
-                    v.row("mr${m}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
-                        v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 56.0 }, .Hug, rk_st)
-                        dropdown_cell_btn(mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), 120.0, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
-                        dropdown_cell_btn(mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), 120.0, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
-                        v.row("jbox${m}", ui.Box { w: .Fixed { pt: 140.0 }, gap: 4.0, align: .Center }) { mut v =>
-                            if s.judges_per_match == 1 {
-                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 140.0, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                            } else if s.judges_per_match == 2 {
-                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 68.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 68.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
-                            } else {
-                                dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 44.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                                dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 44.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
-                                dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), 44.0, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
-                            }
-                        }
-                        v.row("mkw${m}", ui.Box { w: .Fixed { pt: 64.0 }, align: .Center }) { mut v =>
-                            v.space()
-                            status_pill(mut v, "mk${m}", mark, 56.0, 21.0, m_fg, m_bg, m_bd)
-                            v.space()
-                        }
-                        v.row("op${m}", ui.Box { w: .Fixed { pt: 164.0 }, gap: 6.0, align: .Center }) { mut v =>
-                            fixed_btn(mut v, "sw${m}", "反転", 72.0, .Quiet, is_lk, .SwapSides(m))
-                            fixed_btn(mut v, "lk${m}", lock_lbl, 82.0, lock_tone, false, .ToggleLock(m))
-                        }
-                    }
-                    if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
-                        draw_match_picker(s, m, false, cw, mut v)
                     }
                 }
             }
@@ -2433,86 +2566,94 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     }
 }
 
-// === 集計 (Calm Slate/Emerald for balanced rows, Amber highlight for anomalies) ===
+// === 集計 (Calm Monochrome for balanced rows, Amber highlight + ⚠ icon for anomalies) ===
 
-fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
+fn draw_stats(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
     if active_match_count(s) == 0 {
         draw_empty_note(mut v, "st-empty", "対戦表を作成すると集計が表示されます")
         return ()
     }
-    let header_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_MEDIUM), color: .Some(c_text_muted()) })
-    let muted_st = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_REGULAR), color: .Some(c_text_muted()) })
+    let header_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_MEDIUM), color: .Some(c_text_sec()) })
     let card = card_style(mut v)
-    let cell_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_MEDIUM), color: .Some(c_text_main()) })
-    let cell_warn = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), color: .Some(c_warn_text()) })
-    let right_ok = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_REGULAR, .Right), color: .Some(c_text_main()) })
-    let right_warn = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Right), color: .Some(c_warn_text()) })
-    let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let cell_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_MEDIUM), color: .Some(c_text_main()) })
+    let cell_warn = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(c_warn_text()) })
+    let num_ok = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(c_text_sec()) })
+    let num_warn = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(c_warn_text()) })
+    let right_ok = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Right), color: .Some(c_text_main()) })
+    let right_warn = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Right), color: .Some(c_warn_text()) })
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
 
-    let pad_norm = v.style(ui.Style { pad: ui.Insets.xy(if compact { 10.0 } else { 12.0 }, 7.0) })
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let pad_norm = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_3) })
     let pad_warn = v.style(ui.Style {
-        pad: ui.Insets.xy(if compact { 10.0 } else { 12.0 }, 7.0)
+        pad: ui.Insets.xy(row_px, SPACE_3)
         bg: .Some(c_row_warn())
     })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
 
     let mc = active_match_count(s)
     let expected_m = s.matches_per_team.to_i64()
 
-    v.text_box("st-t-title", "チーム別集計（試合数・Aff / Neg バランス）", .Fill, .Hug, sec_st)
-    v.col("st-teams", ui.Box { style: card }) { mut v =>
-        let shown_t: u64 = 0
-        for ti in 0..s.team_count.to_u64() {
-            if !s.team_active[ti] { continue }
-            if shown_t > 0 { slate_divider(mut v, "std${ti}") }
-            shown_t += 1
-            let ac: i64 = 0
-            let nc: i64 = 0
-            for m in 0..mc {
-                if s.aff[m].to_u64() == ti { ac += 1 }
-                if s.neg[m].to_u64() == ti { nc += 1 }
-            }
-            let total = ac + nc
-            let diff = ac - nc
-            let abs_diff = if diff >= 0 { diff } else { -diff }
-            let diff_txt = if diff > 0 { "+${diff}" } else { "${diff}" }
-
-            let side_anom = abs_diff > 1
-            let count_anom = total != expected_m
-            let is_anom = side_anom || count_anom
-            let row_st = if is_anom { pad_warn } else { pad_norm }
-            let name_st = if is_anom { cell_warn } else { cell_st }
-            let state_lbl = if side_anom { "偏り注意" } else if count_anom { "試合数差" } else { "均等" }
-            let (s_fg, s_bg, s_bd) = if is_anom {
-                (c_warn_text(), c_warn_bg(), c_warn_border())
-            } else {
-                (c_ok_text(), c_ok_bg(), c_ok_border())
-            }
-
-            if compact {
-                v.col("str${ti}", ui.Box { gap: 3.0, style: row_st }) { mut v =>
-                    v.row("str1_${ti}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                        v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: 112.0 }, .Hug, name_st)
-                        v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 84.0 }, .Hug, header_st)
-                        v.space()
-                        status_pill(mut v, "ts${ti}", state_lbl, 64.0, 20.0, s_fg, s_bg, s_bd)
-                    }
-                    let detail_st = if is_anom { cell_warn } else { muted_st }
-                    v.text_box("tb${ti}", "計${total}試合  (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", .Fill, .Hug, detail_st)
+    v.col("st-t-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("st-t-title", "チーム別集計（試合数・Aff / Neg バランス）", .Fill, .Hug, sec_st)
+        v.col("st-teams", ui.Box { style: card }) { mut v =>
+            let shown_t: u64 = 0
+            for ti in 0..s.team_count.to_u64() {
+                if !s.team_active[ti] { continue }
+                if shown_t > 0 { slate_divider(mut v, "std${ti}") }
+                shown_t += 1
+                let ac: i64 = 0
+                let nc: i64 = 0
+                for m in 0..mc {
+                    if s.aff[m].to_u64() == ti { ac += 1 }
+                    if s.neg[m].to_u64() == ti { nc += 1 }
                 }
-            } else {
-                v.row("str${ti}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
-                    v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: 150.0 }, .Hug, name_st)
-                    v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 120.0 }, .Hug, header_st)
-                    v.space()
-                    let num_st = if is_anom { right_warn } else { right_ok }
-                    v.text_box("tt${ti}", "計 ${total} 試合 (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", .Fixed { pt: 280.0 }, .Hug, num_st)
-                    status_pill(mut v, "ts${ti}", state_lbl, 68.0, 21.0, s_fg, s_bg, s_bd)
+                let total = ac + nc
+                let diff = ac - nc
+                let abs_diff = if diff >= 0 { diff } else { -diff }
+                let diff_txt = if diff > 0 { "+${diff}" } else { "${diff}" }
+
+                let side_anom = abs_diff > 1
+                let count_anom = total != expected_m
+                let is_anom = side_anom || count_anom
+                let row_st = if is_anom { pad_warn } else { pad_norm }
+                let name_st = if is_anom { cell_warn } else { cell_st }
+                let state_lbl = if side_anom { "⚠ 偏り注意" } else if count_anom { "⚠ 試合数差" } else { "✓ 均等" }
+                let (s_fg, s_bg, s_bd) = if is_anom {
+                    (c_warn_text(), c_warn_bg(), c_warn_border())
+                } else {
+                    (c_ok_text(), c_ok_bg(), c_ok_border())
+                }
+
+                if stacked {
+                    let aff_w: f32 = if compact { 96.0 } else { 140.0 }
+                    let pill_w: f32 = 96.0
+                    let nm_w = row_inner - aff_w - pill_w - SPACE_2 * 2.0
+                    v.col("str${ti}", ui.Box { gap: SPACE_1, style: row_st }) { mut v =>
+                        v.row("str1_${ti}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: if nm_w < 100.0 { 100.0 } else { nm_w } }, .Hug, name_st)
+                            v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: aff_w }, .Hug, header_st)
+                            status_pill(mut v, "ts${ti}", state_lbl, pill_w, 24.0, s_fg, s_bg, s_bd)
+                        }
+                        let detail_st = if is_anom { num_warn } else { num_ok }
+                        v.text_box("tb${ti}", "計${total}試合 (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", .Fill, .Hug, detail_st)
+                    }
+                } else {
+                    v.row("str${ti}", ui.Box { gap: SPACE_3, style: row_st, align: .Center }) { mut v =>
+                        v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: 180.0 }, .Hug, name_st)
+                        v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 140.0 }, .Hug, header_st)
+                        v.space()
+                        let num_st = if is_anom { right_warn } else { right_ok }
+                        v.text_box("tt${ti}", "計 ${total} 試合 (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", .Fixed { pt: 320.0 }, .Hug, num_st)
+                        status_pill(mut v, "ts${ti}", state_lbl, 96.0, 24.0, s_fg, s_bg, s_bd)
+                    }
                 }
             }
         }
     }
 
-    // ジャッジ担当回数の最小・最大を求めて極端な偏りをアンバー表示
+    // ジャッジ担当回数の最小・最大を求めて極端な偏りをアンバー＋⚠表示
     let jp = s.judges_per_match
     let min_j: u64 = 999
     let max_j: u64 = 0
@@ -2528,37 +2669,42 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
         if c > max_j { max_j = c }
     }
 
-    v.text_box("st-j-title", "ジャッジ別担当回数", .Fill, .Hug, sec_st)
-    v.col("st-judges", ui.Box { style: card }) { mut v =>
-        let shown_j: u64 = 0
-        for ji in 0..s.judge_count.to_u64() {
-            if !s.judge_active[ji] { continue }
-            if shown_j > 0 { slate_divider(mut v, "sjd${ji}") }
-            shown_j += 1
-            let cnt: u64 = 0
-            for m in 0..mc {
-                for slot in 0..jp {
-                    if judge_of(s, m, slot).to_u64() == ji { cnt += 1 }
+    v.col("st-j-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("st-j-title", "ジャッジ別担当回数", .Fill, .Hug, sec_st)
+        v.col("st-judges", ui.Box { style: card }) { mut v =>
+            let shown_j: u64 = 0
+            for ji in 0..s.judge_count.to_u64() {
+                if !s.judge_active[ji] { continue }
+                if shown_j > 0 { slate_divider(mut v, "sjd${ji}") }
+                shown_j += 1
+                let cnt: u64 = 0
+                for m in 0..mc {
+                    for slot in 0..jp {
+                        if judge_of(s, m, slot).to_u64() == ji { cnt += 1 }
+                    }
                 }
-            }
-            let j_anom = max_j > min_j + 1 && cnt > min_j + 1
-            let row_st = if j_anom { pad_warn } else { pad_norm }
-            let cnt_st = if j_anom { right_warn } else { right_ok }
-            let name_st = if j_anom { cell_warn } else { cell_st }
-            let win_txt = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
-            if compact {
-                v.row("sjr${ji}", ui.Box { gap: 6.0, style: row_st, align: .Center }) { mut v =>
-                    v.text_box("jn${ji}", "J:${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: 112.0 }, .Hug, name_st)
-                    v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 88.0 }, .Hug, header_st)
-                    v.space()
-                    v.text_box("jc${ji}", "${cnt}回", .Fixed { pt: 64.0 }, .Hug, cnt_st)
-                }
-            } else {
-                v.row("sjr${ji}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
-                    v.text_box("jn${ji}", "ジャッジ ${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: 200.0 }, .Hug, name_st)
-                    v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 140.0 }, .Hug, header_st)
-                    v.space()
-                    v.text_box("jc${ji}", "${cnt} 回", .Fixed { pt: 100.0 }, .Hug, cnt_st)
+                let j_anom = max_j > min_j + 1 && cnt > min_j + 1
+                let row_st = if j_anom { pad_warn } else { pad_norm }
+                let cnt_st = if j_anom { right_warn } else { right_ok }
+                let name_st = if j_anom { cell_warn } else { cell_st }
+                let win_txt = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
+                let cnt_lbl = if j_anom { "⚠ ${cnt}回" } else { "${cnt}回" }
+                if stacked {
+                    let cnt_w: f32 = 76.0
+                    let aff_w: f32 = if compact { 96.0 } else { 140.0 }
+                    let nm_w = row_inner - aff_w - cnt_w - SPACE_2 * 2.0
+                    v.row("sjr${ji}", ui.Box { gap: SPACE_2, style: row_st, align: .Center }) { mut v =>
+                        v.text_box("jn${ji}", "J:${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: if nm_w < 120.0 { 120.0 } else { nm_w } }, .Hug, name_st)
+                        v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: aff_w }, .Hug, header_st)
+                        v.text_box("jc${ji}", cnt_lbl, .Fixed { pt: cnt_w }, .Hug, cnt_st)
+                    }
+                } else {
+                    v.row("sjr${ji}", ui.Box { gap: SPACE_3, style: row_st, align: .Center }) { mut v =>
+                        v.text_box("jn${ji}", "ジャッジ ${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: 240.0 }, .Hug, name_st)
+                        v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 160.0 }, .Hug, header_st)
+                        v.space()
+                        v.text_box("jc${ji}", if j_anom { "⚠ ${cnt} 回" } else { "${cnt} 回" }, .Fixed { pt: 120.0 }, .Hug, cnt_st)
+                    }
                 }
             }
         }
@@ -2586,17 +2732,26 @@ fn aff_is_used(s: Model, code: u8) -> bool {
     false
 }
 
-fn draw_aff_menu(s: Model, kind: u8, idx: u64, cur: u8, compact: bool, mut v: ui.View<Msg>) {
-    let wrap_st = v.style(ui.Style { bg: .Some(c_bg_rail()), pad: ui.Insets.xy(if compact { 6.0 } else { 8.0 }, 6.0) })
+fn draw_aff_menu(s: Model, kind: u8, idx: u64, cur: u8, compact: bool, cw: f32, mut v: ui.View<Msg>) {
+    let wrap_px = if compact { SPACE_2 } else { SPACE_3 }
+    let wrap_st = v.style(ui.Style { bg: .Some(c_bg_rail()), pad: ui.Insets.xy(wrap_px, SPACE_2) })
     let drop_st = v.style(ui.Style {
-        radius: 6.0
+        radius: RADIUS_MD
         corners: .Rounded
-        bg: .Some(ui.Color.from_rgb(0x18181Cu32, 1.0))
+        bg: .Some(c_bg_btn_quiet())
         border_w: 1.0
-        border: .Some(ui.Color.from_rgb(0x3F3F46u32, 1.0))
-        pad: ui.Insets.all(8.0)
+        border: .Some(c_border_control())
+        pad: ui.Insets.all(SPACE_3)
     })
-    let item_w: f32 = if compact { 280.0 } else { 360.0 }
+    let inner_raw = cw - 4.0 - wrap_px * 2.0 - SPACE_3 * 2.0
+    let item_w: f32 = if compact {
+        if inner_raw < 220.0 { 220.0 } else { inner_raw }
+    } else if inner_raw < 360.0 {
+        inner_raw
+    } else {
+        360.0
+    }
+    let bh = ctrl_h(compact)
     let codes: [u8; 32] = [0u8; 32]
     let n: u64 = 0
     let ac = s.aff_count.to_u64()
@@ -2611,16 +2766,16 @@ fn draw_aff_menu(s: Model, kind: u8, idx: u64, cur: u8, compact: bool, mut v: ui
         }
     }
     v.col("afw${kind}${idx}", ui.Box { style: wrap_st }) { mut v =>
-        v.col("afc${kind}${idx}", ui.Box { gap: 6.0, style: drop_st }) { mut v =>
+        v.col("afc${kind}${idx}", ui.Box { gap: SPACE_2, style: drop_st }) { mut v =>
             v.row("afh${kind}${idx}", ui.Box { align: .Center }) { mut v =>
                 v.space()
-                fixed_btn_h(mut v, "afx${kind}${idx}", "閉じる", 60.0, 24.0, 11.0, .Secondary, false, .CloseMasterMenu)
+                fixed_btn_h(mut v, "afx${kind}${idx}", "閉じる", 72.0, bh, TEXT_CALLOUT, .Secondary, false, .CloseMasterMenu)
             }
             let none_sel = cur == 0
             if kind == 0 {
-                picker_item_btn(mut v, "afa${idx}", if none_sel { "✓ 所属なし" } else { "所属なし" }, item_w, 28.0, 11.5, none_sel, false, .PickTeamAff(idx, 0))
+                picker_item_btn(mut v, "afa${idx}", if none_sel { "✓ 所属なし" } else { "所属なし" }, item_w, bh, TEXT_CALLOUT, none_sel, false, .PickTeamAff(idx, 0))
             } else {
-                picker_item_btn(mut v, "afa${idx}", if none_sel { "✓ 所属なし" } else { "所属なし" }, item_w, 28.0, 11.5, none_sel, false, .PickJudgeAff(idx, 0))
+                picker_item_btn(mut v, "afa${idx}", if none_sel { "✓ 所属なし" } else { "所属なし" }, item_w, bh, TEXT_CALLOUT, none_sel, false, .PickJudgeAff(idx, 0))
             }
             for i in 0..n {
                 let code = codes[i]
@@ -2628,447 +2783,503 @@ fn draw_aff_menu(s: Model, kind: u8, idx: u64, cur: u8, compact: bool, mut v: ui
                 let prefix = if sel { "✓ " } else { "" }
                 let lbl = "${prefix}${aff_nm(s, code)}"
                 if kind == 0 {
-                    picker_item_btn(mut v, "afb${idx}_${i}", lbl, item_w, 28.0, 11.5, sel, false, .PickTeamAff(idx, code))
+                    picker_item_btn(mut v, "afb${idx}_${i}", lbl, item_w, bh, TEXT_CALLOUT, sel, false, .PickTeamAff(idx, code))
                 } else {
-                    picker_item_btn(mut v, "afb${idx}_${i}", lbl, item_w, 28.0, 11.5, sel, false, .PickJudgeAff(idx, code))
+                    picker_item_btn(mut v, "afb${idx}_${i}", lbl, item_w, bh, TEXT_CALLOUT, sel, false, .PickJudgeAff(idx, code))
                 }
             }
             if kind == 0 {
-                fixed_btn(mut v, "afn${idx}", "＋ 新しい所属...", item_w, .Secondary, false, .RequestNewTeamAff(idx))
+                fixed_btn(mut v, "afn${idx}", "＋ 新しい所属...", item_w, compact, .Secondary, false, .RequestNewTeamAff(idx))
             } else {
-                fixed_btn(mut v, "afn${idx}", "＋ 新しい所属...", item_w, .Secondary, false, .RequestNewJudgeAff(idx))
+                fixed_btn(mut v, "afn${idx}", "＋ 新しい所属...", item_w, compact, .Secondary, false, .RequestNewJudgeAff(idx))
             }
         }
     }
 }
 
-fn draw_window_menu(s: Model, idx: u64, compact: bool, mut v: ui.View<Msg>) {
-    let wrap_st = v.style(ui.Style { bg: .Some(c_bg_rail()), pad: ui.Insets.xy(if compact { 6.0 } else { 8.0 }, 6.0) })
+fn draw_window_menu(s: Model, idx: u64, compact: bool, cw: f32, mut v: ui.View<Msg>) {
+    let wrap_px = if compact { SPACE_2 } else { SPACE_3 }
+    let wrap_st = v.style(ui.Style { bg: .Some(c_bg_rail()), pad: ui.Insets.xy(wrap_px, SPACE_2) })
     let drop_st = v.style(ui.Style {
-        radius: 6.0
+        radius: RADIUS_MD
         corners: .Rounded
-        bg: .Some(ui.Color.from_rgb(0x18181Cu32, 1.0))
+        bg: .Some(c_bg_btn_quiet())
         border_w: 1.0
-        border: .Some(ui.Color.from_rgb(0x3F3F46u32, 1.0))
-        pad: ui.Insets.all(8.0)
+        border: .Some(c_border_control())
+        pad: ui.Insets.all(SPACE_3)
     })
-    let item_w: f32 = if compact { 220.0 } else { 280.0 }
+    let inner_raw = cw - 4.0 - wrap_px * 2.0 - SPACE_3 * 2.0
+    let item_w: f32 = if compact {
+        if inner_raw < 220.0 { 220.0 } else { inner_raw }
+    } else if inner_raw < 280.0 {
+        inner_raw
+    } else {
+        280.0
+    }
+    let bh = ctrl_h(compact)
     let lo = s.judge_min_r[idx]
     let hi = s.judge_max_r[idx]
     v.col("jww${idx}", ui.Box { style: wrap_st }) { mut v =>
-        v.col("jwc${idx}", ui.Box { gap: 6.0, style: drop_st }) { mut v =>
+        v.col("jwc${idx}", ui.Box { gap: SPACE_2, style: drop_st }) { mut v =>
             v.row("jwh${idx}", ui.Box { align: .Center }) { mut v =>
                 v.space()
-                fixed_btn_h(mut v, "jwx${idx}", "閉じる", 60.0, 24.0, 11.0, .Secondary, false, .CloseMasterMenu)
+                fixed_btn_h(mut v, "jwx${idx}", "閉じる", 72.0, bh, TEXT_CALLOUT, .Secondary, false, .CloseMasterMenu)
             }
             for p in 0..7u8 {
                 let sel = window_preset_selected(lo, hi, p)
                 let prefix = if sel { "✓ " } else { "" }
-                picker_item_btn(mut v, "jwp${idx}${p}", "${prefix}${window_preset_label(p)}", item_w, 28.0, 11.5, sel, false, .PickJudgeWindow(idx, p))
+                picker_item_btn(mut v, "jwp${idx}${p}", "${prefix}${window_preset_label(p)}", item_w, bh, TEXT_CALLOUT, sel, false, .PickJudgeWindow(idx, p))
             }
         }
     }
 }
 
-fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
-    let muted = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(c_text_muted()) })
-    let muted_c = v.style(ui.Style { font: ui.Font.aligned(12.0, ui.FACE_SEMIBOLD, .Center), color: .Some(c_text_muted()) })
-    let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let sum_st = v.style(ui.Style { font: ui.Font.sized(12.5, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+fn draw_master(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
+    let muted = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+    let muted_c = v.style(ui.Style { font: ui.Font.aligned(TEXT_BODY, ui.FACE_SEMIBOLD, .Center), color: .Some(c_text_sec()) })
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let sum_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_TABULAR_MONO), color: .Some(c_text_main()) })
     let card = card_style(mut v)
-    let row_pad = v.style(ui.Style { pad: ui.Insets.xy(if compact { 8.0 } else { 12.0 }, 5.0) })
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let row_pad = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_2) })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
     let at = count_active_teams(s)
     let aj = count_active_judges(s)
     let needed = judges_needed(s)
 
-    v.text_box("ms-sum", "参加 ${at}チーム · 稼働 ${aj}ジャッジ", .Fill, .Hug, sum_st)
-    if s.team_count > 0 && at < 2 {
-        status_pill(mut v, "ms-w-few", "チーム不足（2以上必要）", if compact { 210.0 } else { 220.0 }, 22.0, c_danger_text(), c_danger_bg(), c_danger_border())
-    }
-    if at >= 2 && at % 2 == 1 {
-        status_pill(mut v, "ms-w-odd", "奇数チーム（1チーム休み）", if compact { 190.0 } else { 200.0 }, 22.0, c_warn_text(), c_warn_bg(), c_warn_border())
-    }
-    if needed > 0 && aj < needed {
-        status_pill(mut v, "ms-w-j", "ジャッジ不足（1Rあたり${needed}名必要）", if compact { 250.0 } else { 280.0 }, 22.0, c_danger_text(), c_danger_bg(), c_danger_border())
-    }
-    if roster_has_duplicate(s) {
-        status_pill(mut v, "ms-w-dup", "同名が重複", 110.0, 22.0, c_warn_text(), c_warn_bg(), c_warn_border())
-    }
-
-    v.row("ms-team-h", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        v.text_box("ms-t", "参加チーム", .Fixed { pt: if compact { 96.0 } else { 140.0 } }, .Hug, sec_st)
-        v.space()
-        fixed_btn(mut v, "ms-add-t", "＋ チーム追加", if compact { 124.0 } else { 136.0 }, .Secondary, s.team_count.to_u64() >= MAX_TEAMS, .RequestAddTeams)
-    }
-    v.col("ms-teams", ui.Box { style: card }) { mut v =>
-        if s.team_count == 0 {
-            v.row("mt-empty", ui.Box { style: row_pad }) { mut v =>
-                v.text_box("mt-empty-t", "チームがまだ登録されていません — 「＋ チーム追加」から名前をまとめて入力できます", .Fill, .Hug, muted)
-            }
+    v.col("ms-top", ui.Box { gap: SPACE_2 }) { mut v =>
+        v.text_box("ms-sum", "参加 ${at}チーム · 稼働 ${aj}ジャッジ", .Fill, .Hug, sum_st)
+        if s.team_count > 0 && at < 2 {
+            status_pill(mut v, "ms-w-few", "✕ チーム不足（2以上必要）", 232.0, 24.0, c_danger_text(), c_danger_bg(), c_danger_border())
         }
-        for ti in 0..s.team_count.to_u64() {
-            if ti > 0 { slate_divider(mut v, "mtd${ti}") }
-            let active = s.team_active[ti]
-            let on_lbl = if active { if compact { "参加ON" } else { "参加 ON" } } else { "不参加" }
-            let on_tone: BtnTone = if active { .Active } else { .Muted }
-            let name_tone: BtnTone = if active { .Quiet } else { .Muted }
-            let aff_open = s.master_menu == 1 && s.master_menu_idx.to_u64() == ti
-            let aff_w: f32 = if compact { 92.0 } else { 128.0 }
-            let name_w: f32 = if compact { 108.0 } else { 160.0 }
-            v.row("mtr${ti}", ui.Box { gap: if compact { 4.0 } else { 8.0 }, style: row_pad, align: .Center }) { mut v =>
-                fixed_btn(mut v, "mtn${ti}", team_nm(s, ti), name_w, name_tone, false, .RequestEditTeam(ti))
-                dropdown_cell_btn(mut v, "mta${ti}", aff_label(s, s.team_aff[ti]), aff_w, true, aff_open, false, .ToggleTeamAff(ti))
-                v.space()
-                fixed_btn(mut v, "mt${ti}", on_lbl, if compact { 72.0 } else { 96.0 }, on_tone, false, .ToggleTeam(ti))
-            }
-            if aff_open {
-                draw_aff_menu(s, 0, ti, s.team_aff[ti], compact, mut v)
-            }
+        if at >= 2 && at % 2 == 1 {
+            status_pill(mut v, "ms-w-odd", "⚠ 奇数チーム（1チーム休み）", 224.0, 24.0, c_warn_text(), c_warn_bg(), c_warn_border())
+        }
+        if needed > 0 && aj < needed {
+            status_pill(mut v, "ms-w-j", "✕ ジャッジ不足（1Rあたり${needed}名必要）", 296.0, 24.0, c_danger_text(), c_danger_bg(), c_danger_border())
+        }
+        if roster_has_duplicate(s) {
+            status_pill(mut v, "ms-w-dup", "⚠ 同名が重複", 136.0, 24.0, c_warn_text(), c_warn_bg(), c_warn_border())
         }
     }
 
-    v.row("ms-judge-h", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        v.text_box("ms-j", "稼働ジャッジ", .Fixed { pt: if compact { 108.0 } else { 140.0 } }, .Hug, sec_st)
-        v.space()
-        fixed_btn(mut v, "ms-add-j", "＋ ジャッジ追加", if compact { 132.0 } else { 144.0 }, .Secondary, s.judge_count.to_u64() >= MAX_JUDGES, .RequestAddJudges)
-    }
-    v.col("ms-judges", ui.Box { style: card }) { mut v =>
-        if s.judge_count == 0 {
-            v.row("mj-empty", ui.Box { style: row_pad }) { mut v =>
-                v.text_box("mj-empty-t", "ジャッジがまだ登録されていません — 「＋ ジャッジ追加」から名前をまとめて入力できます", .Fill, .Hug, muted)
-            }
+    v.col("ms-t-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.row("ms-team-h", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("ms-t", "参加チーム", .Fill, .Hug, sec_st)
+            fixed_btn(mut v, "ms-add-t", "＋ チーム追加", 148.0, compact, .Secondary, s.team_count.to_u64() >= MAX_TEAMS, .RequestAddTeams)
         }
-        for ji in 0..s.judge_count.to_u64() {
-            if ji > 0 { slate_divider(mut v, "mjd${ji}") }
-            let active = s.judge_active[ji]
-            let on_lbl = if active { if compact { "稼働ON" } else { "稼働 ON" } } else { "休止" }
-            let on_tone: BtnTone = if active { .Active } else { .Muted }
-            let name_tone: BtnTone = if active { .Quiet } else { .Muted }
-            let aff_open = s.master_menu == 2 && s.master_menu_idx.to_u64() == ji
-            let win_open = s.master_menu == 3 && s.master_menu_idx.to_u64() == ji
-            let win = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
-            v.row("mjr${ji}", ui.Box { gap: if compact { 4.0 } else { 8.0 }, style: row_pad, align: .Center }) { mut v =>
-                fixed_btn(mut v, "mjn${ji}", judge_nm(s, ji), if compact { 52.0 } else { 96.0 }, name_tone, false, .RequestEditJudge(ji))
-                dropdown_cell_btn(mut v, "mja${ji}", aff_label(s, s.judge_aff[ji]), if compact { 84.0 } else { 120.0 }, true, aff_open, false, .ToggleJudgeAff(ji))
-                dropdown_cell_btn(mut v, "mjw${ji}", win, if compact { 72.0 } else { 88.0 }, false, win_open, false, .ToggleJudgeWindow(ji))
-                v.space()
-                fixed_btn(mut v, "mj${ji}", on_lbl, if compact { 64.0 } else { 88.0 }, on_tone, false, .ToggleJudge(ji))
+        v.col("ms-teams", ui.Box { style: card }) { mut v =>
+            if s.team_count == 0 {
+                v.row("mt-empty", ui.Box { style: row_pad }) { mut v =>
+                    v.text_box("mt-empty-t", "チームがまだ登録されていません — 「＋ チーム追加」から名前をまとめて入力できます", .Fill, .Hug, muted)
+                }
             }
-            if aff_open {
-                draw_aff_menu(s, 1, ji, s.judge_aff[ji], compact, mut v)
-            }
-            if win_open {
-                draw_window_menu(s, ji, compact, mut v)
-            }
-        }
-    }
-    if s.team_count == 0 && s.judge_count == 0 {
-        v.row("ms-restore", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            fixed_btn(mut v, "ms-restore-b", "サンプルを戻す", if compact { 132.0 } else { 148.0 }, .Quiet, false, .ResetSample)
-        }
-    }
-
-    v.row("ms-ng-hdr", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        v.text_box("ms-ng-h", if compact { "固有 NG ルール" } else { "固有 NG ルール（ジャッジ × チームをクリック変更）" }, .Fixed { pt: if compact { 160.0 } else { 480.0 } }, .Hug, sec_st)
-        v.space()
-        fixed_btn(mut v, "ng-add", "+ NG追加", if compact { 104.0 } else { 120.0 }, .Secondary, s.ng_count >= MAX_NG || s.team_count == 0 || s.judge_count == 0, .AddNg)
-    }
-    v.col("ms-ng-card", ui.Box { style: card }) { mut v =>
-        if s.ng_count == 0 {
-            v.row("ng-empty-r", ui.Box { style: row_pad }) { mut v =>
-                v.text_box("ng-empty", "NG ルールなし（「+ NG追加」で追加）", .Fill, .Hug, muted)
-            }
-        } else {
-            for k in 0..s.ng_count {
-                if k > 0 { slate_divider(mut v, "ngd${k}") }
-                let ng_lbl = if s.ng_active[k] { "有効" } else { "無効" }
-                let ng_tone: BtnTone = if s.ng_active[k] { .Active } else { .Muted }
+            for ti in 0..s.team_count.to_u64() {
+                if ti > 0 { slate_divider(mut v, "mtd${ti}") }
+                let active = s.team_active[ti]
+                let on_lbl = if active { "✓ 参加ON" } else { "不参加" }
+                let on_tone: BtnTone = if active { .Active } else { .Muted }
+                let name_tone: BtnTone = if active { .Quiet } else { .Muted }
+                let aff_open = s.master_menu == 1 && s.master_menu_idx.to_u64() == ti
                 if compact {
-                    v.row("ngr${k}", ui.Box { gap: 4.0, style: row_pad, align: .Center }) { mut v =>
-                        fixed_btn(mut v, "ngt${k}", ng_lbl, 54.0, ng_tone, false, .ToggleNg(k))
-                        fixed_btn(mut v, "ngj${k}", "J:${judge_nm(s, s.ng_judge[k].to_u64())}", 54.0, .Secondary, false, .CycleNgJudge(k))
-                        v.text_box("ngx${k}", "×", .Fixed { pt: 12.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), 92.0, .Secondary, false, .CycleNgTeam(k))
-                        v.space()
-                        fixed_btn(mut v, "ngrm${k}", "削除", 54.0, .Danger, false, .RemoveNg(k))
+                    let on_w: f32 = 88.0
+                    let aff_w: f32 = 112.0
+                    let name_w = row_inner - on_w - aff_w - SPACE_2 * 2.0
+                    v.row("mtr${ti}", ui.Box { gap: SPACE_2, style: row_pad, align: .Center }) { mut v =>
+                        fixed_btn(mut v, "mtn${ti}", team_nm(s, ti), if name_w < 100.0 { 100.0 } else { name_w }, true, name_tone, false, .RequestEditTeam(ti))
+                        dropdown_cell_btn(mut v, "mta${ti}", aff_label(s, s.team_aff[ti]), aff_w, true, true, aff_open, false, .ToggleTeamAff(ti))
+                        fixed_btn(mut v, "mt${ti}", on_lbl, on_w, true, on_tone, false, .ToggleTeam(ti))
                     }
                 } else {
-                    v.row("ngr${k}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
-                        fixed_btn(mut v, "ngt${k}", ng_lbl, 76.0, ng_tone, false, .ToggleNg(k))
-                        fixed_btn(mut v, "ngj${k}", "ジャッジ ${judge_nm(s, s.ng_judge[k].to_u64())}", 132.0, .Secondary, false, .CycleNgJudge(k))
-                        v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), 148.0, .Secondary, false, .CycleNgTeam(k))
+                    v.row("mtr${ti}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                        fixed_btn(mut v, "mtn${ti}", team_nm(s, ti), 200.0, false, name_tone, false, .RequestEditTeam(ti))
+                        dropdown_cell_btn(mut v, "mta${ti}", aff_label(s, s.team_aff[ti]), 160.0, false, true, aff_open, false, .ToggleTeamAff(ti))
                         v.space()
-                        fixed_btn(mut v, "ngrm${k}", "削除", 76.0, .Danger, false, .RemoveNg(k))
+                        fixed_btn(mut v, "mt${ti}", on_lbl, 108.0, false, on_tone, false, .ToggleTeam(ti))
+                    }
+                }
+                if aff_open {
+                    draw_aff_menu(s, 0, ti, s.team_aff[ti], compact, cw, mut v)
+                }
+            }
+        }
+    }
+
+    v.col("ms-j-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.row("ms-judge-h", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("ms-j", "稼働ジャッジ", .Fill, .Hug, sec_st)
+            fixed_btn(mut v, "ms-add-j", "＋ ジャッジ追加", 156.0, compact, .Secondary, s.judge_count.to_u64() >= MAX_JUDGES, .RequestAddJudges)
+        }
+        v.col("ms-judges", ui.Box { style: card }) { mut v =>
+            if s.judge_count == 0 {
+                v.row("mj-empty", ui.Box { style: row_pad }) { mut v =>
+                    v.text_box("mj-empty-t", "ジャッジがまだ登録されていません — 「＋ ジャッジ追加」から名前をまとめて入力できます", .Fill, .Hug, muted)
+                }
+            }
+            for ji in 0..s.judge_count.to_u64() {
+                if ji > 0 { slate_divider(mut v, "mjd${ji}") }
+                let active = s.judge_active[ji]
+                let on_lbl = if active { "✓ 稼働ON" } else { "休止" }
+                let on_tone: BtnTone = if active { .Active } else { .Muted }
+                let name_tone: BtnTone = if active { .Quiet } else { .Muted }
+                let aff_open = s.master_menu == 2 && s.master_menu_idx.to_u64() == ji
+                let win_open = s.master_menu == 3 && s.master_menu_idx.to_u64() == ji
+                let win = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
+                if compact {
+                    let on_w: f32 = 96.0
+                    let name_w = row_inner - on_w - SPACE_2
+                    let half_w = (row_inner - SPACE_2) * 0.5
+                    v.col("mjr${ji}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                        v.row("mjr1_${ji}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            fixed_btn(mut v, "mjn${ji}", judge_nm(s, ji), name_w, true, name_tone, false, .RequestEditJudge(ji))
+                            fixed_btn(mut v, "mj${ji}", on_lbl, on_w, true, on_tone, false, .ToggleJudge(ji))
+                        }
+                        v.row("mjr2_${ji}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            dropdown_cell_btn(mut v, "mja${ji}", aff_label(s, s.judge_aff[ji]), half_w, true, true, aff_open, false, .ToggleJudgeAff(ji))
+                            dropdown_cell_btn(mut v, "mjw${ji}", win, half_w, true, false, win_open, false, .ToggleJudgeWindow(ji))
+                        }
+                    }
+                } else {
+                    v.row("mjr${ji}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                        fixed_btn(mut v, "mjn${ji}", judge_nm(s, ji), if stacked { 120.0 } else { 160.0 }, false, name_tone, false, .RequestEditJudge(ji))
+                        dropdown_cell_btn(mut v, "mja${ji}", aff_label(s, s.judge_aff[ji]), if stacked { 128.0 } else { 156.0 }, false, true, aff_open, false, .ToggleJudgeAff(ji))
+                        dropdown_cell_btn(mut v, "mjw${ji}", win, 104.0, false, false, win_open, false, .ToggleJudgeWindow(ji))
+                        v.space()
+                        fixed_btn(mut v, "mj${ji}", on_lbl, 108.0, false, on_tone, false, .ToggleJudge(ji))
+                    }
+                }
+                if aff_open {
+                    draw_aff_menu(s, 1, ji, s.judge_aff[ji], compact, cw, mut v)
+                }
+                if win_open {
+                    draw_window_menu(s, ji, compact, cw, mut v)
+                }
+            }
+        }
+        if s.team_count == 0 && s.judge_count == 0 {
+            v.row("ms-restore", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                fixed_btn(mut v, "ms-restore-b", "サンプルを戻す", 160.0, compact, .Quiet, false, .ResetSample)
+            }
+        }
+    }
+
+    v.col("ms-ng-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.row("ms-ng-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("ms-ng-h", if compact { "固有 NG ルール" } else { "固有 NG ルール（ジャッジ × チームをクリック変更）" }, .Fill, .Hug, sec_st)
+            fixed_btn(mut v, "ng-add", "＋ NG追加", 128.0, compact, .Secondary, s.ng_count >= MAX_NG || s.team_count == 0 || s.judge_count == 0, .AddNg)
+        }
+        v.col("ms-ng-card", ui.Box { style: card }) { mut v =>
+            if s.ng_count == 0 {
+                v.row("ng-empty-r", ui.Box { style: row_pad }) { mut v =>
+                    v.text_box("ng-empty", "NG ルールなし（「＋ NG追加」で追加）", .Fill, .Hug, muted)
+                }
+            } else {
+                for k in 0..s.ng_count {
+                    if k > 0 { slate_divider(mut v, "ngd${k}") }
+                    let ng_lbl = if s.ng_active[k] { "✓ 有効" } else { "無効" }
+                    let ng_tone: BtnTone = if s.ng_active[k] { .Active } else { .Muted }
+                    if compact {
+                        let pair_w = (row_inner - 20.0 - SPACE_2 * 2.0) * 0.5
+                        v.col("ngr${k}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                            v.row("ngr1_${k}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                fixed_btn(mut v, "ngt${k}", ng_lbl, 88.0, true, ng_tone, false, .ToggleNg(k))
+                                v.space()
+                                fixed_btn(mut v, "ngrm${k}", "削除", 72.0, true, .Danger, false, .RemoveNg(k))
+                            }
+                            v.row("ngr2_${k}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                fixed_btn(mut v, "ngj${k}", "J:${judge_nm(s, s.ng_judge[k].to_u64())}", pair_w, true, .Secondary, false, .CycleNgJudge(k))
+                                v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                                fixed_btn(mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), pair_w, true, .Secondary, false, .CycleNgTeam(k))
+                            }
+                        }
+                    } else {
+                        v.row("ngr${k}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                            fixed_btn(mut v, "ngt${k}", ng_lbl, 88.0, false, ng_tone, false, .ToggleNg(k))
+                            fixed_btn(mut v, "ngj${k}", "ジャッジ ${judge_nm(s, s.ng_judge[k].to_u64())}", 160.0, false, .Secondary, false, .CycleNgJudge(k))
+                            v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                            fixed_btn(mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), 180.0, false, .Secondary, false, .CycleNgTeam(k))
+                            v.space()
+                            fixed_btn(mut v, "ngrm${k}", "削除", 80.0, false, .Danger, false, .RemoveNg(k))
+                        }
                     }
                 }
             }
         }
     }
+
     if !s.is_sample && !s.has_generated && roster_can_schedule(s) {
         let cta = v.style(ui.Style {
-            radius: 8.0
+            radius: RADIUS_MD
             corners: .Rounded
             bg: .Some(c_bg_surface())
             border_w: 1.0
             border: .Some(c_border())
-            pad: ui.Insets.xy(if compact { 10.0 } else { 14.0 }, 12.0)
+            pad: ui.Insets.all(SPACE_4)
         })
-        let cta_tx = v.style(ui.Style { font: ui.Font.sized(12.5, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
-        v.col("ms-cta", ui.Box { gap: 8.0, style: cta }) { mut v =>
+        let cta_tx = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+        v.col("ms-cta", ui.Box { gap: SPACE_3, style: cta }) { mut v =>
             v.text_box("ms-cta-t", "チームとジャッジが揃いました。対戦表を作成できます。", .Fill, .Hug, cta_tx)
-            fixed_btn(mut v, "ms-cta-b", "対戦表を作成する →", if compact { 196.0 } else { 210.0 }, .Primary, false, .CreateScheduleFromMaster)
+            fixed_btn(mut v, "ms-cta-b", "対戦表を作成する →", 220.0, compact, .Primary, false, .CreateScheduleFromMaster)
         }
     }
 }
 
 // === 設定 (Progressive Disclosure: 詳細設定を表示 で探索回数と生ペナルティ重みを開示) ===
 
-fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
-    let sec_st = v.style(ui.Style { font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let muted_l = v.style(ui.Style { font: ui.Font.sized(11.5, ui.FACE_REGULAR), color: .Some(c_text_muted()) })
-    let muted_r = v.style(ui.Style { font: ui.Font.aligned(11.5, ui.FACE_REGULAR, .Right), color: .Some(c_text_muted()) })
+fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let muted_l = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_REGULAR), color: .Some(c_text_sec()) })
+    let num_l = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_TABULAR_MONO), color: .Some(c_text_sec()) })
+    let num_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_TABULAR_MONO, .Right), color: .Some(c_text_sec()) })
     let card = card_style(mut v)
-    let cell_st = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_REGULAR), color: .Some(c_text_main()) })
-    let pad = v.style(ui.Style { pad: ui.Insets.xy(if compact { 10.0 } else { 12.0 }, if compact { 7.0 } else { 8.0 }) })
+    let cell_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_main()) })
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_3) })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
+    let btn3_w = (row_inner - SPACE_2 * 2.0) / 3.0
+    let btn6_w = (row_inner - SPACE_2 * 5.0) / 6.0
+    let bh = ctrl_h(compact)
 
-    v.text_box("set-p-title", "大会フォーマット", .Fill, .Hug, sec_st)
-    v.col("set-params", ui.Box { style: card }) { mut v =>
-        if compact {
-            v.col("set-jp", ui.Box { gap: 6.0, style: pad }) { mut v =>
-                v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
-                v.row("set-jp-b", ui.Box { gap: 6.0 }) { mut v =>
+    v.col("set-fmt-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("set-p-title", "大会フォーマット", .Fill, .Hug, sec_st)
+        v.col("set-params", ui.Box { style: card }) { mut v =>
+            if stacked {
+                v.col("set-jp", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                    v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
+                    v.row("set-jp-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                        for cnt in 1..=3u8 {
+                            let on = s.judges_per_match == cnt
+                            let k: BtnTone = if on { .Active } else { .Secondary }
+                            fixed_btn(mut v, "jp${cnt}", if on { "✓ ${cnt}人" } else { "${cnt}人" }, btn3_w, compact, k, false, .SetJudgesPerMatch(cnt))
+                        }
+                    }
+                }
+                slate_divider(mut v, "sp-d1")
+                v.col("set-mp", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                    v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fill, .Hug, cell_st)
+                    v.row("set-mp-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                        for mc in 2..=4u8 {
+                            let on = s.matches_per_team == mc
+                            let k: BtnTone = if on { .Active } else { .Secondary }
+                            fixed_btn(mut v, "mp${mc}", if on { "✓ ${mc}試合" } else { "${mc}試合" }, btn3_w, compact, k, false, .SetMatchesPerTeam(mc))
+                        }
+                    }
+                }
+                slate_divider(mut v, "sp-d2")
+                v.col("set-rm", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                    v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fill, .Hug, cell_st)
+                    v.row("set-rm-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                        for rm in 1..=6u8 {
+                            let on = s.max_rooms == rm
+                            let k: BtnTone = if on { .Active } else { .Secondary }
+                            fixed_btn(mut v, "rm${rm}", if on { "✓${rm}" } else { "${rm}" }, btn6_w, compact, k, false, .SetMaxRooms(rm))
+                        }
+                    }
+                }
+                slate_divider(mut v, "sp-d3")
+                v.row("set-rb", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    fixed_btn(mut v, "btn-rebuild-set", "対戦枠を再作成", 168.0, compact, .Primary, false, .RebuildSlots)
+                }
+            } else {
+                v.row("set-jp", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
                     for cnt in 1..=3u8 {
-                        let k: BtnTone = if s.judges_per_match == cnt { .Active } else { .Secondary }
-                        fixed_btn(mut v, "jp${cnt}", "${cnt}人", 92.0, k, false, .SetJudgesPerMatch(cnt))
+                        let on = s.judges_per_match == cnt
+                        let k: BtnTone = if on { .Active } else { .Secondary }
+                        fixed_btn(mut v, "jp${cnt}", if on { "✓ ${cnt}人" } else { "${cnt}人" }, 92.0, false, k, false, .SetJudgesPerMatch(cnt))
                     }
                 }
-            }
-            slate_divider(mut v, "sp-d1")
-            v.col("set-mp", ui.Box { gap: 6.0, style: pad }) { mut v =>
-                v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fill, .Hug, cell_st)
-                v.row("set-mp-b", ui.Box { gap: 6.0 }) { mut v =>
+                slate_divider(mut v, "sp-d1")
+                v.row("set-mp", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fill, .Hug, cell_st)
                     for mc in 2..=4u8 {
-                        let k: BtnTone = if s.matches_per_team == mc { .Active } else { .Secondary }
-                        fixed_btn(mut v, "mp${mc}", "${mc}試合", 92.0, k, false, .SetMatchesPerTeam(mc))
+                        let on = s.matches_per_team == mc
+                        let k: BtnTone = if on { .Active } else { .Secondary }
+                        fixed_btn(mut v, "mp${mc}", if on { "✓ ${mc}試合" } else { "${mc}試合" }, 92.0, false, k, false, .SetMatchesPerTeam(mc))
                     }
                 }
-            }
-            slate_divider(mut v, "sp-d2")
-            v.col("set-rm", ui.Box { gap: 6.0, style: pad }) { mut v =>
-                v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fill, .Hug, cell_st)
-                v.row("set-rm-b", ui.Box { gap: 6.0 }) { mut v =>
+                slate_divider(mut v, "sp-d2")
+                v.row("set-rm", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fill, .Hug, cell_st)
                     for rm in 1..=6u8 {
-                        let k: BtnTone = if s.max_rooms == rm { .Active } else { .Secondary }
-                        fixed_btn(mut v, "rm${rm}", "${rm}", 44.0, k, false, .SetMaxRooms(rm))
+                        let on = s.max_rooms == rm
+                        let k: BtnTone = if on { .Active } else { .Secondary }
+                        fixed_btn(mut v, "rm${rm}", if on { "✓ ${rm}" } else { "${rm}" }, 52.0, false, k, false, .SetMaxRooms(rm))
                     }
                 }
-            }
-            slate_divider(mut v, "sp-d3")
-            v.row("set-rb", ui.Box { gap: 6.0, style: pad, align: .Center }) { mut v =>
-                fixed_btn(mut v, "btn-rebuild-set", "対戦枠を再作成", 148.0, .Primary, false, .RebuildSlots)
-            }
-        } else {
-            v.row("set-jp", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fixed { pt: 280.0 }, .Hug, cell_st)
-                v.space()
-                for cnt in 1..=3u8 {
-                    let k: BtnTone = if s.judges_per_match == cnt { .Active } else { .Secondary }
-                    fixed_btn(mut v, "jp${cnt}", "${cnt} 人", 88.0, k, false, .SetJudgesPerMatch(cnt))
+                slate_divider(mut v, "sp-d3")
+                v.row("set-rb", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-rb-lbl", "参加数・試合数・教室数から枠を作り直します", .Fill, .Hug, cell_st)
+                    fixed_btn(mut v, "btn-rebuild-set", "対戦枠を再作成", 168.0, false, .Primary, false, .RebuildSlots)
                 }
-            }
-            slate_divider(mut v, "sp-d1")
-            v.row("set-mp", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fixed { pt: 280.0 }, .Hug, cell_st)
-                v.space()
-                for mc in 2..=4u8 {
-                    let k: BtnTone = if s.matches_per_team == mc { .Active } else { .Secondary }
-                    fixed_btn(mut v, "mp${mc}", "${mc} 試合", 88.0, k, false, .SetMatchesPerTeam(mc))
-                }
-            }
-            slate_divider(mut v, "sp-d2")
-            v.row("set-rm", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fixed { pt: 280.0 }, .Hug, cell_st)
-                v.space()
-                for rm in 1..=6u8 {
-                    let k: BtnTone = if s.max_rooms == rm { .Active } else { .Secondary }
-                    fixed_btn(mut v, "rm${rm}", "${rm}", 44.0, k, false, .SetMaxRooms(rm))
-                }
-            }
-            slate_divider(mut v, "sp-d3")
-            v.row("set-rb", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text_box("set-rb-lbl", "参加数・試合数・教室数から枠を作り直します", .Fixed { pt: 280.0 }, .Hug, cell_st)
-                v.space()
-                fixed_btn(mut v, "btn-rebuild-set", "対戦枠を再作成", 148.0, .Primary, false, .RebuildSlots)
             }
         }
     }
 
-    v.text_box("set-c", if compact { "制約ルール（ハード / ソフト / 無視）" } else { "制約ルール（クリックで ハード / ソフト / 無視 を切替）" }, .Fill, .Hug, sec_st)
-    v.col("set-card", ui.Box { style: card }) { mut v =>
-        for ci in 0..CONSTRAINT_COUNT {
-            if ci > 0 { slate_divider(mut v, "cd${ci}") }
-            let mode = s.constraints[ci]
-            let mt = constraint_mode_tone(mode)
-            if compact {
-                if s.show_advanced {
-                    v.col("cr${ci}", ui.Box { gap: 4.0, style: pad }) { mut v =>
-                        v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
-                        v.row("crb${ci}", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                            v.text_box("cp${ci}", "重み: ${CONSTRAINT_PENALTIES[ci]}", .Fixed { pt: 150.0 }, .Hug, muted_l)
-                            v.space()
-                            fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 88.0, mt, false, .CycleConstraint(ci))
+    v.col("set-con-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("set-c", if compact { "制約ルール（ハード / ソフト / 無視）" } else { "制約ルール（クリックで ハード / ソフト / 無視 を切替）" }, .Fill, .Hug, sec_st)
+        v.col("set-card", ui.Box { style: card }) { mut v =>
+            for ci in 0..CONSTRAINT_COUNT {
+                if ci > 0 { slate_divider(mut v, "cd${ci}") }
+                let mode = s.constraints[ci]
+                let mt = constraint_mode_tone(mode)
+                if compact {
+                    if s.show_advanced {
+                        v.col("cr${ci}", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                            v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
+                            v.row("crb${ci}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                v.text_box("cp${ci}", "重み: ${CONSTRAINT_PENALTIES[ci]}", .Fill, .Hug, num_l)
+                                fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 92.0, true, mt, false, .CycleConstraint(ci))
+                            }
+                        }
+                    } else {
+                        v.row("cr${ci}", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                            v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
+                            fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 88.0, true, mt, false, .CycleConstraint(ci))
                         }
                     }
                 } else {
-                    v.row("cr${ci}", ui.Box { gap: 6.0, style: pad, align: .Center }) { mut v =>
-                        v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fixed { pt: 224.0 }, .Hug, cell_st)
-                        v.space()
-                        fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 76.0, mt, false, .CycleConstraint(ci))
+                    v.row("cr${ci}", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                        v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
+                        if s.show_advanced {
+                            v.text_box("cp${ci}", "重み ${CONSTRAINT_PENALTIES[ci]}", .Fixed { pt: 112.0 }, .Hug, num_r)
+                        }
+                        fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 104.0, false, mt, false, .CycleConstraint(ci))
                     }
-                }
-            } else {
-                v.row("cr${ci}", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                    v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fixed { pt: 420.0 }, .Hug, cell_st)
-                    v.space()
-                    if s.show_advanced {
-                        v.text_box("cp${ci}", "重み ${CONSTRAINT_PENALTIES[ci]}", .Fixed { pt: 110.0 }, .Hug, muted_r)
-                    }
-                    fixed_btn(mut v, "cm${ci}", constraint_mode_label(mode), 100.0, mt, false, .CycleConstraint(ci))
                 }
             }
-        }
-        slate_divider(mut v, "cd_hist")
-        let hmt = constraint_mode_tone(s.history_mode)
-        if compact {
-            if s.show_advanced {
-                v.col("cr_hist", ui.Box { gap: 4.0, style: pad }) { mut v =>
-                    v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
-                    v.row("crb_hist", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-                        v.text_box("cp_hist", "重み: 220", .Fixed { pt: 150.0 }, .Hug, muted_l)
-                        v.space()
-                        fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 88.0, hmt, false, .CycleHistoryMode)
-                    }
-                }
-            } else {
-                v.row("cr_hist", ui.Box { gap: 6.0, style: pad, align: .Center }) { mut v =>
-                    v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fixed { pt: 224.0 }, .Hug, cell_st)
-                    v.space()
-                    fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 76.0, hmt, false, .CycleHistoryMode)
-                }
-            }
-        } else {
-            v.row("cr_hist", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fixed { pt: 420.0 }, .Hug, cell_st)
-                v.space()
+            slate_divider(mut v, "cd_hist")
+            let hmt = constraint_mode_tone(s.history_mode)
+            if compact {
                 if s.show_advanced {
-                    v.text_box("cp_hist", "p:220", .Fixed { pt: 110.0 }, .Hug, muted_r)
+                    v.col("cr_hist", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                        v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                        v.row("crb_hist", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            v.text_box("cp_hist", "重み: 220", .Fill, .Hug, num_l)
+                            fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 92.0, true, hmt, false, .CycleHistoryMode)
+                        }
+                    }
+                } else {
+                    v.row("cr_hist", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                        v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                        fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 88.0, true, hmt, false, .CycleHistoryMode)
+                    }
                 }
-                fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 100.0, hmt, false, .CycleHistoryMode)
+            } else {
+                v.row("cr_hist", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                    v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                    if s.show_advanced {
+                        v.text_box("cp_hist", "重み 220", .Fixed { pt: 112.0 }, .Hug, num_r)
+                    }
+                    fixed_btn(mut v, "cm_hist", constraint_mode_label(s.history_mode), 104.0, false, hmt, false, .CycleHistoryMode)
+                }
             }
         }
     }
 
     // Tournament-scoped Practice Match History (team-vs-team, up to 5 sessions)
-    if compact {
-        v.col("hist-hdr", ui.Box { gap: 6.0 }) { mut v =>
-            v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fill, .Hug, sec_st)
-            v.row("hist-btns", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                fixed_btn(mut v, "hist-rec", "今回の対戦を記録", 142.0, .Secondary, s.match_count == 0, .RequestRecordHistory)
-                fixed_btn(mut v, "hist-paste", "テキスト貼付", 112.0, .Secondary, false, .RequestPasteHistory)
-            }
-        }
-    } else {
-        v.row("hist-hdr", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-            v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fixed { pt: 280.0 }, .Hug, sec_st)
-            v.space()
-            fixed_btn(mut v, "hist-rec", "今回の対戦を記録", 148.0, .Secondary, s.match_count == 0, .RequestRecordHistory)
-            fixed_btn(mut v, "hist-paste", "テキスト貼付", 116.0, .Secondary, false, .RequestPasteHistory)
-        }
-    }
-    v.col("hist-card", ui.Box { style: card }) { mut v =>
-        let hlen = s.history.len()
-        if hlen == 0 {
-            v.row("hist-empty", ui.Box { style: pad }) { mut v =>
-                v.text_box("hist-empty-t", "履歴はまだありません（記録すると次回から直近と同じ組を避けて組みます）", .Fill, .Hug, muted_l)
+    v.col("set-hist-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        if compact {
+            v.col("hist-hdr", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fill, .Hug, sec_st)
+                v.row("hist-btns", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                    let rec_w = (cw - SPACE_2) * 0.54
+                    let pst_w = cw - SPACE_2 - rec_w
+                    fixed_btn(mut v, "hist-rec", "今回の対戦を記録", rec_w, true, .Secondary, s.match_count == 0, .RequestRecordHistory)
+                    fixed_btn(mut v, "hist-paste", "テキスト貼付", pst_w, true, .Secondary, false, .RequestPasteHistory)
+                }
             }
         } else {
-            for hi in 0..hlen {
-                if hi > 0 { slate_divider(mut v, "hd${hi}") }
-                let h_lbl = s.history[hi].label.clone()
-                let h_cnt = s.history[hi].pairs.len()
-                let h_match = count_history_matched(s, hi)
-                let h_on = s.history[hi].active
-                let h_tone: BtnTone = if h_on { .Active } else { .Muted }
-                let h_txt = if h_on { "反映中" } else { "OFF" }
-                if compact {
-                    v.col("hr${hi}", ui.Box { gap: 4.0, style: pad }) { mut v =>
-                        v.row("hr1_${hi}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                            v.text_box("hl${hi}", h_lbl, .Fixed { pt: 168.0 }, .Hug, cell_st)
-                            v.space()
-                            fixed_btn_h(mut v, "ht${hi}", h_txt, 64.0, 24.0, 11.0, h_tone, false, .ToggleHistorySession(hi))
-                            fixed_btn_h(mut v, "hx${hi}", "削除", 54.0, 24.0, 11.0, .Danger, false, .DeleteHistorySession(hi))
+            v.row("hist-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fill, .Hug, sec_st)
+                fixed_btn(mut v, "hist-rec", "今回の対戦を記録", 160.0, false, .Secondary, s.match_count == 0, .RequestRecordHistory)
+                fixed_btn(mut v, "hist-paste", "テキスト貼付", 128.0, false, .Secondary, false, .RequestPasteHistory)
+            }
+        }
+        v.col("hist-card", ui.Box { style: card }) { mut v =>
+            let hlen = s.history.len()
+            if hlen == 0 {
+                v.row("hist-empty", ui.Box { style: pad }) { mut v =>
+                    v.text_box("hist-empty-t", "履歴はまだありません（記録すると次回から直近と同じ組を避けて組みます）", .Fill, .Hug, muted_l)
+                }
+            } else {
+                for hi in 0..hlen {
+                    if hi > 0 { slate_divider(mut v, "hd${hi}") }
+                    let h_lbl = s.history[hi].label.clone()
+                    let h_cnt = s.history[hi].pairs.len()
+                    let h_match = count_history_matched(s, hi)
+                    let h_on = s.history[hi].active
+                    let h_tone: BtnTone = if h_on { .Active } else { .Muted }
+                    let h_txt = if h_on { "✓ 反映中" } else { "OFF" }
+                    if compact {
+                        v.col("hr${hi}", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                            v.row("hr1_${hi}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                v.text_box("hl${hi}", h_lbl, .Fill, .Hug, cell_st)
+                                fixed_btn_h(mut v, "ht${hi}", h_txt, 84.0, bh, TEXT_CALLOUT, h_tone, false, .ToggleHistorySession(hi))
+                                fixed_btn_h(mut v, "hx${hi}", "削除", 68.0, bh, TEXT_CALLOUT, .Danger, false, .DeleteHistorySession(hi))
+                            }
+                            v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fill, .Hug, num_l)
                         }
-                        v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fill, .Hug, muted_l)
-                    }
-                } else {
-                    v.row("hr${hi}", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                        v.text_box("hl${hi}", h_lbl, .Fixed { pt: 210.0 }, .Hug, cell_st)
-                        v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fixed { pt: 160.0 }, .Hug, muted_l)
-                        v.space()
-                        fixed_btn_h(mut v, "ht${hi}", h_txt, 76.0, 25.0, 11.5, h_tone, false, .ToggleHistorySession(hi))
-                        fixed_btn_h(mut v, "hx${hi}", "削除", 64.0, 25.0, 11.5, .Danger, false, .DeleteHistorySession(hi))
+                    } else {
+                        v.row("hr${hi}", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                            v.text_box("hl${hi}", h_lbl, .Fill, .Hug, cell_st)
+                            v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fixed { pt: 176.0 }, .Hug, num_r)
+                            fixed_btn_h(mut v, "ht${hi}", h_txt, 92.0, bh, TEXT_CALLOUT, h_tone, false, .ToggleHistorySession(hi))
+                            fixed_btn_h(mut v, "hx${hi}", "削除", 76.0, bh, TEXT_CALLOUT, .Danger, false, .DeleteHistorySession(hi))
+                        }
                     }
                 }
             }
         }
     }
 
-    // Progressive Disclosure Toggle
-    let adv_lbl = if s.show_advanced { "詳細設定を隠す" } else { "詳細設定を表示" }
-    let adv_tone: BtnTone = if s.show_advanced { .Active } else { .Secondary }
-    v.row("set-adv-bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
-        fixed_btn(mut v, "btn-adv", adv_lbl, 140.0, adv_tone, false, .ToggleAdvanced)
-        if !compact && !s.show_advanced {
-            v.text_box("adv-hint", "探索ループ回数・内部ペナルティ重みを表示します", .Fixed { pt: 340.0 }, .Hug, muted_l)
+    // Progressive Disclosure Toggle + Advanced Parameters
+    v.col("set-adv-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        let adv_lbl = if s.show_advanced { "詳細設定を隠す" } else { "詳細設定を表示" }
+        let adv_tone: BtnTone = if s.show_advanced { .Active } else { .Secondary }
+        v.row("set-adv-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+            fixed_btn(mut v, "btn-adv", adv_lbl, 156.0, compact, adv_tone, false, .ToggleAdvanced)
+            if !compact && !s.show_advanced {
+                v.text_box("adv-hint", "探索ループ回数・内部ペナルティ重みを表示します", .Fill, .Hug, muted_l)
+            }
         }
-    }
 
-    if s.show_advanced {
-        v.text_box("set-adv-title", "詳細パラメータ（探索アルゴリズム）", .Fill, .Hug, sec_st)
-        v.col("set-adv-card", ui.Box { style: card }) { mut v =>
-            if compact {
-                v.col("set-it", ui.Box { gap: 6.0, style: pad }) { mut v =>
-                    v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fill, .Hug, cell_st)
-                    v.row("set-it-b", ui.Box { gap: 6.0 }) { mut v =>
-                        let k1: BtnTone = if s.search_iters == 1000 { .Active } else { .Secondary }
-                        let k2: BtnTone = if s.search_iters == 2500 { .Active } else { .Secondary }
-                        let k3: BtnTone = if s.search_iters == 5000 { .Active } else { .Secondary }
-                        fixed_btn(mut v, "it1000", "1000回", 92.0, k1, false, .SetSearchIters(1000))
-                        fixed_btn(mut v, "it2500", "2500回", 92.0, k2, false, .SetSearchIters(2500))
-                        fixed_btn(mut v, "it5000", "5000回", 92.0, k3, false, .SetSearchIters(5000))
+        if s.show_advanced {
+            v.text_box("set-adv-title", "詳細パラメータ（探索アルゴリズム）", .Fill, .Hug, sec_st)
+            v.col("set-adv-card", ui.Box { style: card }) { mut v =>
+                if stacked {
+                    v.col("set-it", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                        v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fill, .Hug, cell_st)
+                        v.row("set-it-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                            let on1 = s.search_iters == 1000
+                            let on2 = s.search_iters == 2500
+                            let on3 = s.search_iters == 5000
+                            fixed_btn(mut v, "it1000", if on1 { "✓ 1000回" } else { "1000回" }, btn3_w, compact, if on1 { .Active } else { .Secondary }, false, .SetSearchIters(1000))
+                            fixed_btn(mut v, "it2500", if on2 { "✓ 2500回" } else { "2500回" }, btn3_w, compact, if on2 { .Active } else { .Secondary }, false, .SetSearchIters(2500))
+                            fixed_btn(mut v, "it5000", if on3 { "✓ 5000回" } else { "5000回" }, btn3_w, compact, if on3 { .Active } else { .Secondary }, false, .SetSearchIters(5000))
+                        }
                     }
-                }
-                slate_divider(mut v, "adv-d1")
-                v.row("adv-diag", ui.Box { style: pad }) { mut v =>
-                    v.text_box("adv-p", "内部評価スコア: ${total_penalty(s)}  /  生成回数: ${s.gen_count}回", .Fill, .Hug, muted_l)
-                }
-            } else {
-                v.row("set-it", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                    v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fixed { pt: 280.0 }, .Hug, cell_st)
-                    v.space()
-                    let k1: BtnTone = if s.search_iters == 1000 { .Active } else { .Secondary }
-                    let k2: BtnTone = if s.search_iters == 2500 { .Active } else { .Secondary }
-                    let k3: BtnTone = if s.search_iters == 5000 { .Active } else { .Secondary }
-                    fixed_btn(mut v, "it1000", "1000 回", 92.0, k1, false, .SetSearchIters(1000))
-                    fixed_btn(mut v, "it2500", "2500 回", 92.0, k2, false, .SetSearchIters(2500))
-                    fixed_btn(mut v, "it5000", "5000 回", 92.0, k3, false, .SetSearchIters(5000))
-                }
-                slate_divider(mut v, "adv-d1")
-                v.row("adv-diag", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
-                    v.text_box("adv-dl", "内部診断ステータス（参考値）", .Fixed { pt: 240.0 }, .Hug, muted_l)
-                    v.space()
-                    v.text_box("adv-dr", "ペナルティ合計 ${total_penalty(s)}  /  生成実行 ${s.gen_count} 回", .Fixed { pt: 340.0 }, .Hug, muted_r)
+                    slate_divider(mut v, "adv-d1")
+                    v.row("adv-diag", ui.Box { style: pad }) { mut v =>
+                        v.text_box("adv-p", "内部評価スコア: ${total_penalty(s)}  /  生成回数: ${s.gen_count}回", .Fill, .Hug, num_l)
+                    }
+                } else {
+                    v.row("set-it", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                        v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fill, .Hug, cell_st)
+                        let on1 = s.search_iters == 1000
+                        let on2 = s.search_iters == 2500
+                        let on3 = s.search_iters == 5000
+                        fixed_btn(mut v, "it1000", if on1 { "✓ 1000回" } else { "1000回" }, 104.0, false, if on1 { .Active } else { .Secondary }, false, .SetSearchIters(1000))
+                        fixed_btn(mut v, "it2500", if on2 { "✓ 2500回" } else { "2500回" }, 104.0, false, if on2 { .Active } else { .Secondary }, false, .SetSearchIters(2500))
+                        fixed_btn(mut v, "it5000", if on3 { "✓ 5000回" } else { "5000回" }, 104.0, false, if on3 { .Active } else { .Secondary }, false, .SetSearchIters(5000))
+                    }
+                    slate_divider(mut v, "adv-d1")
+                    v.row("adv-diag", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                        v.text_box("adv-dl", "内部診断ステータス（参考値）", .Fill, .Hug, muted_l)
+                        v.text_box("adv-dr", "ペナルティ合計 ${total_penalty(s)}  /  生成実行 ${s.gen_count} 回", .Fixed { pt: 360.0 }, .Hug, num_r)
+                    }
                 }
             }
         }
@@ -3077,115 +3288,125 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
 
 fn draw_sample_banner(compact: bool, mut v: ui.View<Msg>) {
     let banner = v.style(ui.Style {
-        radius: 8.0
+        radius: RADIUS_MD
         corners: .Rounded
         bg: .Some(c_bg_surface())
         border_w: 1.0
         border: .Some(c_border())
-        pad: ui.Insets.xy(if compact { 8.0 } else { 10.0 }, 8.0)
+        pad: ui.Insets.xy(if compact { SPACE_3 } else { SPACE_4 }, SPACE_3)
     })
-    let tx = v.style(ui.Style { font: ui.Font.sized(12.0, ui.FACE_MEDIUM), color: .Some(c_text_sec()) })
+    let tx = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_MEDIUM), color: .Some(c_text_sec()) })
     let label = if compact { "サンプル表示中" } else { "サンプルデータで表示中 — 動作をお試しいただけます" }
     if compact {
-        v.col("sample-banner", ui.Box { gap: 6.0, style: banner }) { mut v =>
+        v.col("sample-banner", ui.Box { gap: SPACE_2, style: banner }) { mut v =>
             v.text_box("sample-tx", label, .Fill, .Hug, tx)
-            fixed_btn(mut v, "sample-go", "自分の大会を始める", 168.0, .Primary, false, .StartFreshTournament)
+            fixed_btn(mut v, "sample-go", "自分の大会を始める", 184.0, true, .Primary, false, .StartFreshTournament)
         }
     } else {
-        v.row("sample-banner", ui.Box { gap: 8.0, align: .Center, style: banner }) { mut v =>
+        v.row("sample-banner", ui.Box { gap: SPACE_3, align: .Center, style: banner }) { mut v =>
             v.text_box("sample-tx", label, .Fill, .Hug, tx)
-            fixed_btn(mut v, "sample-go", "自分の大会を始める", 176.0, .Primary, false, .StartFreshTournament)
+            fixed_btn(mut v, "sample-go", "自分の大会を始める", 192.0, false, .Primary, false, .StartFreshTournament)
         }
     }
 }
 
-// === Root View (Header + 4-Tab Single-Row Bar + Scrollable Body) ===
+// === Root View (M3 Window Size Classes + Header + 4-Tab Rail + Scrollable Body) ===
 
 pub fn draw(s: Model, mut v: ui.View<Msg>) {
     let vw = v.width()
-    let compact = vw > 0.0 && vw < 640.0
-    let pad_root = if compact { 10.0 } else { 16.0 }
+    let compact = vw > 0.0 && vw < BP_MEDIUM
+    let stacked = vw > 0.0 && vw < BP_EXPANDED
+    let pad_root: f32 = if compact {
+        SPACE_4
+    } else {
+        SPACE_6
+    }
     let cw = if vw > pad_root * 2.0 + 40.0 {
         vw - pad_root * 2.0
     } else if compact {
-        354.0
+        358.0
     } else {
-        828.0
+        1168.0
     }
 
     let root = v.style(ui.Style { bg: .Some(c_bg_root()), pad: ui.Insets.all(pad_root) })
-    let brand_st = v.style(ui.Style { font: ui.Font.sized(if compact { 16.0 } else { 20.0 }, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
-    let sub_st = v.style(ui.Style { font: ui.Font.sized(if compact { 10.5 } else { 11.5 }, ui.FACE_MEDIUM), color: .Some(c_text_sec()) })
+    let brand_st = v.style(ui.Style { font: ui.Font.sized(if compact { TEXT_TITLE_2 } else { TEXT_TITLE_1 }, ui.FACE_SEMIBOLD), color: .Some(c_text_main()) })
+    let sub_st = v.style(ui.Style { font: ui.Font.sized(if compact { TEXT_CAPTION } else { TEXT_CALLOUT }, ui.FACE_MEDIUM), color: .Some(c_text_sec()) })
 
     let hard_cnt = count_hard_violations(s)
     let soft_cnt = count_soft_warnings(s)
 
     let (badge_txt, badge_fg, badge_bg, badge_bd) = if hard_cnt > 0 {
-        ("要確認 ${hard_cnt}件", c_danger_text(), c_danger_bg(), c_danger_border())
+        ("✕ 要確認 ${hard_cnt}件", c_danger_text(), c_danger_bg(), c_danger_border())
     } else if soft_cnt > 0 {
-        ("要確認 ${soft_cnt}件", c_warn_text(), c_warn_bg(), c_warn_border())
+        ("⚠ 注意 ${soft_cnt}件", c_warn_text(), c_warn_bg(), c_warn_border())
     } else {
-        ("制約 OK", c_ok_text(), c_ok_bg(), c_ok_border())
+        ("✓ 制約 OK", c_ok_text(), c_ok_bg(), c_ok_border())
     }
 
     let help_tone: BtnTone = if s.show_help { .Active } else { .Secondary }
+    let bh = ctrl_h(compact)
 
-    v.col("root", ui.Box { h: .Fill, gap: if compact { 8.0 } else { 12.0 }, style: root }) { mut v =>
-        // Header: Brand + Human-readable Health Badge + Viewer/Edit Toggle + Help `?`
+    v.col("root", ui.Box { h: .Fill, gap: if compact { SPACE_3 } else { SPACE_4 }, style: root }) { mut v =>
+        // Header: Brand + Non-Color Health Badge + Share + Viewer/Edit Toggle + Help `?`
         if compact {
-            v.row("top", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
-                v.col("brand-col", ui.Box { w: .Fixed { pt: 78.0 }, gap: 1.0 }) { mut v =>
-                    v.text_box("brand", "Tabula", .Fill, .Hug, brand_st)
-                    v.text_box("sub", "ディベート対戦表", .Fill, .Hug, sub_st)
-                }
-                v.space()
-                if s.viewer_locked {
-                    status_pill(mut v, "locked-badge", "閲覧専用", 66.0, 24.0, c_text_muted(), c_bg_pill_subtle(), c_border())
-                } else {
-                    status_pill(mut v, "health", badge_txt, 76.0, 24.0, badge_fg, badge_bg, badge_bd)
-                    fixed_btn_h(mut v, "btn-share", "共有", 48.0, 27.0, 11.5, .Secondary, false, .OpenShare)
-                    if s.viewer_mode {
-                        fixed_btn_h(mut v, "btn-mode", "編集に戻る", 78.0, 27.0, 11.0, .Primary, false, .ToggleViewerMode)
+            v.col("top", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.row("top-1", ui.Box { align: .Center, gap: SPACE_2 }) { mut v =>
+                    v.text_box("brand", "Tabula", .Fixed { pt: 80.0 }, .Hug, brand_st)
+                    v.space()
+                    if s.viewer_locked {
+                        status_pill(mut v, "locked-badge", "閲覧専用", 76.0, 24.0, c_text_sec(), c_bg_pill_subtle(), c_border_control())
                     } else {
-                        fixed_btn_h(mut v, "btn-mode", "閲覧", 48.0, 27.0, 11.5, .Secondary, false, .ToggleViewerMode)
+                        fixed_btn_h(mut v, "btn-share", "共有", 56.0, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
+                        if s.viewer_mode {
+                            fixed_btn_h(mut v, "btn-mode", "編集に戻る", 96.0, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
+                        } else {
+                            fixed_btn_h(mut v, "btn-mode", "閲覧", 56.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleViewerMode)
+                        }
+                    }
+                    fixed_btn_h(mut v, "btn-help", "?", 44.0, bh, TEXT_HEADLINE, help_tone, false, .ToggleHelp)
+                }
+                v.row("top-2", ui.Box { align: .Center, gap: SPACE_2 }) { mut v =>
+                    v.text_box("sub", "ディベート対戦表", .Fill, .Hug, sub_st)
+                    if !s.viewer_locked {
+                        status_pill(mut v, "health", badge_txt, 112.0, 24.0, badge_fg, badge_bg, badge_bd)
                     }
                 }
-                fixed_btn_h(mut v, "btn-help", "?", 28.0, 27.0, 12.0, help_tone, false, .ToggleHelp)
             }
         } else {
-            v.row("top", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                v.text_box("brand", "Tabula", .Fixed { pt: 76.0 }, .Hug, brand_st)
-                v.text_box("sub", "ディベート対戦表", .Fixed { pt: 136.0 }, .Hug, sub_st)
+            v.row("top", ui.Box { align: .Center, gap: SPACE_3 }) { mut v =>
+                v.text_box("brand", "Tabula", .Fixed { pt: 88.0 }, .Hug, brand_st)
+                v.text_box("sub", "ディベート対戦表", .Fixed { pt: 148.0 }, .Hug, sub_st)
                 v.space()
                 if s.viewer_locked {
-                    status_pill(mut v, "locked-badge", "閲覧専用", 72.0, 25.0, c_text_muted(), c_bg_pill_subtle(), c_border())
+                    status_pill(mut v, "locked-badge", "閲覧専用", 84.0, 28.0, c_text_sec(), c_bg_pill_subtle(), c_border_control())
                 } else {
-                    status_pill(mut v, "health", badge_txt, 98.0, 25.0, badge_fg, badge_bg, badge_bd)
-                    fixed_btn_h(mut v, "btn-share", "共有", 64.0, 29.0, 12.0, .Secondary, false, .OpenShare)
+                    status_pill(mut v, "health", badge_txt, 116.0, 28.0, badge_fg, badge_bg, badge_bd)
+                    fixed_btn_h(mut v, "btn-share", "共有", 68.0, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
                     if s.viewer_mode {
-                        fixed_btn_h(mut v, "btn-mode", "編集に戻る", 108.0, 29.0, 12.0, .Primary, false, .ToggleViewerMode)
+                        fixed_btn_h(mut v, "btn-mode", "編集に戻る", 116.0, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
                     } else {
-                        fixed_btn_h(mut v, "btn-mode", "閲覧モード", 96.0, 29.0, 12.0, .Secondary, false, .ToggleViewerMode)
+                        fixed_btn_h(mut v, "btn-mode", "閲覧モード", 108.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleViewerMode)
                     }
                 }
-                fixed_btn_h(mut v, "btn-help", "?", 32.0, 29.0, 12.5, help_tone, false, .ToggleHelp)
+                fixed_btn_h(mut v, "btn-help", "?", 36.0, bh, TEXT_HEADLINE, help_tone, false, .ToggleHelp)
             }
         }
 
-        // Segmented Tab Rail (recessed #111114 track, 6px radius, 3px pad, #232329 border; 4px tabs inside)
+        // Segmented Tab Rail (8px radius, 4px pad, 4px tab gap; >=44px mobile / 36px desktop hit height)
         let rail_st = v.style(ui.Style {
             bg: .Some(c_bg_rail())
-            radius: 6.0
+            radius: RADIUS_MD
             corners: .Rounded
             border_w: 1.0
             border: .Some(c_border())
-            pad: ui.Insets.all(3.0)
+            pad: ui.Insets.all(SPACE_1)
         })
-        let tab_gap = if compact { 3.0 } else { 4.0 }
-        let tab_h = if compact { 26.0 } else { 28.0 }
-        let tab_pt = if compact { 11.5 } else { 12.0 }
+        let tab_gap: f32 = SPACE_1
+        let tab_h: f32 = bh
+        let tab_pt: f32 = if compact { TEXT_CALLOUT } else { TEXT_BODY }
         if s.viewer_mode {
-            let w2 = (cw - 8.0 - tab_gap) * 0.5
+            let w2 = (cw - SPACE_2 - 2.0 - tab_gap) * 0.5
             v.row("tabs-view", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
                 for ti in 0..2u8 {
                     let id = ti + 2
@@ -3193,7 +3414,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 }
             }
         } else {
-            let w4 = (cw - 8.0 - tab_gap * 3.0) * 0.25
+            let w4 = (cw - SPACE_2 - 2.0 - tab_gap * 3.0) * 0.25
             v.row("tabs-edit", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
                 for ti in 0..4u8 {
                     tab_btn(mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], w4, tab_h, tab_pt, s.tab == ti, .SetTab(ti))
@@ -3205,27 +3426,27 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
             draw_sample_banner(compact, mut v)
         }
 
-        // Scrollable Body
-        v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: if compact { 8.0 } else { 12.0 } }) { mut v =>
+        // Scrollable Body (strict proximity: inner <= card pad <= inter-card <= section gap 24/32px)
+        v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: if compact { SPACE_6 } else { SPACE_8 } }) { mut v =>
             if s.show_help {
                 draw_help_panel(compact, mut v)
             }
             if s.viewer_mode {
                 if s.tab == 3 {
-                    draw_stats(s, compact, mut v)
+                    draw_stats(s, compact, stacked, cw, mut v)
                 } else {
-                    draw_viewer_schedule(s, compact, mut v)
+                    draw_viewer_schedule(s, compact, stacked, cw, mut v)
                 }
             } else if s.tab == 0 {
-                draw_master(s, compact, mut v)
+                draw_master(s, compact, stacked, cw, mut v)
             } else if s.tab == 1 {
-                draw_settings(s, compact, mut v)
+                draw_settings(s, compact, stacked, cw, mut v)
             } else if s.tab == 3 {
-                draw_stats(s, compact, mut v)
+                draw_stats(s, compact, stacked, cw, mut v)
             } else {
-                draw_schedule(s, compact, cw, mut v)
+                draw_schedule(s, compact, stacked, cw, mut v)
             }
-            v.spacer("scroll-pad", .Fixed { pt: 1.0 }, .Fixed { pt: 10.0 })
+            v.spacer("scroll-pad", .Fixed { pt: 1.0 }, .Fixed { pt: if compact { SPACE_4 } else { SPACE_6 } })
         }
     }
 }

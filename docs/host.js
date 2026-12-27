@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=a400e057c8'
-import { load, renderer } from './render.js?v=a400e057c8'
+import { openWindow } from './window.js?v=fe98d71994'
+import { load, renderer } from './render.js?v=fe98d71994'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -52,11 +52,11 @@ const HOST_STYLE_CSS = `@layer blood-ui-host {
   #surface { position: relative; }
   #surface > :is(canvas, #access, #access-overlay),
   :is(#access, #access-overlay) button { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  :is(#access, #access-overlay) button { margin: 0; background: none; border: 0; padding: 0; color: transparent; border-radius: 6px; }
-  :is(#access, #access-overlay) button:focus-visible { outline: 1.5px solid #dee2e7; outline-offset: -5px; border-radius: 12px; }
-  :is(#access, #access-overlay) input { position: absolute; top: 0; left: 0; margin: 0; pointer-events: auto; user-select: text; touch-action: auto; background: transparent; border: 0; padding: 0 10px; font: 13px system-ui; color: #efeff1; caret-color: #b9d5ff; border-radius: 6px; min-width: 0; box-sizing: border-box; outline: none; }
+  :is(#access, #access-overlay) button { margin: 0; background: none; border: 0; padding: 0; color: transparent; border-radius: 8px; }
+  :is(#access, #access-overlay) button:focus-visible { outline: 2px solid #F4F4F5; outline-offset: 2px; border-radius: 8px; }
+  :is(#access, #access-overlay) input { position: absolute; top: 0; left: 0; margin: 0; pointer-events: auto; user-select: text; touch-action: auto; background: transparent; border: 0; padding: 0 12px; font: 1rem -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif; color: #F4F4F5; caret-color: #F4F4F5; border-radius: 8px; min-width: 0; box-sizing: border-box; outline: none; }
   :is(#access, #access-overlay):not(.blood-focus) input:focus-visible,
-  :is(#access, #access-overlay).no-shapes input:focus-visible { outline: 1.5px solid #dee2e7; outline-offset: 2px; }
+  :is(#access, #access-overlay).no-shapes input:focus-visible { outline: 2px solid #F4F4F5; outline-offset: 2px; }
   @media (forced-colors: none) {
     :is(#access, #access-overlay).blood-focus:not(.no-shapes) button:focus-visible { outline: none; }
   }
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=a400e057c8').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=fe98d71994').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1210,6 +1210,7 @@ export async function start(opts = {}) {
       suppressTouchUntil = performance.now() + 120
       if (pointer !== null) { releasePointer(); send(ev.cancel) }
       if (!runMomentum || !pt || Math.abs(vel0) < 0.12) return
+      if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
       let vel = Math.max(-3.5, Math.min(3.5, vel0))
       let prevT = performance.now()
       const tickMomentum = (now) => {
@@ -1773,8 +1774,10 @@ function tabulaInstall(ui, send, cleanups) {
     values.forEach(value => {
       const b = document.createElement('button')
       b.type = 'button'
-      b.className = 'chip' + (value.key === current ? ' on' : '')
-      b.textContent = value.label
+      const isOn = value.key === current
+      b.className = 'chip' + (isOn ? ' on' : '')
+      b.setAttribute('aria-pressed', isOn ? 'true' : 'false')
+      b.textContent = (isOn ? '✓ ' : '') + value.label
       b.addEventListener('click', () => onPick(value.key))
       host.appendChild(b)
     })
@@ -1834,8 +1837,10 @@ function tabulaInstall(ui, send, cleanups) {
     const addPill = (label, value) => {
       const b = document.createElement('button')
       b.type = 'button'
-      b.textContent = label
-      if (value === shareRound) b.className = 'on'
+      const isOn = value === shareRound
+      b.setAttribute('aria-pressed', isOn ? 'true' : 'false')
+      b.textContent = (isOn ? '✓ ' : '') + label
+      if (isOn) b.className = 'on'
       b.addEventListener('click', () => {
         shareRound = value
         refreshShare()
@@ -2334,6 +2339,14 @@ function tabulaInstall(ui, send, cleanups) {
     node.addEventListener('click', onSheetBack)
     cleanups.push(() => node.removeEventListener('click', onSheetBack))
   })
+  const onModalEsc = (ev) => {
+    if (ev.key !== 'Escape') return
+    if (handoffModal && !handoffModal.hidden) { closeHandoff(); stripHash(); return }
+    const anyOpen = [share, addTeams, addJudges, startModal, histModal, renameModal, affModal].some(n => n && !n.hidden)
+    if (anyOpen) { blurActive(); closeSheets() }
+  }
+  document.addEventListener('keydown', onModalEsc)
+  cleanups.push(() => document.removeEventListener('keydown', onModalEsc))
   const rawStep = ui.step.bind(ui)
   ui.step = (now, type, mods, a, b) => {
     const frame = rawStep(now, type, mods, a, b)
