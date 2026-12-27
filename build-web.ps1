@@ -1309,6 +1309,27 @@ $html = @"
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tabula — ディベート対戦表</title>
+<meta name="description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、ディベート対戦表の作成から配布までワンストップで完結。">
+<meta name="theme-color" content="#09090b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tabula">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tabula">
+<meta property="og:title" content="Tabula — ディベート対戦表">
+<meta property="og:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
+<meta property="og:url" content="https://showichiro.github.io/blood-debate-pairing/">
+<meta property="og:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tabula — ディベート対戦表">
+<meta name="twitter:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
+<meta name="twitter:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png">
 <style>
   /* === Unified HIG Design System Tokens (4px base, M3 Window Size Classes, WCAG AA) === */
   :root {

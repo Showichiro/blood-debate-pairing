@@ -1,0 +1,21 @@
+{
+  "name": "Tabula — ディベート対戦表",
+  "short_name": "Tabula",
+  "description": "大会も練習会も、もっと気軽に。運営ノウハウをアルゴリズム化したディベート対戦表作成・配布ツール。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
