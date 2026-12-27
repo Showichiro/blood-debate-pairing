@@ -150,10 +150,7 @@ pub fn import_state_json(handle: u64, data: [u8]) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
     defer { std.hot.box_put<State>(handle, move s) }
     let len = data.len()
-    let model = s.model
-    let ok = apply_persist_json(mut model, data[0u64..len])
-    if ok { s.model = model }
-    ok
+    apply_persist_json(mut s.model, data[0u64..len])
 }
 
 @export("export_schedule_text")
@@ -162,6 +159,21 @@ pub fn export_schedule_text(handle: u64, mut out: [u8]) -> u32 {
     defer { std.hot.box_put<State>(handle, move s) }
     let len = out.len()
     export_model_schedule_text(s.model, mut out[0u64..len])
+}
+
+@export("export_schedule_text_round")
+pub fn export_schedule_text_round(handle: u64, round_filter: u8, mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = out.len()
+    export_model_schedule_text_round(s.model, round_filter, mut out[0u64..len])
+}
+
+@export("poll_ui_action")
+pub fn poll_ui_action(handle: u64) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    take_ui_action(mut s.model)
 }
 
 @export("export_schedule_csv")
@@ -176,8 +188,30 @@ pub fn export_schedule_csv(handle: u64, mut out: [u8]) -> u32 {
 pub fn set_viewer_mode(handle: u64, enabled: bool) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
     defer { std.hot.box_put<State>(handle, move s) }
-    let model = s.model
-    apply_viewer_mode(mut model, enabled)
-    s.model = model
+    apply_viewer_mode(mut s.model, enabled)
     true
+}
+
+@export("export_master_tsv")
+pub fn export_master_tsv(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = out.len()
+    export_model_master_tsv(s.model, mut out[0u64..len])
+}
+
+@export("import_master_data")
+pub fn import_master_data(handle: u64, data: [u8]) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = data.len()
+    import_master_json(mut s.model, data[0u64..len])
+}
+
+@export("hard_violation_count")
+pub fn hard_violation_count_export(handle: u64) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let n = hard_violation_count(s.model)
+    if n > 4294967295 { 4294967295u32 } else { n.to_u32() }
 }

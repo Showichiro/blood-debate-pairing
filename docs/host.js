@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=c61e403cea'
-import { load, renderer } from './render.js?v=c61e403cea'
+import { openWindow } from './window.js?v=e369bd2d3b'
+import { load, renderer } from './render.js?v=e369bd2d3b'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=c61e403cea').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=e369bd2d3b').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1348,19 +1348,16 @@ if (typeof document !== 'undefined' && document.getElementById('surface')) {
 }
 
 function tabulaInstall(ui, send, cleanups) {
-  const textEl = document.getElementById('io-status-text')
-  const dotEl = document.getElementById('io-dot')
+  const toastEl = document.getElementById('toast')
   let flashTimer = 0
-  const setStatus = (text, on) => {
-    if (textEl) textEl.textContent = text
-    if (dotEl) dotEl.classList.toggle('on', !!on)
-  }
-  const flash = (text, on) => {
-    setStatus(text, on !== false)
+  const flash = (text) => {
+    if (!toastEl) return
+    toastEl.textContent = text
+    toastEl.hidden = false
     if (flashTimer) clearTimeout(flashTimer)
     flashTimer = setTimeout(() => {
       flashTimer = 0
-      setStatus('自動保存 ON', true)
+      toastEl.hidden = true
     }, 1600)
   }
   const persistNow = () => {
@@ -1423,6 +1420,7 @@ function tabulaInstall(ui, send, cleanups) {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1500)
+    return true
   }
   const on = (id, fn) => {
     const node = document.getElementById(id)
@@ -1430,11 +1428,9 @@ function tabulaInstall(ui, send, cleanups) {
     node.addEventListener('click', fn)
     cleanups.push(() => node.removeEventListener('click', fn))
   }
-  on('io-copy-text', () => { copyText(readOrNull('export_schedule_text'), 'コピーしました') })
-  on('io-csv', () => { download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true) })
-  on('io-json-save', () => { download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false) })
-  on('io-copy-view', () => { copyText(location.origin + location.pathname + '?mode=view', '閲覧URLをコピーしました') })
-  on('io-json-load', () => {
+  on('sh-csv', () => { if (download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true)) flash('書き出しました') })
+  on('sh-json-save', () => { if (download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false)) flash('書き出しました') })
+  on('sh-json-load', () => {
     const input = document.getElementById('io-file')
     if (input) input.click()
   })
@@ -1461,5 +1457,165 @@ function tabulaInstall(ui, send, cleanups) {
     }
     file.addEventListener('change', onFile)
     cleanups.push(() => file.removeEventListener('change', onFile))
+  }
+
+  const modal = document.getElementById('master-modal')
+  const share = document.getElementById('share-sheet')
+  const scope = document.getElementById('sh-scope')
+  const preview = document.getElementById('sh-preview')
+  const teamsBox = document.getElementById('mm-teams')
+  const judgesBox = document.getElementById('mm-judges')
+  let shareRound = 0
+  const parseBool = (v) => {
+    const s = String(v ?? '').trim()
+    const u = s.toUpperCase()
+    if (u === 'TRUE' || u === '1' || u === 'ON' || u === 'YES' || u === 'Y' || s === '○' || s === '◯') return true
+    if (u === 'FALSE' || u === '0' || u === 'OFF' || u === 'NO' || u === 'N' || s === '×' || s === '✕' || s === '') return false
+    return null
+  }
+  const parseRound = (v) => {
+    const raw = String(v ?? '').trim()
+    const u = raw.toUpperCase().replace(/^R/, '')
+    if (u === '' || u === '全' || u === 'ALL') return 9
+    const n = Number(u)
+    if (!Number.isInteger(n) || n < 1 || n > 9) return null
+    return n
+  }
+  const splitCells = (line) => line.includes('\t') ? line.split('\t') : line.split(',')
+  const parseTeams = (text) => {
+    const teams = []
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      if (line.startsWith('チーム名')) continue
+      const c = splitCells(line)
+      const name = (c[0] || '').trim()
+      if (!name) continue
+      const active = parseBool(c[2] == null ? 'TRUE' : c[2])
+      if (active === null) return null
+      teams.push({ name, aff: (c[1] || '').trim(), active })
+    }
+    return teams
+  }
+  const parseJudges = (text) => {
+    const judges = []
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      if (line.startsWith('ジャッジ名')) continue
+      const c = splitCells(line)
+      const name = (c[0] || '').trim()
+      if (!name) continue
+      const active = parseBool(c[2] == null ? 'TRUE' : c[2])
+      const minR = parseRound(c[3] == null || String(c[3]).trim() === '' ? '1' : c[3])
+      const maxR = parseRound(c[4] == null || String(c[4]).trim() === '' ? '9' : c[4])
+      if (active === null || minR === null || maxR === null) return null
+      judges.push({ name, aff: (c[1] || '').trim(), active, min_r: minR, max_r: maxR })
+    }
+    return judges
+  }
+  const closeMaster = () => { if (modal) modal.hidden = true }
+  const closeShare = () => { if (share) share.hidden = true }
+  const roundCountFromState = () => {
+    try {
+      const parsed = JSON.parse(readOrNull('export_state_json') || '{}')
+      const rooms = Math.max(1, Number(parsed.rooms_per_round) || 1)
+      const mc = Number(parsed.match_count) || 0
+      if (mc <= 0) return 1
+      return Math.max(1, Math.ceil(mc / rooms))
+    } catch {
+      return 1
+    }
+  }
+  const readRoundText = (round) => {
+    try {
+      if (typeof ui.tabulaReadRound === 'function') return ui.tabulaReadRound(round) || ''
+    } catch {}
+    return round === 0 ? (readOrNull('export_schedule_text') || '') : ''
+  }
+  const refreshShare = () => {
+    if (!scope || !preview) return
+    const rounds = roundCountFromState()
+    if (shareRound > rounds) shareRound = 0
+    scope.replaceChildren()
+    const addPill = (label, value) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = label
+      if (value === shareRound) b.className = 'on'
+      b.addEventListener('click', () => {
+        shareRound = value
+        refreshShare()
+      })
+      scope.appendChild(b)
+    }
+    addPill('全R', 0)
+    for (let r = 1; r <= rounds; r++) addPill('R' + r, r)
+    preview.textContent = readRoundText(shareRound)
+  }
+  const openShare = () => {
+    if (!share) return
+    closeMaster()
+    shareRound = 0
+    refreshShare()
+    share.hidden = false
+  }
+  const openMaster = () => {
+    if (!modal || !teamsBox || !judgesBox) return
+    closeShare()
+    const tsv = readOrNull('export_master_tsv')
+    const cut = tsv.indexOf('#JUDGES')
+    const teamPart = cut >= 0 ? tsv.slice(0, cut) : tsv
+    const judgePart = cut >= 0 ? tsv.slice(cut + '#JUDGES'.length) : ''
+    teamsBox.value = teamPart.replace(/^#TEAMS\s*/, '').trim()
+    judgesBox.value = judgePart.trim()
+    modal.hidden = false
+    teamsBox.focus()
+  }
+  on('sh-copy', () => { copyText(preview ? preview.textContent : '', 'コピーしました') })
+  on('sh-cancel', closeShare)
+  on('mm-cancel', closeMaster)
+  on('mm-apply', () => {
+    const teams = parseTeams(teamsBox ? teamsBox.value : '')
+    const judges = parseJudges(judgesBox ? judgesBox.value : '')
+    if (!teams || teams.length < 2 || teams.length > 24) { flash('チームは2〜24件です'); return }
+    if (!judges || judges.length < 1 || judges.length > 32) { flash('ジャッジは1〜32名です'); return }
+    try {
+      const payload = JSON.stringify({ teams, judges })
+      if (!ui.tabulaMasterImport(payload)) { flash('マスタを更新できませんでした'); return }
+      send()
+      persistNow()
+      closeMaster()
+      flash('マスタを更新しました（' + teams.length + 'チーム・' + judges.length + 'ジャッジ）')
+    } catch {
+      flash('マスタを更新できませんでした')
+    }
+  })
+  const onSheetBack = (ev) => {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('mm-back')) {
+      if (share && ev.currentTarget === share) closeShare()
+      if (modal && ev.currentTarget === modal) closeMaster()
+    }
+  }
+  if (share) {
+    share.addEventListener('click', onSheetBack)
+    cleanups.push(() => share.removeEventListener('click', onSheetBack))
+  }
+  if (modal) {
+    modal.addEventListener('click', onSheetBack)
+    cleanups.push(() => modal.removeEventListener('click', onSheetBack))
+  }
+  const rawStep = ui.step.bind(ui)
+  ui.step = (now, type, mods, a, b) => {
+    const frame = rawStep(now, type, mods, a, b)
+    let action = 0
+    try {
+      if (typeof ui.tabulaPoll === 'function') action = ui.tabulaPoll()
+    } catch {
+      action = 0
+    }
+    if (action === 1) openShare()
+    else if (action === 2) openMaster()
+    return frame
   }
 }

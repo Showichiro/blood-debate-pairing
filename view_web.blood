@@ -3,34 +3,80 @@
 /// 1 ファイルの純 Blood + ui.web として実装。
 namespace preview
 
-const TEAM_COUNT: u64 = 9
-const JUDGE_COUNT: u64 = 13
-const MAX_MATCHES: u64 = 16
-const MAX_NG: u64 = 6
+const MAX_TEAMS: u64 = 24
+const MAX_JUDGES: u64 = 32
+const MAX_MATCHES: u64 = 32
+const MAX_NG: u64 = 16
+const MAX_AFF: u64 = 32
+const MAX_ROOMS: u64 = 6
 const CONSTRAINT_COUNT: u64 = 8
+const NAME_LIMIT: u64 = 120
 
-const TEAM_NAMES: [str; 9] = [
+const DEFAULT_TEAM_NAMES: [str; 24] = [
     "サークルA1", "サークルA2", "サークルA3",
     "サークルB1", "サークルB2",
     "一般A", "一般B", "一般C", "一般D",
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
 ]
 
-const TEAM_AFF: [u8; 9] = [
-    1, 1, 1,
-    2, 2,
-    0, 0, 0, 0,
+const DEFAULT_TEAM_AFF: [u8; 24] = [
+    1, 1, 1, 2, 2, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 ]
 
-const AFF_NAMES: [str; 4] = [
+const DEFAULT_AFF_NAMES: [str; 32] = [
     "—", "サークルA", "サークルB", "サークルC",
+    "", "", "", "", "", "", "", "", "", "", "", "",
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
 ]
 
-const JUDGE_NAMES: [str; 13] = [
+const DEFAULT_JUDGE_NAMES: [str; 32] = [
     "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+    "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "",
 ]
 
-const JUDGE_AFF: [u8; 13] = [
+const DEFAULT_JUDGE_AFF: [u8; 32] = [
     1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+
+const DEFAULT_AFF: [u8; 32] = [
+    1, 3, 4, 7, 1, 6, 0, 2, 5, 7, 3, 2, 0, 2, 4, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+const DEFAULT_NEG: [u8; 32] = [
+    6, 2, 0, 5, 5, 4, 7, 3, 0, 6, 1, 4, 3, 5, 6, 7,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+const DEFAULT_J1: [u8; 32] = [
+    9, 6, 8, 1, 2, 7, 10, 5, 1, 0, 9, 6, 4, 7, 10, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+const DEFAULT_J2: [u8; 32] = [
+    3, 2, 5, 7, 8, 9, 1, 11, 4, 11, 7, 10, 5, 8, 11, 2,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+const DEFAULT_J3: [u8; 32] = [
+    12, 4, 11, 10, 4, 0, 6, 12, 12, 5, 8, 2, 6, 9, 12, 6,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+]
+const DEFAULT_TEAM_ACTIVE: [bool; 24] = [
+    true, true, true, true, true, true, true, true, false,
+    false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,
+]
+const DEFAULT_JUDGE_ACTIVE: [bool; 32] = [
+    true, true, true, true, true, true, true, true, true, true, true, true, true,
+    false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,
+]
+const DEFAULT_JUDGE_MAX: [u8; 32] = [
+    9, 9, 9, 1, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+    9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9,
+]
+const DEFAULT_NG_JUDGE: [u8; 16] = [0, 2, 1, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const DEFAULT_NG_TEAM: [u8; 16] = [5, 0, 5, 0, 3, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const DEFAULT_NG_ACTIVE: [bool; 16] = [
+    true, true, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false,
 ]
 
 const CONSTRAINT_LABELS: [str; 8] = [
@@ -131,16 +177,22 @@ pub enum Msg {
     CycleConstraint(u64),
     SetJudgesPerMatch(u8),
     SetMatchesPerTeam(u8),
+    SetMaxRooms(u8),
+    RebuildSlots,
     SetSearchIters(u64),
+    OpenShare,
+    OpenMasterPaste,
 }
 
 /// 各試合スロット (aff, neg, j1, j2, j3) はインデックスで保持する。
-@derive(Copy)
+/// 名前は `str` なので Model は Copy にしない。最適化の内側は PairSnap だけをコピーする。
 pub struct Model {
     tab: u8 = 0
     viewer_mode: bool = false
     show_help: bool = false
     show_advanced: bool = false
+    // Host poll: 0 none, 1 share sheet, 2 master paste. Cleared by poll_ui_action.
+    pending_ui_action: u8 = 0
     // Dropdown picker state: kind 0=Aff, 1=Neg, 2=J1, 3=J2, 4=J3
     picker_open: bool = false
     picker_match: u64 = 0
@@ -151,25 +203,37 @@ pub struct Model {
     viewer_judge: u8 = 0
     judges_per_match: u8 = 1
     matches_per_team: u8 = 3
+    max_rooms: u8 = 4
+    rooms_per_round: u8 = 4
+    team_count: u8 = 9
+    judge_count: u8 = 13
+    match_count: u8 = 12
+    aff_count: u8 = 4
     search_iters: u64 = 2500
     seed: u64 = 123456789
     gen_count: u64 = 0
+    team_names: [str; 24] = DEFAULT_TEAM_NAMES
+    judge_names: [str; 32] = DEFAULT_JUDGE_NAMES
+    aff_names: [str; 32] = DEFAULT_AFF_NAMES
+    team_aff: [u8; 24] = DEFAULT_TEAM_AFF
+    judge_aff: [u8; 32] = DEFAULT_JUDGE_AFF
     // Initial pairings from the Google Sheet "対戦表" (R1..R3) + R4 preset slots
-    aff: [u8; 16] = [1, 3, 4, 7, 1, 6, 0, 2, 5, 7, 3, 2, 0, 2, 4, 1]
-    neg: [u8; 16] = [6, 2, 0, 5, 5, 4, 7, 3, 0, 6, 1, 4, 3, 5, 6, 7]
-    j1: [u8; 16]  = [9, 6, 8, 1, 2, 7, 10, 5, 1, 0, 9, 6, 4, 7, 10, 1]
-    j2: [u8; 16]  = [3, 2, 5, 7, 8, 9, 1, 11, 4, 11, 7, 10, 5, 8, 11, 2]
-    j3: [u8; 16]  = [12, 4, 11, 10, 4, 0, 6, 12, 12, 5, 8, 2, 6, 9, 12, 6]
-    locked: [bool; 16] = [false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false]
-    // Active flags & max round from "マスタ" (9 = 全R, 1..3 = 〜R1..〜R3)
-    team_active: [bool; 9] = [true, true, true, true, true, true, true, true, false]
-    judge_active: [bool; 13] = [true, true, true, true, true, true, true, true, true, true, true, true, true]
-    judge_max_r: [u8; 13] = [9, 9, 9, 1, 9, 9, 9, 9, 9, 9, 9, 9, 9]
+    aff: [u8; 32] = DEFAULT_AFF
+    neg: [u8; 32] = DEFAULT_NEG
+    j1: [u8; 32] = DEFAULT_J1
+    j2: [u8; 32] = DEFAULT_J2
+    j3: [u8; 32] = DEFAULT_J3
+    locked: [bool; 32] = [false; 32]
+    // Active flags and round window (max 9 = 全R)
+    team_active: [bool; 24] = DEFAULT_TEAM_ACTIVE
+    judge_active: [bool; 32] = DEFAULT_JUDGE_ACTIVE
+    judge_min_r: [u8; 32] = [1u8; 32]
+    judge_max_r: [u8; 32] = DEFAULT_JUDGE_MAX
     // Editable NG rules (initial 2 from Google Sheet: A × 一般A, C × サークルA1)
     ng_count: u64 = 2
-    ng_judge: [u8; 6] = [0, 2, 1, 4, 5, 6]
-    ng_team: [u8; 6] = [5, 0, 5, 0, 3, 7]
-    ng_active: [bool; 6] = [true, true, false, false, false, false]
+    ng_judge: [u8; 16] = DEFAULT_NG_JUDGE
+    ng_team: [u8; 16] = DEFAULT_NG_TEAM
+    ng_active: [bool; 16] = DEFAULT_NG_ACTIVE
     // Constraint modes from "設定": 2=ハード, 1=ソフト, 0=無視
     constraints: [u8; 8] = [2, 2, 2, 2, 1, 2, 1, 1]
 }
@@ -181,17 +245,88 @@ fn next_rand(seed: u64) -> u64 {
     if z == 0 { 88172645463325252 } else { z }
 }
 
+fn rooms_of(s: Model) -> u64 {
+    let r = s.rooms_per_round.to_u64()
+    if r < 1 { 1 } else if r > MAX_ROOMS { MAX_ROOMS } else { r }
+}
+
 fn active_match_count(s: Model) -> u64 {
-    let cnt = s.matches_per_team.to_u64() * 4
-    if cnt > MAX_MATCHES { MAX_MATCHES } else { cnt }
+    let n = s.match_count.to_u64()
+    if n > MAX_MATCHES { MAX_MATCHES } else { n }
 }
 
-fn match_round(idx: u64) -> u8 {
-    ((idx / 4) + 1).to_u8()
+fn match_round(s: Model, idx: u64) -> u8 {
+    ((idx / rooms_of(s)) + 1).to_u8()
 }
 
-fn match_room(idx: u64) -> u8 {
-    ((idx % 4) + 1).to_u8()
+fn match_room(s: Model, idx: u64) -> u8 {
+    ((idx % rooms_of(s)) + 1).to_u8()
+}
+
+fn round_count(s: Model) -> u8 {
+    let mc = active_match_count(s)
+    let rooms = rooms_of(s)
+    if mc == 0 { 0 } else { ((mc + rooms - 1) / rooms).to_u8() }
+}
+
+fn team_nm(s: Model, i: u64) -> str {
+    if i < s.team_count.to_u64() && i < MAX_TEAMS { s.team_names[i].clone() } else { "?" }
+}
+
+fn judge_nm(s: Model, i: u64) -> str {
+    if i < s.judge_count.to_u64() && i < MAX_JUDGES { s.judge_names[i].clone() } else { "?" }
+}
+
+fn aff_nm(s: Model, code: u8) -> str {
+    let i = code.to_u64()
+    if i < s.aff_count.to_u64() && i < MAX_AFF { s.aff_names[i].clone() } else { "—" }
+}
+
+fn judge_covers(min_r: u8, max_r: u8, r: u8) -> bool {
+    if r < min_r { return false }
+    if max_r >= 9 { return true }
+    r <= max_r
+}
+
+fn count_active_teams(s: Model) -> u64 {
+    let c: u64 = 0
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in 0..lim {
+        if s.team_active[i] { c += 1 }
+    }
+    c
+}
+
+fn first_active_team(s: Model) -> u8 {
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in 0..lim {
+        if s.team_active[i] { return i.to_u8() }
+    }
+    0
+}
+
+fn second_active_team(s: Model) -> u8 {
+    let seen = false
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in 0..lim {
+        if s.team_active[i] {
+            if seen { return i.to_u8() }
+            seen = true
+        }
+    }
+    first_active_team(s)
+}
+
+fn first_active_judge(s: Model) -> u8 {
+    let n = s.judge_count.to_u64()
+    let lim = if n > MAX_JUDGES { MAX_JUDGES } else { n }
+    for i in 0..lim {
+        if s.judge_active[i] { return i.to_u8() }
+    }
+    0
 }
 
 fn judge_of(s: Model, m: u64, slot: u8) -> u8 {
@@ -225,10 +360,12 @@ fn mode_weight(mode: u8, base: i64) -> i64 {
     if mode == 2 { base * 20 } else if mode == 1 { base } else { 0 }
 }
 
-/// 0 = 全員, 1..=TEAM_COUNT = 参加中チームを順送りして最後に 0 へ戻る
+/// 0 = 全員, 1..=team_count = 参加中チームを順送りして最後に 0 へ戻る
 fn next_viewer_team_filter(s: Model, cur: u8) -> u8 {
     let start = cur.to_u64()
-    for i in start..TEAM_COUNT {
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in start..lim {
         if s.team_active[i] {
             return (i + 1).to_u8()
         }
@@ -236,10 +373,12 @@ fn next_viewer_team_filter(s: Model, cur: u8) -> u8 {
     0
 }
 
-/// 0 = 全員, 1..=JUDGE_COUNT = 稼働中ジャッジを順送りして最後に 0 へ戻る
+/// 0 = 全員, 1..=judge_count = 稼働中ジャッジを順送りして最後に 0 へ戻る
 fn next_viewer_judge_filter(s: Model, cur: u8) -> u8 {
     let start = cur.to_u64()
-    for i in start..JUDGE_COUNT {
+    let n = s.judge_count.to_u64()
+    let lim = if n > MAX_JUDGES { MAX_JUDGES } else { n }
+    for i in start..lim {
         if s.judge_active[i] {
             return (i + 1).to_u8()
         }
@@ -251,7 +390,13 @@ fn max_r_label(mr: u8) -> str {
     if mr == 1 { "〜R1" }
     else if mr == 2 { "〜R2" }
     else if mr == 3 { "〜R3" }
+    else if mr == 4 { "〜R4" }
     else { "全R" }
+}
+
+fn round_window_label(min_r: u8, max_r: u8) -> str {
+    if min_r <= 1 { return max_r_label(max_r) }
+    if max_r >= 9 { "R${min_r}–全" } else { "R${min_r}–R${max_r}" }
 }
 
 /// 1 試合あたりの違反・ソフトペナルティを計算する。
@@ -259,7 +404,7 @@ fn match_penalty(s: Model, m: u64) -> i64 {
     let p: i64 = 0
     let a = s.aff[m]
     let n = s.neg[m]
-    let r = match_round(m)
+    let r = match_round(s, m)
     let jp = s.judges_per_match
     let mc = active_match_count(s)
 
@@ -270,19 +415,19 @@ fn match_penalty(s: Model, m: u64) -> i64 {
         p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
     }
 
-    let aff_a = TEAM_AFF[a.to_u64()]
-    let aff_n = TEAM_AFF[n.to_u64()]
+    let aff_a = if a.to_u64() < MAX_TEAMS { s.team_aff[a.to_u64()] } else { 0 }
+    let aff_n = if n.to_u64() < MAX_TEAMS { s.team_aff[n.to_u64()] } else { 0 }
     if aff_a != 0 && aff_a == aff_n && s.constraints[1] > 0 {
         p += mode_weight(s.constraints[1], CONSTRAINT_PENALTIES[1])
     }
 
     for slot in 0..jp {
         let j = judge_of(s, m, slot)
-        let j_aff = JUDGE_AFF[j.to_u64()]
+        let j_aff = if j.to_u64() < MAX_JUDGES { s.judge_aff[j.to_u64()] } else { 0 }
         if !s.judge_active[j.to_u64()] && s.constraints[0] > 0 {
             p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
         }
-        if r > s.judge_max_r[j.to_u64()] && s.constraints[0] > 0 {
+        if !judge_covers(s.judge_min_r[j.to_u64()], s.judge_max_r[j.to_u64()], r) && s.constraints[0] > 0 {
             p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
         }
         if j_aff != 0 && (j_aff == aff_a || j_aff == aff_n) && s.constraints[1] > 0 {
@@ -302,7 +447,7 @@ fn match_penalty(s: Model, m: u64) -> i64 {
         if other == m { continue }
         let oa = s.aff[other]
         let on_t = s.neg[other]
-        let or_r = match_round(other)
+        let or_r = match_round(s, other)
         if or_r == r {
             if (a == oa || a == on_t || n == oa || n == on_t) && s.constraints[0] > 0 {
                 p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
@@ -343,7 +488,7 @@ fn match_penalty(s: Model, m: u64) -> i64 {
 fn match_issue_for_mode(s: Model, m: u64, target_mode: u8) -> u8 {
     let a = s.aff[m]
     let n = s.neg[m]
-    let r = match_round(m)
+    let r = match_round(s, m)
     let jp = s.judges_per_match
     let mc = active_match_count(s)
 
@@ -352,13 +497,13 @@ fn match_issue_for_mode(s: Model, m: u64, target_mode: u8) -> u8 {
     }
     if s.constraints[0] == target_mode && a == n { return 1 }
 
-    let aff_a = TEAM_AFF[a.to_u64()]
-    let aff_n = TEAM_AFF[n.to_u64()]
+    let aff_a = if a.to_u64() < MAX_TEAMS { s.team_aff[a.to_u64()] } else { 0 }
+    let aff_n = if n.to_u64() < MAX_TEAMS { s.team_aff[n.to_u64()] } else { 0 }
 
     for slot in 0..jp {
         let j = judge_of(s, m, slot)
         if target_mode == 2 && !s.judge_active[j.to_u64()] { return 7 }
-        if s.constraints[0] == target_mode && r > s.judge_max_r[j.to_u64()] { return 2 }
+        if s.constraints[0] == target_mode && !judge_covers(s.judge_min_r[j.to_u64()], s.judge_max_r[j.to_u64()], r) { return 2 }
         for slot2 in (slot + 1)..jp {
             if s.constraints[0] == target_mode && j == judge_of(s, m, slot2) { return 1 }
         }
@@ -368,7 +513,7 @@ fn match_issue_for_mode(s: Model, m: u64, target_mode: u8) -> u8 {
         if other == m { continue }
         let oa = s.aff[other]
         let on_t = s.neg[other]
-        if match_round(other) == r && s.constraints[0] == target_mode {
+        if match_round(s, other) == r && s.constraints[0] == target_mode {
             if a == oa || a == on_t || n == oa || n == on_t { return 1 }
             for s1 in 0..jp {
                 let j = judge_of(s, m, s1)
@@ -387,7 +532,7 @@ fn match_issue_for_mode(s: Model, m: u64, target_mode: u8) -> u8 {
     if s.constraints[1] == target_mode && aff_a != 0 && aff_a == aff_n { return 4 }
     for slot in 0..jp {
         let j = judge_of(s, m, slot)
-        let ja = JUDGE_AFF[j.to_u64()]
+        let ja = if j.to_u64() < MAX_JUDGES { s.judge_aff[j.to_u64()] } else { 0 }
         if s.constraints[1] == target_mode && ja != 0 && (ja == aff_a || ja == aff_n) { return 4 }
     }
 
@@ -395,7 +540,7 @@ fn match_issue_for_mode(s: Model, m: u64, target_mode: u8) -> u8 {
         if other == m { continue }
         let oa = s.aff[other]
         let on_t = s.neg[other]
-        if match_round(other) != r {
+        if match_round(s, other) != r {
             if s.constraints[2] == target_mode && a == oa && n == on_t { return 5 }
             if s.constraints[3] == target_mode && a == on_t && n == oa { return 5 }
             if s.constraints[4] == target_mode {
@@ -440,7 +585,7 @@ fn total_penalty(s: Model) -> i64 {
     }
     if s.constraints[6] > 0 {
         let w = mode_weight(s.constraints[6], CONSTRAINT_PENALTIES[6])
-        for ti in 0..TEAM_COUNT {
+        for ti in 0..s.team_count.to_u64() {
             if !s.team_active[ti] { continue }
             let ac: i64 = 0
             let nc: i64 = 0
@@ -459,7 +604,7 @@ fn total_penalty(s: Model) -> i64 {
         let jp = s.judges_per_match
         let min_j: i64 = 999
         let max_j: i64 = 0
-        for ji in 0..JUDGE_COUNT {
+        for ji in 0..s.judge_count.to_u64() {
             if !s.judge_active[ji] { continue }
             let c: i64 = 0
             for m in 0..mc {
@@ -496,7 +641,7 @@ fn count_soft_warnings(s: Model) -> u64 {
         }
     }
     let expected = s.matches_per_team.to_i64()
-    for ti in 0..TEAM_COUNT {
+    for ti in 0..s.team_count.to_u64() {
         if !s.team_active[ti] { continue }
         let ac: i64 = 0
         let nc: i64 = 0
@@ -523,19 +668,43 @@ fn count_locked(s: Model) -> u64 {
     c
 }
 
+@derive(Copy)
+struct PairSnap {
+    aff: [u8; 32]
+    neg: [u8; 32]
+    j1: [u8; 32]
+    j2: [u8; 32]
+    j3: [u8; 32]
+    locked: [bool; 32]
+}
+
+fn pair_snap(s: Model) -> PairSnap {
+    PairSnap { aff: s.aff, neg: s.neg, j1: s.j1, j2: s.j2, j3: s.j3, locked: s.locked }
+}
+
+fn restore_pairs(mut s: Model, p: PairSnap) {
+    s.aff = p.aff
+    s.neg = p.neg
+    s.j1 = p.j1
+    s.j2 = p.j2
+    s.j3 = p.j3
+    s.locked = p.locked
+}
+
 /// 制約考慮型ラウンド初期化 + マルチリスタート近傍探索（焼きなまし付き）でロック外の枠を最適化する。
+/// 内ループは数値配列だけを読み、名前文字列はコピーしない。
 fn optimize(mut s: Model) {
-    let active_teams: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let active_teams: [u8; 24] = [0u8; 24]
     let tc: u64 = 0
-    for i in 0..TEAM_COUNT {
+    for i in 0..s.team_count.to_u64() {
         if s.team_active[i] {
             active_teams[tc] = i.to_u8()
             tc += 1
         }
     }
-    let active_judges: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let active_judges: [u8; 32] = [0u8; 32]
     let jc: u64 = 0
-    for i in 0..JUDGE_COUNT {
+    for i in 0..s.judge_count.to_u64() {
         if s.judge_active[i] {
             active_judges[jc] = i.to_u8()
             jc += 1
@@ -546,10 +715,14 @@ fn optimize(mut s: Model) {
         return ()
     }
 
-    let rounds = s.matches_per_team.to_u64()
+    let room_n = rooms_of(s)
+    let rounds = round_count(s).to_u64()
     let mc = active_match_count(s)
+    if rounds == 0 || room_n == 0 {
+        return ()
+    }
 
-    let all_um: [u64; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let all_um: [u64; 32] = [0u64; 32]
     let all_uc: u64 = 0
     for m in 0..mc {
         if !s.locked[m] {
@@ -566,7 +739,7 @@ fn optimize(mut s: Model) {
     let iters_per_restart = if base_iters < 500 { 500 } else { base_iters }
     let seed = next_rand(s.seed)
 
-    let best_s = s
+    let best_pairs = pair_snap(s)
     let best_has = false
     let best_h: u64 = 999999
     let best_p: i64 = 999999999999
@@ -574,28 +747,28 @@ fn optimize(mut s: Model) {
     for _restart in 0..6u64 {
         // 1. Per-round constraint-aware initialization excluding locked teams/judges & out-of-round judges
         for r in 0..rounds {
-            let base = r * 4
+            let base = r * room_n
             let r_num = (r + 1).to_u8()
-            let used_team: [bool; 9] = [false, false, false, false, false, false, false, false, false]
-            let used_judge: [bool; 13] = [false, false, false, false, false, false, false, false, false, false, false, false, false]
+            let used_team: [bool; 24] = [false; 24]
+            let used_judge: [bool; 32] = [false; 32]
 
-            for rm in 0..4u64 {
+            for rm in 0..room_n {
                 let m = base + rm
                 if m < mc && s.locked[m] {
                     let la = s.aff[m].to_u64()
                     let ln = s.neg[m].to_u64()
-                    if la < TEAM_COUNT { used_team[la] = true }
-                    if ln < TEAM_COUNT { used_team[ln] = true }
+                    if la < s.team_count.to_u64() { used_team[la] = true }
+                    if ln < s.team_count.to_u64() { used_team[ln] = true }
                     for slot in 0..jp {
                         let lj = judge_of(s, m, slot).to_u64()
-                        if lj < JUDGE_COUNT { used_judge[lj] = true }
+                        if lj < s.judge_count.to_u64() { used_judge[lj] = true }
                     }
                 }
             }
 
-            let avail_teams: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let avail_teams: [u8; 24] = [0u8; 24]
             let avail_tc: u64 = 0
-            for i in 0..TEAM_COUNT {
+            for i in 0..s.team_count.to_u64() {
                 if s.team_active[i] && !used_team[i] {
                     avail_teams[avail_tc] = i.to_u8()
                     avail_tc += 1
@@ -611,7 +784,7 @@ fn optimize(mut s: Model) {
                 }
             }
 
-            let fallback_teams: [u8; 9] = active_teams
+            let fallback_teams: [u8; 24] = active_teams
             if tc > 1 {
                 for i in 0..tc {
                     seed = next_rand(seed)
@@ -623,7 +796,7 @@ fn optimize(mut s: Model) {
             }
 
             let tcur: u64 = 0
-            for rm in 0..4u64 {
+            for rm in 0..room_n {
                 let m = base + rm
                 if m < mc && !s.locked[m] {
                     s.aff[m] = if tcur < avail_tc { avail_teams[tcur] } else { fallback_teams[(tcur - avail_tc) % tc] }
@@ -633,12 +806,12 @@ fn optimize(mut s: Model) {
                 }
             }
 
-            let avail_judges: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let avail_judges: [u8; 32] = [0u8; 32]
             let avail_jc: u64 = 0
-            let elig_judges: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let elig_judges: [u8; 32] = [0u8; 32]
             let elig_jc: u64 = 0
-            for i in 0..JUDGE_COUNT {
-                if s.judge_active[i] && s.judge_max_r[i] >= r_num {
+            for i in 0..s.judge_count.to_u64() {
+                if s.judge_active[i] && judge_covers(s.judge_min_r[i], s.judge_max_r[i], r_num) {
                     elig_judges[elig_jc] = i.to_u8()
                     elig_jc += 1
                     if !used_judge[i] {
@@ -667,7 +840,7 @@ fn optimize(mut s: Model) {
             }
 
             let jcur: u64 = 0
-            for rm in 0..4u64 {
+            for rm in 0..room_n {
                 let m = base + rm
                 if m < mc && !s.locked[m] {
                     for slot in 0..jp {
@@ -684,7 +857,7 @@ fn optimize(mut s: Model) {
                 }
             }
             if jp < 3 {
-                for rm in 0..4u64 {
+                for rm in 0..room_n {
                     let m = base + rm
                     if m < mc && !s.locked[m] {
                         for slot in jp..3u8 {
@@ -709,7 +882,7 @@ fn optimize(mut s: Model) {
             best_has = true
             best_h = cur_h
             best_p = cur_p
-            best_s = s
+            best_pairs = pair_snap(s)
         }
         if best_h == 0 && best_p == 0 {
             break
@@ -733,23 +906,23 @@ fn optimize(mut s: Model) {
             // Check Move 4 applicability first when raw_move == 4; fall back to Move 0 if no unused active team in round r
             let do_move = raw_move
             let chosen_r: u64 = 0
-            let unused_teams: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+            let unused_teams: [u8; 24] = [0u8; 24]
             let unused_tc: u64 = 0
             if raw_move == 4 {
                 seed = next_rand(seed)
                 chosen_r = seed % rounds
-                let base4 = chosen_r * 4
-                let in_round: [bool; 9] = [false, false, false, false, false, false, false, false, false]
-                for rm in 0..4u64 {
+                let base4 = chosen_r * room_n
+                let in_round: [bool; 24] = [false; 24]
+                for rm in 0..room_n {
                     let mm = base4 + rm
                     if mm < mc {
                         let ta = s.aff[mm].to_u64()
                         let tn = s.neg[mm].to_u64()
-                        if ta < TEAM_COUNT { in_round[ta] = true }
-                        if tn < TEAM_COUNT { in_round[tn] = true }
+                        if ta < s.team_count.to_u64() { in_round[ta] = true }
+                        if tn < s.team_count.to_u64() { in_round[tn] = true }
                     }
                 }
-                for i in 0..TEAM_COUNT {
+                for i in 0..s.team_count.to_u64() {
                     if s.team_active[i] && !in_round[i] {
                         unused_teams[unused_tc] = i.to_u8()
                         unused_tc += 1
@@ -764,10 +937,10 @@ fn optimize(mut s: Model) {
                 // Move 0: Swap ANY two team slots (aff or neg) between two unlocked matches in the same round
                 seed = next_rand(seed)
                 let r = seed % rounds
-                let base = r * 4
-                let um: [u64; 4] = [0, 0, 0, 0]
+                let base = r * room_n
+                let um: [u64; 6] = [0u64; 6]
                 let uc: u64 = 0
-                for rm in 0..4u64 {
+                for rm in 0..room_n {
                     let mm = base + rm
                     if mm < mc && !s.locked[mm] {
                         um[uc] = mm
@@ -796,7 +969,7 @@ fn optimize(mut s: Model) {
                 if nh < best_h || (nh == best_h && np < best_p) {
                     best_h = nh
                     best_p = np
-                    best_s = s
+                    best_pairs = pair_snap(s)
                 }
                 let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
                     true
@@ -834,7 +1007,7 @@ fn optimize(mut s: Model) {
                 if nh < best_h || (nh == best_h && np < best_p) {
                     best_h = nh
                     best_p = np
-                    best_s = s
+                    best_pairs = pair_snap(s)
                 }
                 let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
                     true
@@ -861,10 +1034,10 @@ fn optimize(mut s: Model) {
                 // Move 2: Swap ANY judge slot (0..jp) between two unlocked matches in the same round
                 seed = next_rand(seed)
                 let r = seed % rounds
-                let base = r * 4
-                let um: [u64; 4] = [0, 0, 0, 0]
+                let base = r * room_n
+                let um: [u64; 6] = [0u64; 6]
                 let uc: u64 = 0
-                for rm in 0..4u64 {
+                for rm in 0..room_n {
                     let mm = base + rm
                     if mm < mc && !s.locked[mm] {
                         um[uc] = mm
@@ -893,7 +1066,7 @@ fn optimize(mut s: Model) {
                 if nh < best_h || (nh == best_h && np < best_p) {
                     best_h = nh
                     best_p = np
-                    best_s = s
+                    best_pairs = pair_snap(s)
                 }
                 let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
                     true
@@ -920,29 +1093,29 @@ fn optimize(mut s: Model) {
                 // Move 3: Replace a judge in an unlocked match slot (0..jp) with a random eligible judge for that round
                 seed = next_rand(seed)
                 let m = all_um[seed % all_uc]
-                let r_num = match_round(m)
-                let base = (m / 4) * 4
-                let locked_j: [bool; 13] = [false, false, false, false, false, false, false, false, false, false, false, false, false]
-                let any_j: [bool; 13] = [false, false, false, false, false, false, false, false, false, false, false, false, false]
-                for rm in 0..4u64 {
+                let r_num = match_round(s, m)
+                let base = (m / room_n) * room_n
+                let locked_j: [bool; 32] = [false; 32]
+                let any_j: [bool; 32] = [false; 32]
+                for rm in 0..room_n {
                     let mm = base + rm
                     if mm < mc {
                         let is_lk = s.locked[mm]
                         for s2 in 0..jp {
                             let jx = judge_of(s, mm, s2).to_u64()
-                            if jx < JUDGE_COUNT {
+                            if jx < s.judge_count.to_u64() {
                                 any_j[jx] = true
                                 if is_lk { locked_j[jx] = true }
                             }
                         }
                     }
                 }
-                let free_elig: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let free_elig: [u8; 32] = [0u8; 32]
                 let free_jc: u64 = 0
-                let nl_elig: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let nl_elig: [u8; 32] = [0u8; 32]
                 let nl_jc: u64 = 0
-                for i in 0..JUDGE_COUNT {
-                    if s.judge_active[i] && s.judge_max_r[i] >= r_num && !locked_j[i] {
+                for i in 0..s.judge_count.to_u64() {
+                    if s.judge_active[i] && judge_covers(s.judge_min_r[i], s.judge_max_r[i], r_num) && !locked_j[i] {
                         nl_elig[nl_jc] = i.to_u8()
                         nl_jc += 1
                         if !any_j[i] {
@@ -965,7 +1138,7 @@ fn optimize(mut s: Model) {
                 if nh < best_h || (nh == best_h && np < best_p) {
                     best_h = nh
                     best_p = np
-                    best_s = s
+                    best_pairs = pair_snap(s)
                 }
                 let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
                     true
@@ -989,10 +1162,10 @@ fn optimize(mut s: Model) {
                 }
             } else {
                 // Move 4: Replace an unlocked match's aff or neg with an unused active team in chosen_r
-                let base = chosen_r * 4
-                let um: [u64; 4] = [0, 0, 0, 0]
+                let base = chosen_r * room_n
+                let um: [u64; 6] = [0u64; 6]
                 let uc: u64 = 0
-                for rm in 0..4u64 {
+                for rm in 0..room_n {
                     let mm = base + rm
                     if mm < mc && !s.locked[mm] {
                         um[uc] = mm
@@ -1015,7 +1188,7 @@ fn optimize(mut s: Model) {
                 if nh < best_h || (nh == best_h && np < best_p) {
                     best_h = nh
                     best_p = np
-                    best_s = s
+                    best_pairs = pair_snap(s)
                 }
                 let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
                     true
@@ -1043,7 +1216,7 @@ fn optimize(mut s: Model) {
 
     if best_has {
         let prev_gen = s.gen_count
-        s = best_s
+        restore_pairs(mut s, best_pairs)
         s.seed = seed
         s.gen_count = prev_gen + 1
     } else {
@@ -1291,11 +1464,11 @@ fn picker_item_btn(mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, fo
 fn team_used_elsewhere_in_round(s: Model, m: u64, side: u8, ti: u8) -> bool {
     if side == 0 && s.neg[m] == ti { return true }
     if side == 1 && s.aff[m] == ti { return true }
-    let r = match_round(m)
+    let r = match_round(s, m)
     let mc = active_match_count(s)
     for other in 0..mc {
         if other == m { continue }
-        if match_round(other) == r && (s.aff[other] == ti || s.neg[other] == ti) {
+        if match_round(s, other) == r && (s.aff[other] == ti || s.neg[other] == ti) {
             return true
         }
     }
@@ -1309,11 +1482,11 @@ fn judge_used_elsewhere_in_round(s: Model, m: u64, slot: u8, ji: u8) -> bool {
             return true
         }
     }
-    let r = match_round(m)
+    let r = match_round(s, m)
     let mc = active_match_count(s)
     for other in 0..mc {
         if other == m { continue }
-        if match_round(other) == r {
+        if match_round(s, other) == r {
             for s2 in 0..jp {
                 if judge_of(s, other, s2) == ji {
                     return true
@@ -1376,18 +1549,18 @@ fn status_pill(mut v: ui.View<Msg>, key: str, text: str, w: f32, h: f32, fg: ui.
 }
 
 fn judge_names_line(s: Model, m: u64) -> str {
-    let j0 = JUDGE_NAMES[s.j1[m].to_u64()]
+    let j0 = judge_nm(s, s.j1[m].to_u64())
     if s.judges_per_match == 1 {
         j0
     } else if s.judges_per_match == 2 {
-        "${j0} / ${JUDGE_NAMES[s.j2[m].to_u64()]}"
+        "${j0} / ${judge_nm(s, s.j2[m].to_u64())}"
     } else {
-        "${j0} / ${JUDGE_NAMES[s.j2[m].to_u64()]} / ${JUDGE_NAMES[s.j3[m].to_u64()]}"
+        "${j0} / ${judge_nm(s, s.j2[m].to_u64())} / ${judge_nm(s, s.j3[m].to_u64())}"
     }
 }
 
 fn viewer_match_visible(s: Model, m: u64) -> bool {
-    if s.viewer_round != 0 && match_round(m) != s.viewer_round {
+    if s.viewer_round != 0 && match_round(s, m) != s.viewer_round {
         return false
     }
     if s.viewer_team != 0 {
@@ -1471,7 +1644,7 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
         v.row("vf-rounds", ui.Box { gap: 6.0, align: .Center }) { mut v =>
             let all_t: BtnTone = if s.viewer_round == 0 { .Active } else { .Secondary }
             fixed_btn_h(mut v, "vfr0", "全R", if compact { 58.0 } else { 72.0 }, 26.0, 11.5, all_t, false, .SetViewerRound(0))
-            for r in 1..=s.matches_per_team {
+            for r in 1..=round_count(s) {
                 let rt: BtnTone = if s.viewer_round == r { .Active } else { .Secondary }
                 fixed_btn_h(mut v, "vfr${r}", "R${r}", if compact { 52.0 } else { 68.0 }, 26.0, 11.5, rt, false, .SetViewerRound(r))
             }
@@ -1480,13 +1653,13 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
             let t_lbl = if s.viewer_team == 0 {
                 "チーム: すべて"
             } else {
-                "T: ${TEAM_NAMES[(s.viewer_team - 1).to_u64()]}"
+                "T: ${team_nm(s, (s.viewer_team - 1).to_u64())}"
             }
             let t_tone: BtnTone = if s.viewer_team == 0 { .Secondary } else { .Active }
             let j_lbl = if s.viewer_judge == 0 {
                 if compact { "J: すべて" } else { "ジャッジ: すべて" }
             } else {
-                "J: ${JUDGE_NAMES[(s.viewer_judge - 1).to_u64()]}"
+                "J: ${judge_nm(s, (s.viewer_judge - 1).to_u64())}"
             }
             let j_tone: BtnTone = if s.viewer_judge == 0 { .Secondary } else { .Active }
 
@@ -1501,10 +1674,11 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
     let mc = active_match_count(s)
     let any_shown = false
 
-    for r in 1..=s.matches_per_team {
+    let rooms = rooms_of(s)
+    for r in 1..=round_count(s) {
         if s.viewer_round != 0 && s.viewer_round != r { continue }
-        let r_base = (r.to_u64() - 1) * 4
-        let r_end = if r_base + 4 > mc { mc } else { r_base + 4 }
+        let r_base = (r.to_u64() - 1) * rooms
+        let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
         let r_matches: u64 = 0
         for m in r_base..r_end {
             if viewer_match_visible(s, m) { r_matches += 1 }
@@ -1521,7 +1695,7 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 if drawn_in_r > 0 { slate_divider(mut v, "vrd${m}") }
                 drawn_in_r += 1
 
-                let rm_num = match_room(m)
+                let rm_num = match_room(s, m)
                 let a = s.aff[m]
                 let n = s.neg[m]
                 let a_st = if s.viewer_team != 0 && (s.viewer_team - 1) == a { team_hi } else { team_st }
@@ -1539,12 +1713,12 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
                             v.row("vap${m}", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 19.0 }, align: .Center, style: aff_pill_st }) { mut v =>
                                 v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
                             }
-                            v.text_box("van${m}", TEAM_NAMES[a.to_u64()], .Fixed { pt: 98.0 }, .Hug, a_st)
+                            v.text_box("van${m}", team_nm(s, a.to_u64()), .Fixed { pt: 98.0 }, .Hug, a_st)
                             v.text_box("vvs${m}", "vs", .Fixed { pt: 20.0 }, .Hug, vs_st)
                             v.row("vnp${m}", ui.Box { w: .Fixed { pt: 34.0 }, h: .Fixed { pt: 19.0 }, align: .Center, style: neg_pill_st }) { mut v =>
                                 v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
                             }
-                            v.text_box("vnn${m}", TEAM_NAMES[n.to_u64()], .Fixed { pt: 98.0 }, .Hug, n_st)
+                            v.text_box("vnn${m}", team_nm(s, n.to_u64()), .Fixed { pt: 98.0 }, .Hug, n_st)
                         }
                     }
                 } else {
@@ -1553,12 +1727,12 @@ fn draw_viewer_schedule(s: Model, compact: bool, mut v: ui.View<Msg>) {
                         v.row("vap${m}", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 20.0 }, align: .Center, style: aff_pill_st }) { mut v =>
                             v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
                         }
-                        v.text_box("van${m}", TEAM_NAMES[a.to_u64()], .Fixed { pt: 148.0 }, .Hug, a_st)
+                        v.text_box("van${m}", team_nm(s, a.to_u64()), .Fixed { pt: 148.0 }, .Hug, a_st)
                         v.text_box("vvs${m}", "vs", .Fixed { pt: 28.0 }, .Hug, vs_st)
                         v.row("vnp${m}", ui.Box { w: .Fixed { pt: 38.0 }, h: .Fixed { pt: 20.0 }, align: .Center, style: neg_pill_st }) { mut v =>
                             v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
                         }
-                        v.text_box("vnn${m}", TEAM_NAMES[n.to_u64()], .Fixed { pt: 148.0 }, .Hug, n_st)
+                        v.text_box("vnn${m}", team_nm(s, n.to_u64()), .Fixed { pt: 148.0 }, .Hug, n_st)
                         v.space()
                         v.text_box("vj${m}", j_txt, .Fixed { pt: 190.0 }, .Hug, judge_r)
                     }
@@ -1621,8 +1795,8 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
         color: .Some(c_text_muted())
     })
 
-    let r_num = match_round(m)
-    let rm_num = match_room(m)
+    let r_num = match_round(s, m)
+    let rm_num = match_room(s, m)
     let kind = s.picker_kind
     let hdr_txt = if kind == 0 {
         "R${r_num}-${rm_num} · Aff チームを選択"
@@ -1659,9 +1833,9 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
             if kind <= 1 {
                 let side = kind
                 let cur_t = team_side_of(s, m, side)
-                let items: [u8; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let items: [u8; 24] = [0u8; 24]
                 let cnt: u64 = 0
-                for ti in 0..TEAM_COUNT {
+                for ti in 0..s.team_count.to_u64() {
                     if s.team_active[ti] {
                         items[cnt] = ti.to_u8()
                         cnt += 1
@@ -1681,13 +1855,9 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
                                     let is_used = !is_sel && team_used_elsewhere_in_round(s, m, side, ti)
                                     let prefix = if is_sel { "✓ " } else { "" }
                                     let suffix = if is_used { " (使用中)" } else { "" }
-                                    let aff_code = TEAM_AFF[ti.to_u64()]
-                                    let aff_lbl = if compact && is_used {
-                                        compact_team_aff_short(aff_code)
-                                    } else {
-                                        AFF_NAMES[aff_code.to_u64()]
-                                    }
-                                    let lbl = "${prefix}${TEAM_NAMES[ti.to_u64()]} · ${aff_lbl}${suffix}"
+                                    let aff_code = s.team_aff[ti.to_u64()]
+                                    let aff_lbl = aff_nm(s, aff_code)
+                                    let lbl = "${prefix}${team_nm(s, ti.to_u64())} · ${aff_lbl}${suffix}"
                                     picker_item_btn(mut v, "pki_${m}_${idx}", lbl, item_w, item_h, item_pt, is_sel, is_used, .PickTeam(m, side, ti))
                                 }
                             }
@@ -1697,9 +1867,9 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
             } else {
                 let slot = kind - 2
                 let cur_j = judge_of(s, m, slot)
-                let items: [u8; 13] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                let items: [u8; 32] = [0u8; 32]
                 let cnt: u64 = 0
-                for ji in 0..JUDGE_COUNT {
+                for ji in 0..s.judge_count.to_u64() {
                     if s.judge_active[ji] {
                         items[cnt] = ji.to_u8()
                         cnt += 1
@@ -1717,12 +1887,12 @@ fn draw_match_picker(s: Model, m: u64, compact: bool, cw: f32, mut v: ui.View<Ms
                                     let ji = items[idx]
                                     let is_sel = cur_j == ji
                                     let is_used = !is_sel && judge_used_elsewhere_in_round(s, m, slot, ji)
-                                    let is_rout = !is_sel && r_num > s.judge_max_r[ji.to_u64()]
+                                    let is_rout = !is_sel && !judge_covers(s.judge_min_r[ji], s.judge_max_r[ji], r_num)
                                     let prefix = if is_sel { "✓ " } else { "" }
                                     let suffix = if is_used { " (使用中)" } else { "" }
-                                    let aff_lbl = AFF_NAMES[JUDGE_AFF[ji.to_u64()].to_u64()]
-                                    let win_lbl = max_r_label(s.judge_max_r[ji.to_u64()])
-                                    let lbl = "${prefix}${JUDGE_NAMES[ji.to_u64()]} · ${aff_lbl} · ${win_lbl}${suffix}"
+                                    let aff_lbl = aff_nm(s, s.judge_aff[ji])
+                                    let win_lbl = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
+                                    let lbl = "${prefix}${judge_nm(s, ji.to_u64())} · ${aff_lbl} · ${win_lbl}${suffix}"
                                     picker_item_btn(mut v, "pki_${m}_${idx}", lbl, item_w, item_h, item_pt, is_sel, is_used || is_rout, .PickJudge(m, slot, ji))
                                 }
                             }
@@ -1745,7 +1915,7 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
 
     let mc = active_match_count(s)
     let lock_cnt = count_locked(s)
-    let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "${s.matches_per_team}R・全${mc}試合" }
+    let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "${round_count(s)}R×${rooms_of(s)}室・全${mc}試合" }
     let summary_st = if lock_cnt > 0 { lock_r } else { muted_r }
 
     if compact {
@@ -1753,15 +1923,18 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
             fixed_btn(mut v, "btn-gen", "自動生成", 104.0, .Primary, false, .AutoGenerate)
             fixed_btn(mut v, "btn-reset", "サンプル復元", 108.0, .Quiet, false, .ResetSample)
             v.space()
-            v.text_box("sched-sum", summary_txt, .Fixed { pt: 92.0 }, .Hug, summary_st)
+            v.text_box("sched-sum", summary_txt, .Fixed { pt: 108.0 }, .Hug, summary_st)
+        }
+        v.row("sched-rebuild", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+            fixed_btn(mut v, "btn-rebuild", "対戦枠を再作成", 148.0, .Secondary, false, .RebuildSlots)
         }
         v.text_box("sched-hint", "枠をタップしてプルダウン選択・固定枠は自動生成で維持", .Fill, .Hug, muted_st)
 
         v.col("sched-card", ui.Box { style: card }) { mut v =>
             for m in 0..mc {
                 if m > 0 { slate_divider(mut v, "sd${m}") }
-                let r_num = match_round(m)
-                let rm_num = match_room(m)
+                let r_num = match_round(s, m)
+                let rm_num = match_room(s, m)
                 let hard_code = match_violation_code(s, m)
                 let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
                 let mark = if hard_code != 0 {
@@ -1792,18 +1965,18 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                 let j2_open = row_pk && s.picker_kind == 4
 
                 let af_lbl = if is_lk {
-                    TEAM_NAMES[s.aff[m].to_u64()]
+                    team_nm(s, s.aff[m].to_u64())
                 } else if af_open {
-                    "${TEAM_NAMES[s.aff[m].to_u64()]} ▴"
+                    "${team_nm(s, s.aff[m].to_u64())} ▴"
                 } else {
-                    "${TEAM_NAMES[s.aff[m].to_u64()]} ▾"
+                    "${team_nm(s, s.aff[m].to_u64())} ▾"
                 }
                 let ng_lbl = if is_lk {
-                    TEAM_NAMES[s.neg[m].to_u64()]
+                    team_nm(s, s.neg[m].to_u64())
                 } else if ng_open {
-                    "${TEAM_NAMES[s.neg[m].to_u64()]} ▴"
+                    "${team_nm(s, s.neg[m].to_u64())} ▴"
                 } else {
-                    "${TEAM_NAMES[s.neg[m].to_u64()]} ▾"
+                    "${team_nm(s, s.neg[m].to_u64())} ▾"
                 }
                 let af_tone: BtnTone = if af_open { .Active } else { .SubtlePill }
                 let ng_tone: BtnTone = if ng_open { .Active } else { .SubtlePill }
@@ -1825,9 +1998,9 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                         fixed_btn(mut v, "ng${m}", ng_lbl, 95.0, ng_tone, is_lk, .OpenPicker(m, 1))
                         v.space()
                         v.row("jbox${m}", ui.Box { w: .Fixed { pt: 92.0 }, gap: 2.0, align: .Center }) { mut v =>
-                            let jn0 = JUDGE_NAMES[s.j1[m].to_u64()]
-                            let jn1 = JUDGE_NAMES[s.j2[m].to_u64()]
-                            let jn2 = JUDGE_NAMES[s.j3[m].to_u64()]
+                            let jn0 = judge_nm(s, s.j1[m].to_u64())
+                            let jn1 = judge_nm(s, s.j2[m].to_u64())
+                            let jn2 = judge_nm(s, s.j3[m].to_u64())
                             if s.judges_per_match == 1 {
                                 let jl0 = if is_lk { "J:${jn0}" } else if j0_open { "J:${jn0} ▴" } else { "J:${jn0} ▾" }
                                 fixed_btn(mut v, "j0_${m}", jl0, 92.0, j0_tone, is_lk, .OpenPicker(m, 2))
@@ -1858,8 +2031,9 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     v.row("sched-bar", ui.Box { gap: 8.0, align: .Center }) { mut v =>
         fixed_btn(mut v, "btn-gen", "自動生成（最適化）", 176.0, .Primary, false, .AutoGenerate)
         fixed_btn(mut v, "btn-reset", "サンプル復元", 132.0, .Quiet, false, .ResetSample)
+        fixed_btn(mut v, "btn-rebuild", "対戦枠を再作成", 148.0, .Secondary, false, .RebuildSlots)
         v.space()
-        v.text_box("sched-sum", summary_txt, .Fixed { pt: 160.0 }, .Hug, summary_st)
+        v.text_box("sched-sum", summary_txt, .Fixed { pt: 168.0 }, .Hug, summary_st)
     }
 
     v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックしてプルダウンから選択できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
@@ -1877,8 +2051,8 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
         }
         for m in 0..mc {
             slate_divider(mut v, "sd${m}")
-            let r_num = match_round(m)
-            let rm_num = match_room(m)
+            let r_num = match_round(s, m)
+            let rm_num = match_room(s, m)
             let hard_code = match_violation_code(s, m)
             let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
             let mark = if hard_code != 0 {
@@ -1904,18 +2078,18 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
 
             v.row("mr${m}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
                 v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 56.0 }, .Hug, rk_st)
-                dropdown_cell_btn(mut v, "af${m}", TEAM_NAMES[s.aff[m].to_u64()], 128.0, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
-                dropdown_cell_btn(mut v, "ng${m}", TEAM_NAMES[s.neg[m].to_u64()], 128.0, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
+                dropdown_cell_btn(mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), 128.0, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
+                dropdown_cell_btn(mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), 128.0, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
                 v.row("jbox${m}", ui.Box { w: .Fixed { pt: 148.0 }, gap: 4.0, align: .Center }) { mut v =>
                     if s.judges_per_match == 1 {
-                        dropdown_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 148.0, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                        dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 148.0, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
                     } else if s.judges_per_match == 2 {
-                        dropdown_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 72.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                        dropdown_cell_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 72.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                        dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 72.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                        dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 72.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
                     } else {
-                        dropdown_cell_btn(mut v, "j0_${m}", JUDGE_NAMES[s.j1[m].to_u64()], 46.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
-                        dropdown_cell_btn(mut v, "j1_${m}", JUDGE_NAMES[s.j2[m].to_u64()], 46.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
-                        dropdown_cell_btn(mut v, "j2_${m}", JUDGE_NAMES[s.j3[m].to_u64()], 46.0, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
+                        dropdown_cell_btn(mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 46.0, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                        dropdown_cell_btn(mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 46.0, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                        dropdown_cell_btn(mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), 46.0, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
                     }
                 }
                 v.row("mkw${m}", ui.Box { w: .Fixed { pt: 68.0 }, align: .Center }) { mut v =>
@@ -1959,7 +2133,7 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
     v.text_box("st-t-title", "チーム別集計（試合数・Aff / Neg バランス）", .Fill, .Hug, sec_st)
     v.col("st-teams", ui.Box { style: card }) { mut v =>
         let shown_t: u64 = 0
-        for ti in 0..TEAM_COUNT {
+        for ti in 0..s.team_count.to_u64() {
             if !s.team_active[ti] { continue }
             if shown_t > 0 { slate_divider(mut v, "std${ti}") }
             shown_t += 1
@@ -1989,8 +2163,8 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
             if compact {
                 v.col("str${ti}", ui.Box { gap: 3.0, style: row_st }) { mut v =>
                     v.row("str1_${ti}", ui.Box { gap: 6.0, align: .Center }) { mut v =>
-                        v.text_box("tn${ti}", TEAM_NAMES[ti], .Fixed { pt: 112.0 }, .Hug, name_st)
-                        v.text_box("ta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], .Fixed { pt: 84.0 }, .Hug, header_st)
+                        v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: 112.0 }, .Hug, name_st)
+                        v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 84.0 }, .Hug, header_st)
                         v.space()
                         status_pill(mut v, "ts${ti}", state_lbl, 64.0, 20.0, s_fg, s_bg, s_bd)
                     }
@@ -1999,8 +2173,8 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 }
             } else {
                 v.row("str${ti}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
-                    v.text_box("tn${ti}", TEAM_NAMES[ti], .Fixed { pt: 150.0 }, .Hug, name_st)
-                    v.text_box("ta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], .Fixed { pt: 120.0 }, .Hug, header_st)
+                    v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: 150.0 }, .Hug, name_st)
+                    v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 120.0 }, .Hug, header_st)
                     v.space()
                     let num_st = if is_anom { right_warn } else { right_ok }
                     v.text_box("tt${ti}", "計 ${total} 試合 (Aff:${ac} / Neg:${nc} / 差:${diff_txt})", .Fixed { pt: 280.0 }, .Hug, num_st)
@@ -2014,7 +2188,7 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
     let jp = s.judges_per_match
     let min_j: u64 = 999
     let max_j: u64 = 0
-    for ji in 0..JUDGE_COUNT {
+    for ji in 0..s.judge_count.to_u64() {
         if !s.judge_active[ji] { continue }
         let c: u64 = 0
         for m in 0..mc {
@@ -2029,7 +2203,7 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
     v.text_box("st-j-title", "ジャッジ別担当回数", .Fill, .Hug, sec_st)
     v.col("st-judges", ui.Box { style: card }) { mut v =>
         let shown_j: u64 = 0
-        for ji in 0..JUDGE_COUNT {
+        for ji in 0..s.judge_count.to_u64() {
             if !s.judge_active[ji] { continue }
             if shown_j > 0 { slate_divider(mut v, "sjd${ji}") }
             shown_j += 1
@@ -2043,18 +2217,18 @@ fn draw_stats(s: Model, compact: bool, mut v: ui.View<Msg>) {
             let row_st = if j_anom { pad_warn } else { pad_norm }
             let cnt_st = if j_anom { right_warn } else { right_ok }
             let name_st = if j_anom { cell_warn } else { cell_st }
-            let win_txt = max_r_label(s.judge_max_r[ji])
+            let win_txt = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
             if compact {
                 v.row("sjr${ji}", ui.Box { gap: 6.0, style: row_st, align: .Center }) { mut v =>
-                    v.text_box("jn${ji}", "J:${JUDGE_NAMES[ji]} (${win_txt})", .Fixed { pt: 112.0 }, .Hug, name_st)
-                    v.text_box("ja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], .Fixed { pt: 88.0 }, .Hug, header_st)
+                    v.text_box("jn${ji}", "J:${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: 112.0 }, .Hug, name_st)
+                    v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 88.0 }, .Hug, header_st)
                     v.space()
                     v.text_box("jc${ji}", "${cnt}回", .Fixed { pt: 64.0 }, .Hug, cnt_st)
                 }
             } else {
                 v.row("sjr${ji}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
-                    v.text_box("jn${ji}", "ジャッジ ${JUDGE_NAMES[ji]} (${win_txt})", .Fixed { pt: 200.0 }, .Hug, name_st)
-                    v.text_box("ja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], .Fixed { pt: 140.0 }, .Hug, header_st)
+                    v.text_box("jn${ji}", "ジャッジ ${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: 200.0 }, .Hug, name_st)
+                    v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 140.0 }, .Hug, header_st)
                     v.space()
                     v.text_box("jc${ji}", "${cnt} 回", .Fixed { pt: 100.0 }, .Hug, cnt_st)
                 }
@@ -2074,9 +2248,13 @@ fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
     let card = card_style(mut v)
     let row_pad = v.style(ui.Style { pad: ui.Insets.xy(if compact { 8.0 } else { 12.0 }, 5.0) })
 
+    v.row("ms-paste-row", ui.Box { align: .Center }) { mut v =>
+        v.space()
+        fixed_btn(mut v, "ms-paste", "編集・貼付", if compact { 108.0 } else { 120.0 }, .Secondary, false, .OpenMasterPaste)
+    }
     v.text_box("ms-t", "参加チーム（ON / OFF 切替）", .Fill, .Hug, sec_st)
     v.col("ms-teams", ui.Box { style: card }) { mut v =>
-        for ti in 0..TEAM_COUNT {
+        for ti in 0..s.team_count.to_u64() {
             if ti > 0 { slate_divider(mut v, "mtd${ti}") }
             let active = s.team_active[ti]
             let on_lbl = if active { if compact { "参加ON" } else { "参加 ON" } } else { "不参加" }
@@ -2084,15 +2262,15 @@ fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
             let nm_st = if active { cell_st } else { cell_off }
             if compact {
                 v.row("mtr${ti}", ui.Box { gap: 6.0, style: row_pad, align: .Center }) { mut v =>
-                    v.text_box("mtn${ti}", TEAM_NAMES[ti], .Fixed { pt: 104.0 }, .Hug, nm_st)
-                    v.text_box("mta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], .Fixed { pt: 84.0 }, .Hug, muted)
+                    v.text_box("mtn${ti}", team_nm(s, ti), .Fixed { pt: 104.0 }, .Hug, nm_st)
+                    v.text_box("mta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 84.0 }, .Hug, muted)
                     v.space()
                     fixed_btn(mut v, "mt${ti}", on_lbl, 88.0, on_tone, false, .ToggleTeam(ti))
                 }
             } else {
                 v.row("mtr${ti}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
-                    v.text_box("mtn${ti}", TEAM_NAMES[ti], .Fixed { pt: 160.0 }, .Hug, nm_st)
-                    v.text_box("mta${ti}", AFF_NAMES[TEAM_AFF[ti].to_u64()], .Fixed { pt: 140.0 }, .Hug, muted)
+                    v.text_box("mtn${ti}", team_nm(s, ti), .Fixed { pt: 160.0 }, .Hug, nm_st)
+                    v.text_box("mta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 140.0 }, .Hug, muted)
                     v.space()
                     fixed_btn(mut v, "mt${ti}", on_lbl, 112.0, on_tone, false, .ToggleTeam(ti))
                 }
@@ -2102,7 +2280,7 @@ fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
 
     v.text_box("ms-j", if compact { "稼働ジャッジ（可能R・ON/OFF）" } else { "稼働ジャッジ（参加可能ラウンド・ON / OFF 切替）" }, .Fill, .Hug, sec_st)
     v.col("ms-judges", ui.Box { style: card }) { mut v =>
-        for ji in 0..JUDGE_COUNT {
+        for ji in 0..s.judge_count.to_u64() {
             if ji > 0 { slate_divider(mut v, "mjd${ji}") }
             let mr = s.judge_max_r[ji]
             let mr_tone: BtnTone = if mr < 9 { .SoftWarn } else { .Secondary }
@@ -2112,18 +2290,18 @@ fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
             let nm_st = if active { cell_st } else { cell_off }
             if compact {
                 v.row("mjr${ji}", ui.Box { gap: 4.0, style: row_pad, align: .Center }) { mut v =>
-                    v.text_box("mjn${ji}", "J:${JUDGE_NAMES[ji]}", .Fixed { pt: 46.0 }, .Hug, nm_st)
-                    v.text_box("mja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], .Fixed { pt: 78.0 }, .Hug, muted)
+                    v.text_box("mjn${ji}", "J:${judge_nm(s, ji)}", .Fixed { pt: 46.0 }, .Hug, nm_st)
+                    v.text_box("mja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 78.0 }, .Hug, muted)
                     v.space()
-                    fixed_btn(mut v, "mjmr${ji}", max_r_label(mr), 66.0, mr_tone, false, .CycleJudgeMaxR(ji))
+                    fixed_btn(mut v, "mjmr${ji}", round_window_label(s.judge_min_r[ji], mr), 66.0, mr_tone, false, .CycleJudgeMaxR(ji))
                     fixed_btn(mut v, "mj${ji}", on_lbl, 78.0, on_tone, false, .ToggleJudge(ji))
                 }
             } else {
                 v.row("mjr${ji}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
-                    v.text_box("mjn${ji}", "ジャッジ ${JUDGE_NAMES[ji]}", .Fixed { pt: 120.0 }, .Hug, nm_st)
-                    v.text_box("mja${ji}", AFF_NAMES[JUDGE_AFF[ji].to_u64()], .Fixed { pt: 140.0 }, .Hug, muted)
+                    v.text_box("mjn${ji}", "ジャッジ ${judge_nm(s, ji)}", .Fixed { pt: 120.0 }, .Hug, nm_st)
+                    v.text_box("mja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 140.0 }, .Hug, muted)
                     v.space()
-                    fixed_btn(mut v, "mjmr${ji}", max_r_label(mr), 92.0, mr_tone, false, .CycleJudgeMaxR(ji))
+                    fixed_btn(mut v, "mjmr${ji}", round_window_label(s.judge_min_r[ji], mr), 92.0, mr_tone, false, .CycleJudgeMaxR(ji))
                     fixed_btn(mut v, "mj${ji}", on_lbl, 112.0, on_tone, false, .ToggleJudge(ji))
                 }
             }
@@ -2148,18 +2326,18 @@ fn draw_master(s: Model, compact: bool, mut v: ui.View<Msg>) {
                 if compact {
                     v.row("ngr${k}", ui.Box { gap: 4.0, style: row_pad, align: .Center }) { mut v =>
                         fixed_btn(mut v, "ngt${k}", ng_lbl, 54.0, ng_tone, false, .ToggleNg(k))
-                        fixed_btn(mut v, "ngj${k}", "J:${JUDGE_NAMES[s.ng_judge[k].to_u64()]}", 54.0, .Secondary, false, .CycleNgJudge(k))
+                        fixed_btn(mut v, "ngj${k}", "J:${judge_nm(s, s.ng_judge[k].to_u64())}", 54.0, .Secondary, false, .CycleNgJudge(k))
                         v.text_box("ngx${k}", "×", .Fixed { pt: 12.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ngtm${k}", TEAM_NAMES[s.ng_team[k].to_u64()], 92.0, .Secondary, false, .CycleNgTeam(k))
+                        fixed_btn(mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), 92.0, .Secondary, false, .CycleNgTeam(k))
                         v.space()
                         fixed_btn(mut v, "ngrm${k}", "削除", 54.0, .Danger, false, .RemoveNg(k))
                     }
                 } else {
                     v.row("ngr${k}", ui.Box { gap: 8.0, style: row_pad, align: .Center }) { mut v =>
                         fixed_btn(mut v, "ngt${k}", ng_lbl, 76.0, ng_tone, false, .ToggleNg(k))
-                        fixed_btn(mut v, "ngj${k}", "ジャッジ ${JUDGE_NAMES[s.ng_judge[k].to_u64()]}", 132.0, .Secondary, false, .CycleNgJudge(k))
+                        fixed_btn(mut v, "ngj${k}", "ジャッジ ${judge_nm(s, s.ng_judge[k].to_u64())}", 132.0, .Secondary, false, .CycleNgJudge(k))
                         v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
-                        fixed_btn(mut v, "ngtm${k}", TEAM_NAMES[s.ng_team[k].to_u64()], 148.0, .Secondary, false, .CycleNgTeam(k))
+                        fixed_btn(mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), 148.0, .Secondary, false, .CycleNgTeam(k))
                         v.space()
                         fixed_btn(mut v, "ngrm${k}", "削除", 76.0, .Danger, false, .RemoveNg(k))
                     }
@@ -2201,6 +2379,20 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
                     }
                 }
             }
+            slate_divider(mut v, "sp-d2")
+            v.col("set-rm", ui.Box { gap: 6.0, style: pad }) { mut v =>
+                v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fill, .Hug, cell_st)
+                v.row("set-rm-b", ui.Box { gap: 6.0 }) { mut v =>
+                    for rm in 1..=6u8 {
+                        let k: BtnTone = if s.max_rooms == rm { .Active } else { .Secondary }
+                        fixed_btn(mut v, "rm${rm}", "${rm}", 44.0, k, false, .SetMaxRooms(rm))
+                    }
+                }
+            }
+            slate_divider(mut v, "sp-d3")
+            v.row("set-rb", ui.Box { gap: 6.0, style: pad, align: .Center }) { mut v =>
+                fixed_btn(mut v, "btn-rebuild-set", "対戦枠を再作成", 148.0, .Primary, false, .RebuildSlots)
+            }
         } else {
             v.row("set-jp", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
                 v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fixed { pt: 280.0 }, .Hug, cell_st)
@@ -2218,6 +2410,21 @@ fn draw_settings(s: Model, compact: bool, mut v: ui.View<Msg>) {
                     let k: BtnTone = if s.matches_per_team == mc { .Active } else { .Secondary }
                     fixed_btn(mut v, "mp${mc}", "${mc} 試合", 88.0, k, false, .SetMatchesPerTeam(mc))
                 }
+            }
+            slate_divider(mut v, "sp-d2")
+            v.row("set-rm", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+                v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fixed { pt: 280.0 }, .Hug, cell_st)
+                v.space()
+                for rm in 1..=6u8 {
+                    let k: BtnTone = if s.max_rooms == rm { .Active } else { .Secondary }
+                    fixed_btn(mut v, "rm${rm}", "${rm}", 44.0, k, false, .SetMaxRooms(rm))
+                }
+            }
+            slate_divider(mut v, "sp-d3")
+            v.row("set-rb", ui.Box { gap: 8.0, style: pad, align: .Center }) { mut v =>
+                v.text_box("set-rb-lbl", "参加数・試合数・教室数から枠を作り直します", .Fixed { pt: 280.0 }, .Hug, cell_st)
+                v.space()
+                fixed_btn(mut v, "btn-rebuild-set", "対戦枠を再作成", 148.0, .Primary, false, .RebuildSlots)
             }
         }
     }
@@ -2344,18 +2551,19 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
         // Header: Brand + Human-readable Health Badge + Viewer/Edit Toggle + Help `?`
         if compact {
             v.row("top", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
-                v.col("brand-col", ui.Box { w: .Fixed { pt: 98.0 }, gap: 1.0 }) { mut v =>
+                v.col("brand-col", ui.Box { w: .Fixed { pt: 78.0 }, gap: 1.0 }) { mut v =>
                     v.text_box("brand", "Tabula", .Fill, .Hug, brand_st)
                     v.text_box("sub", "ディベート対戦表", .Fill, .Hug, sub_st)
                 }
                 v.space()
-                status_pill(mut v, "health", badge_txt, 82.0, 24.0, badge_fg, badge_bg, badge_bd)
+                status_pill(mut v, "health", badge_txt, 76.0, 24.0, badge_fg, badge_bg, badge_bd)
+                fixed_btn_h(mut v, "btn-share", "共有", 48.0, 27.0, 11.5, .Secondary, false, .OpenShare)
                 if s.viewer_mode {
-                    fixed_btn_h(mut v, "btn-mode", "編集に戻る", 86.0, 27.0, 11.0, .Primary, false, .ToggleViewerMode)
+                    fixed_btn_h(mut v, "btn-mode", "編集に戻る", 78.0, 27.0, 11.0, .Primary, false, .ToggleViewerMode)
                 } else {
-                    fixed_btn_h(mut v, "btn-mode", "閲覧", 56.0, 27.0, 11.5, .Secondary, false, .ToggleViewerMode)
+                    fixed_btn_h(mut v, "btn-mode", "閲覧", 48.0, 27.0, 11.5, .Secondary, false, .ToggleViewerMode)
                 }
-                fixed_btn_h(mut v, "btn-help", "?", 30.0, 27.0, 12.0, help_tone, false, .ToggleHelp)
+                fixed_btn_h(mut v, "btn-help", "?", 28.0, 27.0, 12.0, help_tone, false, .ToggleHelp)
             }
         } else {
             v.row("top", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
@@ -2363,6 +2571,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 v.text_box("sub", "ディベート対戦表", .Fixed { pt: 136.0 }, .Hug, sub_st)
                 v.space()
                 status_pill(mut v, "health", badge_txt, 98.0, 25.0, badge_fg, badge_bg, badge_bd)
+                fixed_btn_h(mut v, "btn-share", "共有", 64.0, 29.0, 12.0, .Secondary, false, .OpenShare)
                 if s.viewer_mode {
                     fixed_btn_h(mut v, "btn-mode", "編集に戻る", 108.0, 29.0, 12.0, .Primary, false, .ToggleViewerMode)
                 } else {
@@ -2428,6 +2637,66 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
     }
 }
 
+fn clamp_roster_refs(mut s: Model) {
+    let tc = s.team_count.to_u64()
+    let jc = s.judge_count.to_u64()
+    let t0 = first_active_team(s)
+    let t1 = second_active_team(s)
+    let j0 = first_active_judge(s)
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if tc == 0 || s.aff[m].to_u64() >= tc { s.aff[m] = t0 }
+        if tc == 0 || s.neg[m].to_u64() >= tc { s.neg[m] = t1 }
+        if jc == 0 || s.j1[m].to_u64() >= jc { s.j1[m] = j0 }
+        if jc == 0 || s.j2[m].to_u64() >= jc { s.j2[m] = j0 }
+        if jc == 0 || s.j3[m].to_u64() >= jc { s.j3[m] = j0 }
+    }
+    for k in 0..s.ng_count {
+        if tc == 0 || s.ng_team[k].to_u64() >= tc {
+            s.ng_team[k] = t0
+            s.ng_active[k] = false
+        }
+        if jc == 0 || s.ng_judge[k].to_u64() >= jc {
+            s.ng_judge[k] = j0
+            s.ng_active[k] = false
+        }
+    }
+}
+
+fn rebuild_slots(mut s: Model) {
+    let old_mc = s.match_count.to_u64()
+    let active = count_active_teams(s)
+    let per = s.matches_per_team.to_u64()
+    let total_raw = if active < 2 { 1 } else { (active * per) / 2 }
+    let total = if total_raw < 1 { 1 } else if total_raw > MAX_MATCHES { MAX_MATCHES } else { total_raw }
+    let cap = s.max_rooms.to_u64()
+    let cap_rooms = if cap < 1 { 1 } else if cap > MAX_ROOMS { MAX_ROOMS } else { cap }
+    let half = if active < 2 { 1 } else { active / 2 }
+    let rooms = if cap_rooms > half { half } else { cap_rooms }
+    let rooms_ok = if rooms < 1 { 1 } else { rooms }
+    s.match_count = total.to_u8()
+    s.rooms_per_round = rooms_ok.to_u8()
+    let t0 = first_active_team(s)
+    let t1 = second_active_team(s)
+    let j0 = first_active_judge(s)
+    for m in 0..MAX_MATCHES {
+        if m >= total {
+            s.locked[m] = false
+        } else if m >= old_mc {
+            s.locked[m] = false
+            s.aff[m] = t0
+            s.neg[m] = t1
+            s.j1[m] = j0
+            s.j2[m] = j0
+            s.j3[m] = j0
+        }
+    }
+    clamp_roster_refs(mut s)
+    if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+    s.picker_open = false
+    optimize(mut s)
+}
+
 pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
         .SetTab(t) => {
@@ -2442,6 +2711,14 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             }
         }
         .ToggleHelp => s.show_help = !s.show_help
+        .OpenShare => {
+            s.picker_open = false
+            s.pending_ui_action = 1
+        }
+        .OpenMasterPaste => {
+            s.picker_open = false
+            s.pending_ui_action = 2
+        }
         .ToggleAdvanced => s.show_advanced = !s.show_advanced
         .SetViewerRound(r) => s.viewer_round = r
         .CycleViewerTeam => s.viewer_team = next_viewer_team_filter(s, s.viewer_team)
@@ -2493,13 +2770,13 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.picker_open = false
         }
         .PickTeam(m, side, team_idx) => {
-            if m < active_match_count(s) && !s.locked[m] && team_idx.to_u64() < TEAM_COUNT {
+            if m < active_match_count(s) && !s.locked[m] && team_idx.to_u64() < s.team_count.to_u64() {
                 set_team_side(mut s, m, side, team_idx)
             }
             s.picker_open = false
         }
         .PickJudge(m, slot, judge_idx) => {
-            if m < active_match_count(s) && !s.locked[m] && judge_idx.to_u64() < JUDGE_COUNT {
+            if m < active_match_count(s) && !s.locked[m] && judge_idx.to_u64() < s.judge_count.to_u64() {
                 set_judge(mut s, m, slot, judge_idx)
             }
             s.picker_open = false
@@ -2518,26 +2795,26 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         }
         .CycleJudgeMaxR(ji) => {
             let cur = s.judge_max_r[ji]
-            s.judge_max_r[ji] = if cur == 9 { 1 } else if cur == 1 { 2 } else if cur == 2 { 3 } else { 9 }
+            s.judge_max_r[ji] = if cur >= 9 { 1 } else if cur >= 4 { 9 } else { cur + 1 }
         }
         .ToggleNg(k) => {
             if k < s.ng_count { s.ng_active[k] = !s.ng_active[k] }
         }
         .CycleNgJudge(k) => {
             if k < s.ng_count {
-                s.ng_judge[k] = ((s.ng_judge[k].to_u64() + 1) % JUDGE_COUNT).to_u8()
+                s.ng_judge[k] = ((s.ng_judge[k].to_u64() + 1) % s.judge_count.to_u64()).to_u8()
             }
         }
         .CycleNgTeam(k) => {
             if k < s.ng_count {
-                s.ng_team[k] = ((s.ng_team[k].to_u64() + 1) % TEAM_COUNT).to_u8()
+                s.ng_team[k] = ((s.ng_team[k].to_u64() + 1) % s.team_count.to_u64()).to_u8()
             }
         }
         .AddNg => {
             if s.ng_count < MAX_NG {
                 let idx = s.ng_count
-                s.ng_judge[idx] = (idx % JUDGE_COUNT).to_u8()
-                s.ng_team[idx] = ((idx + 3) % TEAM_COUNT).to_u8()
+                s.ng_judge[idx] = (idx % s.judge_count.to_u64()).to_u8()
+                s.ng_team[idx] = ((idx + 3) % s.team_count.to_u64()).to_u8()
                 s.ng_active[idx] = true
                 s.ng_count += 1
             }
@@ -2564,8 +2841,16 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         .SetMatchesPerTeam(n) => {
             s.matches_per_team = n
             s.picker_open = false
-            if s.viewer_round > n { s.viewer_round = 0 }
+            if s.rooms_per_round == 4 {
+                let want = n.to_u64() * 4
+                if want >= 1 && want <= MAX_MATCHES { s.match_count = want.to_u8() }
+            }
+            if s.viewer_round > round_count(s) { s.viewer_round = 0 }
         }
+        .SetMaxRooms(n) => {
+            if n >= 1 && n <= 6 { s.max_rooms = n }
+        }
+        .RebuildSlots => rebuild_slots(mut s)
         .SetSearchIters(n) => s.search_iters = n
     }
     move cmds
@@ -2619,69 +2904,296 @@ fn vec_bool_at(n: u64, at: |u64| -> bool) -> Vec<bool> {
     v
 }
 
-fn model_to_persist(s: Model) -> PersistDto {
-    PersistDto {
+@derive(std.Json)
+struct TeamRec {
+    name: str
+    aff: str
+    active: bool
+}
+
+@derive(std.Json)
+struct JudgeRec {
+    name: str
+    aff: str
+    active: bool
+    min_r: u8
+    max_r: u8
+}
+
+@derive(std.Json)
+struct PersistV2 {
+    tab: u8
+    viewer_mode: bool
+    judges_per_match: u8
+    rounds: u8
+    search_iters: u64
+    max_rooms: u8
+    rooms_per_round: u8
+    match_count: u8
+    aff: Vec<u8>
+    neg: Vec<u8>
+    j1: Vec<u8>
+    j2: Vec<u8>
+    j3: Vec<u8>
+    locked: Vec<bool>
+    constraints: Vec<u8>
+    ng_count: u64
+    ng_active: Vec<bool>
+    ng_judge: Vec<u8>
+    ng_team: Vec<u8>
+    teams: Vec<TeamRec>
+    judges: Vec<JudgeRec>
+}
+
+@derive(std.Json)
+struct MasterIn {
+    teams: Vec<TeamRec>
+    judges: Vec<JudgeRec>
+}
+
+fn round_ok(r: u8) -> bool { r >= 1 && r <= 9 }
+
+fn clip_name(raw: str) -> str {
+    let t = std.text.trim(raw)
+    if t.len() <= NAME_LIMIT { return t }
+    let n = NAME_LIMIT
+    if n > 0 && (t.byte(n) & 0xC0u8) == 0x80u8 { n -= 1 }
+    if n > 0 && (t.byte(n) & 0xC0u8) == 0x80u8 { n -= 1 }
+    if n > 0 && (t.byte(n) & 0xC0u8) == 0x80u8 { n -= 1 }
+    if n == 0 { return "" }
+    std.text.concat(t[0..n], "")
+}
+
+fn aff_blank(name: str) -> bool {
+    let t = std.text.trim(name)
+    t.len() == 0 || t == "—" || t == "-" || t == "－" || t == "なし" || t == "無し"
+}
+
+fn clear_aff(mut s: Model) {
+    s.aff_count = 1
+    s.aff_names[0] = "—"
+    for i in 1..MAX_AFF { s.aff_names[i] = "" }
+}
+
+fn intern_aff(mut s: Model, name: str) -> u8 {
+    if aff_blank(name) { return 0 }
+    let t = clip_name(name)
+    for i in 1..s.aff_count.to_u64() {
+        if s.aff_names[i] == t { return i.to_u8() }
+    }
+    if s.aff_count.to_u64() >= MAX_AFF { return 0 }
+    let id = s.aff_count
+    s.aff_names[id.to_u64()] = t
+    s.aff_count = id + 1
+    id
+}
+
+fn teams_to_vec(s: Model) -> Vec<TeamRec> {
+    let v: Vec<TeamRec> = []
+    for i in 0..s.team_count.to_u64() {
+        v.push(TeamRec { name: s.team_names[i].clone(), aff: aff_nm(s, s.team_aff[i]), active: s.team_active[i] })
+    }
+    v
+}
+
+fn judges_to_vec(s: Model) -> Vec<JudgeRec> {
+    let v: Vec<JudgeRec> = []
+    for i in 0..s.judge_count.to_u64() {
+        v.push(JudgeRec {
+            name: s.judge_names[i].clone()
+            aff: aff_nm(s, s.judge_aff[i])
+            active: s.judge_active[i]
+            min_r: s.judge_min_r[i]
+            max_r: s.judge_max_r[i]
+        })
+    }
+    v
+}
+
+
+fn model_to_persist(s: Model) -> PersistV2 {
+    PersistV2 {
         tab: s.tab
         viewer_mode: s.viewer_mode
         judges_per_match: s.judges_per_match
         rounds: s.matches_per_team
         search_iters: s.search_iters
-        aff: vec_u8_at(MAX_MATCHES, |i| s.aff[i])
-        neg: vec_u8_at(MAX_MATCHES, |i| s.neg[i])
-        j1: vec_u8_at(MAX_MATCHES, |i| s.j1[i])
-        j2: vec_u8_at(MAX_MATCHES, |i| s.j2[i])
-        j3: vec_u8_at(MAX_MATCHES, |i| s.j3[i])
-        locked: vec_bool_at(MAX_MATCHES, |i| s.locked[i])
-        team_active: vec_bool_at(TEAM_COUNT, |i| s.team_active[i])
-        judge_active: vec_bool_at(JUDGE_COUNT, |i| s.judge_active[i])
-        judge_max_r: vec_u8_at(JUDGE_COUNT, |i| s.judge_max_r[i])
+        max_rooms: s.max_rooms
+        rooms_per_round: s.rooms_per_round
+        match_count: s.match_count
+        aff: vec_u8_at(s.match_count.to_u64(), |i| s.aff[i])
+        neg: vec_u8_at(s.match_count.to_u64(), |i| s.neg[i])
+        j1: vec_u8_at(s.match_count.to_u64(), |i| s.j1[i])
+        j2: vec_u8_at(s.match_count.to_u64(), |i| s.j2[i])
+        j3: vec_u8_at(s.match_count.to_u64(), |i| s.j3[i])
+        locked: vec_bool_at(s.match_count.to_u64(), |i| s.locked[i])
         constraints: vec_u8_at(CONSTRAINT_COUNT, |i| s.constraints[i])
         ng_count: s.ng_count
         ng_active: vec_bool_at(MAX_NG, |i| s.ng_active[i])
         ng_judge: vec_u8_at(MAX_NG, |i| s.ng_judge[i])
         ng_team: vec_u8_at(MAX_NG, |i| s.ng_team[i])
+        teams: teams_to_vec(s)
+        judges: judges_to_vec(s)
     }
 }
 
-fn decode_persist(data: [u8]) -> Option<PersistDto> {
+fn decode_persist_v1(data: [u8]) -> Option<PersistDto> {
     try { .Some(std.json.decode_bytes<PersistDto>(data)?) } catch {
         std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
     }
 }
 
-pub fn export_model_json(s: Model, mut out: [u8]) -> u32 {
-    write_utf8(std.json.encode(model_to_persist(s)), mut out)
+fn decode_persist_v2(data: [u8]) -> Option<PersistV2> {
+    try { .Some(std.json.decode_bytes<PersistV2>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
 }
 
-// Reject corrupt documents before any write so a bad file cannot trap or half-apply.
-pub fn apply_persist_json(mut s: Model, data: [u8]) -> bool {
-    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
-    let .Some(p) = decode_persist(data) else { return false }
+fn decode_master(data: [u8]) -> Option<MasterIn> {
+    try { .Some(std.json.decode_bytes<MasterIn>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
+}
+
+fn bytes_include(data: [u8], needle: str) -> bool {
+    let n = needle.len()
+    if n == 0 || data.len() < n { return false }
+    let last = data.len() - n
+    for i in 0..(last + 1) {
+        let ok = true
+        for k in 0..n {
+            if data[i + k] != needle.byte(k) { ok = false }
+        }
+        if ok { return true }
+    }
+    false
+}
+
+fn reset_sample_roster(mut s: Model) {
+    let d = Model {}
+    s.team_names = d.team_names
+    s.judge_names = d.judge_names
+    s.aff_names = d.aff_names
+    s.aff_count = d.aff_count
+    s.team_aff = d.team_aff
+    s.judge_aff = d.judge_aff
+    s.team_count = d.team_count
+    s.judge_count = d.judge_count
+    s.team_active = d.team_active
+    s.judge_active = d.judge_active
+    s.judge_min_r = d.judge_min_r
+    s.judge_max_r = d.judge_max_r
+    s.max_rooms = d.max_rooms
+    s.rooms_per_round = d.rooms_per_round
+    s.aff = d.aff
+    s.neg = d.neg
+    s.j1 = d.j1
+    s.j2 = d.j2
+    s.j3 = d.j3
+    s.locked = d.locked
+    s.ng_judge = d.ng_judge
+    s.ng_team = d.ng_team
+    s.ng_active = d.ng_active
+    s.ng_count = d.ng_count
+}
+
+fn apply_legacy(mut s: Model, p: PersistDto) -> bool {
     if p.tab > 3 { return false }
     if p.judges_per_match < 1 || p.judges_per_match > 3 { return false }
     if p.rounds < 2 || p.rounds > 4 { return false }
     if p.search_iters < 1 || p.search_iters > 100000 { return false }
-    if p.ng_count > MAX_NG { return false }
-    if p.aff.len() != MAX_MATCHES || p.neg.len() != MAX_MATCHES { return false }
-    if p.j1.len() != MAX_MATCHES || p.j2.len() != MAX_MATCHES || p.j3.len() != MAX_MATCHES { return false }
-    if p.locked.len() != MAX_MATCHES { return false }
-    if p.team_active.len() != TEAM_COUNT { return false }
-    if p.judge_active.len() != JUDGE_COUNT || p.judge_max_r.len() != JUDGE_COUNT { return false }
+    if p.ng_count > 6 { return false }
+    if p.aff.len() != 16 || p.neg.len() != 16 { return false }
+    if p.j1.len() != 16 || p.j2.len() != 16 || p.j3.len() != 16 { return false }
+    if p.locked.len() != 16 { return false }
+    if p.team_active.len() != 9 { return false }
+    if p.judge_active.len() != 13 || p.judge_max_r.len() != 13 { return false }
     if p.constraints.len() != CONSTRAINT_COUNT { return false }
-    if p.ng_active.len() != MAX_NG || p.ng_judge.len() != MAX_NG || p.ng_team.len() != MAX_NG { return false }
-    for i in 0..MAX_MATCHES {
-        if p.aff[i].to_u64() >= TEAM_COUNT || p.neg[i].to_u64() >= TEAM_COUNT { return false }
-        if p.j1[i].to_u64() >= JUDGE_COUNT || p.j2[i].to_u64() >= JUDGE_COUNT || p.j3[i].to_u64() >= JUDGE_COUNT { return false }
+    if p.ng_active.len() != 6 || p.ng_judge.len() != 6 || p.ng_team.len() != 6 { return false }
+    for i in 0..16u64 {
+        if p.aff[i].to_u64() >= 9 || p.neg[i].to_u64() >= 9 { return false }
+        if p.j1[i].to_u64() >= 13 || p.j2[i].to_u64() >= 13 || p.j3[i].to_u64() >= 13 { return false }
     }
     for i in 0..CONSTRAINT_COUNT {
         if p.constraints[i] > 2 { return false }
     }
-    for i in 0..JUDGE_COUNT {
+    for i in 0..13u64 {
         let mr = p.judge_max_r[i]
         if mr < 1 || mr > 9 { return false }
     }
+    for i in 0..6u64 {
+        if p.ng_judge[i].to_u64() >= 13 || p.ng_team[i].to_u64() >= 9 { return false }
+    }
+
+    reset_sample_roster(mut s)
+    s.tab = p.tab
+    s.viewer_mode = p.viewer_mode
+    if s.viewer_mode && s.tab > 1 { s.tab = 0 }
+    s.judges_per_match = p.judges_per_match
+    s.matches_per_team = p.rounds
+    s.search_iters = p.search_iters
+    s.max_rooms = 4
+    s.rooms_per_round = 4
+    s.match_count = p.rounds * 4
+    s.ng_count = p.ng_count
+    s.picker_open = false
+    if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+    for i in 0..16u64 {
+        s.aff[i] = p.aff[i]
+        s.neg[i] = p.neg[i]
+        s.j1[i] = p.j1[i]
+        s.j2[i] = p.j2[i]
+        s.j3[i] = p.j3[i]
+        s.locked[i] = p.locked[i]
+    }
+    for i in 0..9u64 { s.team_active[i] = p.team_active[i] }
+    for i in 0..13u64 {
+        s.judge_active[i] = p.judge_active[i]
+        s.judge_max_r[i] = p.judge_max_r[i]
+        s.judge_min_r[i] = 1
+    }
+    for i in 0..CONSTRAINT_COUNT { s.constraints[i] = p.constraints[i] }
+    for i in 0..6u64 {
+        s.ng_active[i] = p.ng_active[i]
+        s.ng_judge[i] = p.ng_judge[i]
+        s.ng_team[i] = p.ng_team[i]
+    }
+    true
+}
+
+fn apply_v2(mut s: Model, p: PersistV2) -> bool {
+    let tc = p.teams.len()
+    let jc = p.judges.len()
+    let mc = p.match_count.to_u64()
+    if p.tab > 3 { return false }
+    if p.judges_per_match < 1 || p.judges_per_match > 3 { return false }
+    if p.rounds < 2 || p.rounds > 4 { return false }
+    if p.search_iters < 1 || p.search_iters > 100000 { return false }
+    if p.max_rooms < 1 || p.max_rooms > 6 { return false }
+    if p.rooms_per_round < 1 || p.rooms_per_round > 6 { return false }
+    if mc < 1 || mc > MAX_MATCHES { return false }
+    if tc < 2 || tc > MAX_TEAMS || jc < 1 || jc > MAX_JUDGES { return false }
+    if p.ng_count > MAX_NG { return false }
+    if p.aff.len() != mc || p.neg.len() != mc { return false }
+    if p.j1.len() != mc || p.j2.len() != mc || p.j3.len() != mc || p.locked.len() != mc { return false }
+    if p.constraints.len() != CONSTRAINT_COUNT { return false }
+    if p.ng_active.len() != MAX_NG || p.ng_judge.len() != MAX_NG || p.ng_team.len() != MAX_NG { return false }
+    for i in 0..tc {
+        if clip_name(p.teams[i].name).len() == 0 { return false }
+    }
+    for i in 0..jc {
+        if clip_name(p.judges[i].name).len() == 0 { return false }
+        if !round_ok(p.judges[i].min_r) || !round_ok(p.judges[i].max_r) { return false }
+    }
+    for i in 0..mc {
+        if p.aff[i].to_u64() >= tc || p.neg[i].to_u64() >= tc { return false }
+        if p.j1[i].to_u64() >= jc || p.j2[i].to_u64() >= jc || p.j3[i].to_u64() >= jc { return false }
+    }
+    for i in 0..CONSTRAINT_COUNT {
+        if p.constraints[i] > 2 { return false }
+    }
     for i in 0..MAX_NG {
-        if p.ng_judge[i].to_u64() >= JUDGE_COUNT || p.ng_team[i].to_u64() >= TEAM_COUNT { return false }
+        if p.ng_judge[i].to_u64() >= jc || p.ng_team[i].to_u64() >= tc { return false }
     }
 
     s.tab = p.tab
@@ -2690,21 +3202,60 @@ pub fn apply_persist_json(mut s: Model, data: [u8]) -> bool {
     s.judges_per_match = p.judges_per_match
     s.matches_per_team = p.rounds
     s.search_iters = p.search_iters
+    s.max_rooms = p.max_rooms
+    s.rooms_per_round = p.rooms_per_round
+    s.match_count = p.match_count
     s.ng_count = p.ng_count
     s.picker_open = false
-    if s.viewer_round > s.matches_per_team { s.viewer_round = 0 }
-    for i in 0..MAX_MATCHES {
-        s.aff[i] = p.aff[i]
-        s.neg[i] = p.neg[i]
-        s.j1[i] = p.j1[i]
-        s.j2[i] = p.j2[i]
-        s.j3[i] = p.j3[i]
-        s.locked[i] = p.locked[i]
+    clear_aff(mut s)
+    s.team_count = tc.to_u8()
+    s.judge_count = jc.to_u8()
+    for i in 0..MAX_TEAMS {
+        if i < tc {
+            s.team_names[i] = clip_name(p.teams[i].name)
+            s.team_aff[i] = intern_aff(mut s, p.teams[i].aff)
+            s.team_active[i] = p.teams[i].active
+        } else {
+            s.team_names[i] = ""
+            s.team_aff[i] = 0
+            s.team_active[i] = false
+        }
     }
-    for i in 0..TEAM_COUNT { s.team_active[i] = p.team_active[i] }
-    for i in 0..JUDGE_COUNT {
-        s.judge_active[i] = p.judge_active[i]
-        s.judge_max_r[i] = p.judge_max_r[i]
+    for i in 0..MAX_JUDGES {
+        if i < jc {
+            let min_r = p.judges[i].min_r
+            let max_r = p.judges[i].max_r
+            let lo = if max_r < 9 && min_r > max_r { max_r } else { min_r }
+            let hi = if max_r < 9 && min_r > max_r { min_r } else { max_r }
+            s.judge_names[i] = clip_name(p.judges[i].name)
+            s.judge_aff[i] = intern_aff(mut s, p.judges[i].aff)
+            s.judge_active[i] = p.judges[i].active
+            s.judge_min_r[i] = lo
+            s.judge_max_r[i] = hi
+        } else {
+            s.judge_names[i] = ""
+            s.judge_aff[i] = 0
+            s.judge_active[i] = false
+            s.judge_min_r[i] = 1
+            s.judge_max_r[i] = 9
+        }
+    }
+    for i in 0..MAX_MATCHES {
+        if i < mc {
+            s.aff[i] = p.aff[i]
+            s.neg[i] = p.neg[i]
+            s.j1[i] = p.j1[i]
+            s.j2[i] = p.j2[i]
+            s.j3[i] = p.j3[i]
+            s.locked[i] = p.locked[i]
+        } else {
+            s.aff[i] = 0
+            s.neg[i] = 0
+            s.j1[i] = 0
+            s.j2[i] = 0
+            s.j3[i] = 0
+            s.locked[i] = false
+        }
     }
     for i in 0..CONSTRAINT_COUNT { s.constraints[i] = p.constraints[i] }
     for i in 0..MAX_NG {
@@ -2712,6 +3263,84 @@ pub fn apply_persist_json(mut s: Model, data: [u8]) -> bool {
         s.ng_judge[i] = p.ng_judge[i]
         s.ng_team[i] = p.ng_team[i]
     }
+    if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+    if s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
+    if s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
+    true
+}
+
+pub fn export_model_json(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(std.json.encode(model_to_persist(s)), mut out)
+}
+
+pub fn apply_persist_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    if bytes_include(data, "\"teams\"") {
+        let .Some(p) = decode_persist_v2(data) else { return false }
+        return apply_v2(mut s, p)
+    }
+    let .Some(p) = decode_persist_v1(data) else { return false }
+    apply_legacy(mut s, p)
+}
+
+pub fn import_master_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_master(data) else { return false }
+    let tc = p.teams.len()
+    let jc = p.judges.len()
+    if tc < 2 || tc > MAX_TEAMS || jc < 1 || jc > MAX_JUDGES { return false }
+    for i in 0..tc {
+        if clip_name(p.teams[i].name).len() == 0 { return false }
+    }
+    for i in 0..jc {
+        if clip_name(p.judges[i].name).len() == 0 { return false }
+        if !round_ok(p.judges[i].min_r) || !round_ok(p.judges[i].max_r) { return false }
+    }
+    let old_active = count_active_teams(s)
+    let old_tc = s.team_count
+    let old_jc = s.judge_count
+    clear_aff(mut s)
+    s.team_count = tc.to_u8()
+    s.judge_count = jc.to_u8()
+    for i in 0..MAX_TEAMS {
+        if i < tc {
+            s.team_names[i] = clip_name(p.teams[i].name)
+            s.team_aff[i] = intern_aff(mut s, p.teams[i].aff)
+            s.team_active[i] = p.teams[i].active
+        } else {
+            s.team_names[i] = ""
+            s.team_aff[i] = 0
+            s.team_active[i] = false
+        }
+    }
+    for i in 0..MAX_JUDGES {
+        if i < jc {
+            let min_r = p.judges[i].min_r
+            let max_r = p.judges[i].max_r
+            let lo = if max_r < 9 && min_r > max_r { max_r } else { min_r }
+            let hi = if max_r < 9 && min_r > max_r { min_r } else { max_r }
+            s.judge_names[i] = clip_name(p.judges[i].name)
+            s.judge_aff[i] = intern_aff(mut s, p.judges[i].aff)
+            s.judge_active[i] = p.judges[i].active
+            s.judge_min_r[i] = lo
+            s.judge_max_r[i] = hi
+        } else {
+            s.judge_names[i] = ""
+            s.judge_aff[i] = 0
+            s.judge_active[i] = false
+            s.judge_min_r[i] = 1
+            s.judge_max_r[i] = 9
+        }
+    }
+    let new_active = count_active_teams(s)
+    if new_active != old_active || s.team_count != old_tc || s.judge_count != old_jc {
+        rebuild_slots(mut s)
+    } else {
+        clamp_roster_refs(mut s)
+    }
+    s.picker_open = false
+    if s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
+    if s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
     true
 }
 
@@ -2721,39 +3350,39 @@ pub fn apply_viewer_mode(mut s: Model, enabled: bool) {
     if enabled && s.tab > 1 { s.tab = 0 }
 }
 
-fn team_name_at(idx: u8) -> str {
-    let i = idx.to_u64()
-    if i < TEAM_COUNT { TEAM_NAMES[i] } else { "?" }
+fn team_name_at(s: Model, idx: u8) -> str {
+    team_nm(s, idx.to_u64())
 }
 
-fn judge_name_at(idx: u8) -> str {
-    let i = idx.to_u64()
-    if i < JUDGE_COUNT { JUDGE_NAMES[i] } else { "?" }
+fn judge_name_at(s: Model, idx: u8) -> str {
+    judge_nm(s, idx.to_u64())
 }
 
 fn export_judge_line(s: Model, m: u64) -> str {
-    let j0 = judge_name_at(s.j1[m])
+    let j0 = judge_name_at(s, s.j1[m])
     if s.judges_per_match <= 1 { return j0 }
-    let j1 = judge_name_at(s.j2[m])
+    let j1 = judge_name_at(s, s.j2[m])
     if s.judges_per_match == 2 { return "${j0} / ${j1}" }
-    "${j0} / ${j1} / ${judge_name_at(s.j3[m])}"
+    "${j0} / ${j1} / ${judge_name_at(s, s.j3[m])}"
 }
 
 fn indices_safe(s: Model) -> bool {
     let jp = s.judges_per_match
-    let rounds = s.matches_per_team
     if jp < 1 || jp > 3 { return false }
-    if rounds < 1 || rounds > 4 { return false }
+    if s.team_count < 2 || s.judge_count < 1 { return false }
     if s.ng_count > MAX_NG { return false }
+    if s.match_count.to_u64() > MAX_MATCHES { return false }
     let mc = active_match_count(s)
+    let tc = s.team_count.to_u64()
+    let jc = s.judge_count.to_u64()
     for m in 0..mc {
-        if s.aff[m].to_u64() >= TEAM_COUNT || s.neg[m].to_u64() >= TEAM_COUNT { return false }
-        if s.j1[m].to_u64() >= JUDGE_COUNT { return false }
-        if jp >= 2 && s.j2[m].to_u64() >= JUDGE_COUNT { return false }
-        if jp >= 3 && s.j3[m].to_u64() >= JUDGE_COUNT { return false }
+        if s.aff[m].to_u64() >= tc || s.neg[m].to_u64() >= tc { return false }
+        if s.j1[m].to_u64() >= jc { return false }
+        if jp >= 2 && s.j2[m].to_u64() >= jc { return false }
+        if jp >= 3 && s.j3[m].to_u64() >= jc { return false }
     }
     for k in 0..s.ng_count {
-        if s.ng_judge[k].to_u64() >= JUDGE_COUNT || s.ng_team[k].to_u64() >= TEAM_COUNT { return false }
+        if s.ng_judge[k].to_u64() >= jc || s.ng_team[k].to_u64() >= tc { return false }
     }
     true
 }
@@ -2773,20 +3402,22 @@ fn csv_cell(s: str) -> str {
     "\"${esc}\""
 }
 
-fn push_active_rounds(s: Model, mut out: str, csv: bool) {
-    let rounds = s.matches_per_team
-    if rounds < 1 || rounds > 4 { return () }
+fn push_active_rounds(s: Model, mut out: str, csv: bool, round_filter: u8) {
+    let rounds = round_count(s)
+    if rounds < 1 { return () }
+    let rooms = rooms_of(s)
     let mc = active_match_count(s)
     let safe = indices_safe(s)
     for r in 1..=rounds {
-        let r_base = (r.to_u64() - 1) * 4
+        if round_filter != 0 && r != round_filter { continue }
+        let r_base = (r.to_u64() - 1) * rooms
         if r_base >= mc { continue }
-        let r_end = if r_base + 4 > mc { mc } else { r_base + 4 }
+        let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
         if !csv { std.text.push(mut out, "■ Round ${r}\n") }
         for m in r_base..r_end {
-            let room = match_room(m)
-            let aff = team_name_at(s.aff[m])
-            let neg = team_name_at(s.neg[m])
+            let room = match_room(s, m)
+            let aff = team_name_at(s, s.aff[m])
+            let neg = team_name_at(s, s.neg[m])
             let judges = export_judge_line(s, m)
             if csv {
                 let lock = if s.locked[m] { "固定" } else { "" }
@@ -2801,17 +3432,40 @@ fn push_active_rounds(s: Model, mut out: str, csv: bool) {
     }
 }
 
-fn format_schedule_text(s: Model) -> str {
+fn format_schedule_text_round(s: Model, round_filter: u8) -> str {
     let out = std.text.with_capacity(2048)
     std.text.push(mut out, "【Tabula 対戦表】\n")
-    push_active_rounds(s, mut out, false)
+    push_active_rounds(s, mut out, false, round_filter)
     out
+}
+
+fn format_schedule_text(s: Model) -> str {
+    format_schedule_text_round(s, 0)
 }
 
 fn format_schedule_csv(s: Model) -> str {
     let out = std.text.with_capacity(2048)
     std.text.push(mut out, "ラウンド,会場,固定,Aff,Neg,ジャッジ,判定\n")
-    push_active_rounds(s, mut out, true)
+    push_active_rounds(s, mut out, true, 0)
+    out
+}
+
+fn format_master_tsv(s: Model) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, "#TEAMS\n")
+    for i in 0..s.team_count.to_u64() {
+        let on = if s.team_active[i] { "TRUE" } else { "FALSE" }
+        let aff = aff_nm(s, s.team_aff[i])
+        let nm = s.team_names[i].clone()
+        std.text.push(mut out, "${nm}\t${aff}\t${on}\n")
+    }
+    std.text.push(mut out, "#JUDGES\n")
+    for i in 0..s.judge_count.to_u64() {
+        let on = if s.judge_active[i] { "TRUE" } else { "FALSE" }
+        let aff = aff_nm(s, s.judge_aff[i])
+        let nm = s.judge_names[i].clone()
+        std.text.push(mut out, "${nm}\t${aff}\t${on}\t${s.judge_min_r[i]}\t${s.judge_max_r[i]}\n")
+    }
     out
 }
 
@@ -2819,6 +3473,25 @@ pub fn export_model_schedule_text(s: Model, mut out: [u8]) -> u32 {
     write_utf8(format_schedule_text(s), mut out)
 }
 
+pub fn export_model_schedule_text_round(s: Model, round_filter: u8, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_text_round(s, round_filter), mut out)
+}
+
+pub fn take_ui_action(mut s: Model) -> u32 {
+    let action = s.pending_ui_action
+    s.pending_ui_action = 0
+    action.to_u32()
+}
+
 pub fn export_model_schedule_csv(s: Model, mut out: [u8]) -> u32 {
     write_utf8(format_schedule_csv(s), mut out)
 }
+
+pub fn export_model_master_tsv(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_master_tsv(s), mut out)
+}
+
+pub fn hard_violation_count(s: Model) -> u64 {
+    count_hard_violations(s)
+}
+

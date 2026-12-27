@@ -34,11 +34,14 @@ Copy-Item -Force (Join-Path $PSScriptRoot 'frame.blood') (Join-Path $stage 'pkg\
 $pkgPath = Join-Path $stage 'pkg\preview\package.blood'
 $pkgText = [System.IO.File]::ReadAllText($pkgPath)
 $pkgOld = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*"] }'
-$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode"] }'
-if ($pkgText.Contains($pkgOld)) {
+$pkgMid = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode"] }'
+$pkgPhase32 = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count"] }'
+$pkgNew = 'ffi: Ffi { symbols: ["open_surface", "close_surface", "step_surface", "edit_surface", "read_surface_*", "export_state_json", "import_state_json", "export_schedule_text", "export_schedule_csv", "set_viewer_mode", "export_master_tsv", "import_master_data", "hard_violation_count", "export_schedule_text_round", "poll_ui_action"] }'
+$pkgPrev = @($pkgOld, $pkgMid, $pkgPhase32) | Where-Object { $pkgText.Contains($_) } | Select-Object -First 1
+if ($pkgPrev) {
     $utf8Early = New-Object System.Text.UTF8Encoding($false)
-    [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgOld, $pkgNew), $utf8Early)
-} elseif (-not $pkgText.Contains('"export_state_json"')) {
+    [System.IO.File]::WriteAllText($pkgPath, $pkgText.Replace($pkgPrev, $pkgNew), $utf8Early)
+} elseif (-not $pkgText.Contains('"poll_ui_action"')) {
     throw "preview package.blood FFI symbol list is not in a recognized form"
 }
 
@@ -181,6 +184,40 @@ $winJs = Patch-Text $winJs `
       if (typeof e.set_viewer_mode !== 'function') return false
       return guard(() => !!e.set_viewer_mode(handle, enabled ? 1 : 0))
     },
+    tabulaMasterImport(text) {
+      if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false
+      const payload = encoder.encode(text)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.import_master_data(handle, planes.input.ptr, payload.length)
+      })
+    },
+    tabulaPoll() {
+      if (typeof e.poll_ui_action !== 'function') return 0
+      return guard(() => e.poll_ui_action(handle) >>> 0)
+    },
+    tabulaReadRound(round) {
+      const fn = e.export_schedule_text_round
+      if (typeof fn !== 'function') return ''
+      const filter = Number.isInteger(round) && round >= 0 && round <= 255 ? round : 0
+      return guard(() => {
+        let need = 4096
+        for (let attempt = 0; attempt < 8; attempt++) {
+          ensurePlane(planes.input, need)
+          const cap = planes.input.cap
+          const n = fn(handle, filter, planes.input.ptr, cap) >>> 0
+          if (n > 0 && n <= cap) {
+            return decoder.decode(new Uint8Array(e.memory.buffer, planes.input.ptr, n))
+          }
+          const grown = cap * 2
+          if (!Number.isSafeInteger(grown) || grown > 0x7fffffff) break
+          need = grown
+        }
+        return ''
+      })
+    },
     edit(now, id, command, anchor, caret, data = '', basis = undefined) {
 "@ `
     'window.js tabula io exports'
@@ -199,19 +236,16 @@ $hostJs = Patch-Text $hostJs `
 
 $tabulaJs = @'
 function tabulaInstall(ui, send, cleanups) {
-  const textEl = document.getElementById('io-status-text')
-  const dotEl = document.getElementById('io-dot')
+  const toastEl = document.getElementById('toast')
   let flashTimer = 0
-  const setStatus = (text, on) => {
-    if (textEl) textEl.textContent = text
-    if (dotEl) dotEl.classList.toggle('on', !!on)
-  }
-  const flash = (text, on) => {
-    setStatus(text, on !== false)
+  const flash = (text) => {
+    if (!toastEl) return
+    toastEl.textContent = text
+    toastEl.hidden = false
     if (flashTimer) clearTimeout(flashTimer)
     flashTimer = setTimeout(() => {
       flashTimer = 0
-      setStatus('自動保存 ON', true)
+      toastEl.hidden = true
     }, 1600)
   }
   const persistNow = () => {
@@ -274,6 +308,7 @@ function tabulaInstall(ui, send, cleanups) {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1500)
+    return true
   }
   const on = (id, fn) => {
     const node = document.getElementById(id)
@@ -281,11 +316,9 @@ function tabulaInstall(ui, send, cleanups) {
     node.addEventListener('click', fn)
     cleanups.push(() => node.removeEventListener('click', fn))
   }
-  on('io-copy-text', () => { copyText(readOrNull('export_schedule_text'), 'コピーしました') })
-  on('io-csv', () => { download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true) })
-  on('io-json-save', () => { download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false) })
-  on('io-copy-view', () => { copyText(location.origin + location.pathname + '?mode=view', '閲覧URLをコピーしました') })
-  on('io-json-load', () => {
+  on('sh-csv', () => { if (download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true)) flash('書き出しました') })
+  on('sh-json-save', () => { if (download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false)) flash('書き出しました') })
+  on('sh-json-load', () => {
     const input = document.getElementById('io-file')
     if (input) input.click()
   })
@@ -313,6 +346,166 @@ function tabulaInstall(ui, send, cleanups) {
     file.addEventListener('change', onFile)
     cleanups.push(() => file.removeEventListener('change', onFile))
   }
+
+  const modal = document.getElementById('master-modal')
+  const share = document.getElementById('share-sheet')
+  const scope = document.getElementById('sh-scope')
+  const preview = document.getElementById('sh-preview')
+  const teamsBox = document.getElementById('mm-teams')
+  const judgesBox = document.getElementById('mm-judges')
+  let shareRound = 0
+  const parseBool = (v) => {
+    const s = String(v ?? '').trim()
+    const u = s.toUpperCase()
+    if (u === 'TRUE' || u === '1' || u === 'ON' || u === 'YES' || u === 'Y' || s === '○' || s === '◯') return true
+    if (u === 'FALSE' || u === '0' || u === 'OFF' || u === 'NO' || u === 'N' || s === '×' || s === '✕' || s === '') return false
+    return null
+  }
+  const parseRound = (v) => {
+    const raw = String(v ?? '').trim()
+    const u = raw.toUpperCase().replace(/^R/, '')
+    if (u === '' || u === '全' || u === 'ALL') return 9
+    const n = Number(u)
+    if (!Number.isInteger(n) || n < 1 || n > 9) return null
+    return n
+  }
+  const splitCells = (line) => line.includes('\t') ? line.split('\t') : line.split(',')
+  const parseTeams = (text) => {
+    const teams = []
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      if (line.startsWith('チーム名')) continue
+      const c = splitCells(line)
+      const name = (c[0] || '').trim()
+      if (!name) continue
+      const active = parseBool(c[2] == null ? 'TRUE' : c[2])
+      if (active === null) return null
+      teams.push({ name, aff: (c[1] || '').trim(), active })
+    }
+    return teams
+  }
+  const parseJudges = (text) => {
+    const judges = []
+    for (const raw of String(text || '').split(/\r?\n/)) {
+      const line = raw.trim()
+      if (!line || line.startsWith('#')) continue
+      if (line.startsWith('ジャッジ名')) continue
+      const c = splitCells(line)
+      const name = (c[0] || '').trim()
+      if (!name) continue
+      const active = parseBool(c[2] == null ? 'TRUE' : c[2])
+      const minR = parseRound(c[3] == null || String(c[3]).trim() === '' ? '1' : c[3])
+      const maxR = parseRound(c[4] == null || String(c[4]).trim() === '' ? '9' : c[4])
+      if (active === null || minR === null || maxR === null) return null
+      judges.push({ name, aff: (c[1] || '').trim(), active, min_r: minR, max_r: maxR })
+    }
+    return judges
+  }
+  const closeMaster = () => { if (modal) modal.hidden = true }
+  const closeShare = () => { if (share) share.hidden = true }
+  const roundCountFromState = () => {
+    try {
+      const parsed = JSON.parse(readOrNull('export_state_json') || '{}')
+      const rooms = Math.max(1, Number(parsed.rooms_per_round) || 1)
+      const mc = Number(parsed.match_count) || 0
+      if (mc <= 0) return 1
+      return Math.max(1, Math.ceil(mc / rooms))
+    } catch {
+      return 1
+    }
+  }
+  const readRoundText = (round) => {
+    try {
+      if (typeof ui.tabulaReadRound === 'function') return ui.tabulaReadRound(round) || ''
+    } catch {}
+    return round === 0 ? (readOrNull('export_schedule_text') || '') : ''
+  }
+  const refreshShare = () => {
+    if (!scope || !preview) return
+    const rounds = roundCountFromState()
+    if (shareRound > rounds) shareRound = 0
+    scope.replaceChildren()
+    const addPill = (label, value) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.textContent = label
+      if (value === shareRound) b.className = 'on'
+      b.addEventListener('click', () => {
+        shareRound = value
+        refreshShare()
+      })
+      scope.appendChild(b)
+    }
+    addPill('全R', 0)
+    for (let r = 1; r <= rounds; r++) addPill('R' + r, r)
+    preview.textContent = readRoundText(shareRound)
+  }
+  const openShare = () => {
+    if (!share) return
+    closeMaster()
+    shareRound = 0
+    refreshShare()
+    share.hidden = false
+  }
+  const openMaster = () => {
+    if (!modal || !teamsBox || !judgesBox) return
+    closeShare()
+    const tsv = readOrNull('export_master_tsv')
+    const cut = tsv.indexOf('#JUDGES')
+    const teamPart = cut >= 0 ? tsv.slice(0, cut) : tsv
+    const judgePart = cut >= 0 ? tsv.slice(cut + '#JUDGES'.length) : ''
+    teamsBox.value = teamPart.replace(/^#TEAMS\s*/, '').trim()
+    judgesBox.value = judgePart.trim()
+    modal.hidden = false
+    teamsBox.focus()
+  }
+  on('sh-copy', () => { copyText(preview ? preview.textContent : '', 'コピーしました') })
+  on('sh-cancel', closeShare)
+  on('mm-cancel', closeMaster)
+  on('mm-apply', () => {
+    const teams = parseTeams(teamsBox ? teamsBox.value : '')
+    const judges = parseJudges(judgesBox ? judgesBox.value : '')
+    if (!teams || teams.length < 2 || teams.length > 24) { flash('チームは2〜24件です'); return }
+    if (!judges || judges.length < 1 || judges.length > 32) { flash('ジャッジは1〜32名です'); return }
+    try {
+      const payload = JSON.stringify({ teams, judges })
+      if (!ui.tabulaMasterImport(payload)) { flash('マスタを更新できませんでした'); return }
+      send()
+      persistNow()
+      closeMaster()
+      flash('マスタを更新しました（' + teams.length + 'チーム・' + judges.length + 'ジャッジ）')
+    } catch {
+      flash('マスタを更新できませんでした')
+    }
+  })
+  const onSheetBack = (ev) => {
+    if (ev.target && ev.target.classList && ev.target.classList.contains('mm-back')) {
+      if (share && ev.currentTarget === share) closeShare()
+      if (modal && ev.currentTarget === modal) closeMaster()
+    }
+  }
+  if (share) {
+    share.addEventListener('click', onSheetBack)
+    cleanups.push(() => share.removeEventListener('click', onSheetBack))
+  }
+  if (modal) {
+    modal.addEventListener('click', onSheetBack)
+    cleanups.push(() => modal.removeEventListener('click', onSheetBack))
+  }
+  const rawStep = ui.step.bind(ui)
+  ui.step = (now, type, mods, a, b) => {
+    const frame = rawStep(now, type, mods, a, b)
+    let action = 0
+    try {
+      if (typeof ui.tabulaPoll === 'function') action = ui.tabulaPoll()
+    } catch {
+      action = 0
+    }
+    if (action === 1) openShare()
+    else if (action === 2) openMaster()
+    return frame
+  }
 }
 
 '@
@@ -331,16 +524,33 @@ $html = @"
   :root { color-scheme:dark; font:15px/1.5 system-ui,-apple-system,sans-serif; color:#F4F4F5; background:#09090B }
   body { margin:0; padding:16px; min-height:100svh; display:grid; grid-template-columns:minmax(0,1fr); align-content:start }
   main { width:min(100%,860px); min-width:0; justify-self:center }
-  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 96px), 740px); height:min(calc(100dvh - 96px), 740px); min-height:480px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
-  #io { position:relative; margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%; padding:6px 8px; background:#0E0E10; border:1px solid #232329; border-radius:8px; font-size:12px; line-height:1.4; user-select:none; -webkit-user-select:none }
-  #io button { appearance:none; -webkit-appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:4px 8px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
-  #io button:hover { background:#1E1E24 }
-  #io button:active { background:#26262E }
-  #io button:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
+  #surface { position:relative; isolation:isolate; width:100%; height:min(calc(100svh - 32px), 800px); height:min(calc(100dvh - 32px), 800px); min-height:480px; overflow:hidden; border-radius:12px; outline:1px solid #232329; background:#0E0E10; user-select:none; -webkit-user-select:none; touch-action:none; overscroll-behavior:contain; cursor:pointer }
   #io-file { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0 }
-  #io-status { margin-left:auto; display:inline-flex; align-items:center; gap:6px; color:#A1A1AA; font-size:12px; white-space:nowrap }
-  #io-dot { width:6px; height:6px; border-radius:50%; background:#3F3F46 }
-  #io-dot.on { background:#6EE7B7 }
+  #toast[hidden] { display:none !important }
+  #toast { position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:50; max-width:min(420px, calc(100% - 32px)); padding:8px 12px; background:#18181D; color:#F4F4F5; border:1px solid #2E2E37; border-radius:6px; font:12px/1.4 system-ui,-apple-system,sans-serif; pointer-events:none; text-align:center }
+  #master-modal[hidden], #share-sheet[hidden] { display:none !important }
+  #master-modal, #share-sheet { position:fixed; inset:0; z-index:30; display:flex; align-items:center; justify-content:center; padding:16px }
+  .mm-back { position:absolute; inset:0; background:rgba(9,9,11,.72) }
+  .mm-panel { position:relative; width:min(560px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:8px; color:#F4F4F5 }
+  #master-modal h2, #share-sheet h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:0 }
+  .mm-help { margin:0; color:#A1A1AA; font-size:12px; line-height:1.45 }
+  #master-modal label { font-size:12px; font-weight:600; color:#F4F4F5 }
+  #master-modal textarea { width:100%; min-height:132px; resize:vertical; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:8px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
+  #master-modal textarea:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
+  .mm-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:4px }
+  #mm-cancel, #sh-cancel, .sh-quiet { appearance:none; background:#141417; color:#F4F4F5; border:1px solid #2E2E37; border-radius:4px; padding:6px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  #mm-apply, #sh-copy { appearance:none; background:#F4F4F5; color:#09090B; border:0; border-radius:4px; padding:8px 12px; font:600 13px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  #sh-copy { width:100% }
+  #mm-apply:hover, #sh-copy:hover { background:#FFFFFF }
+  #mm-cancel:hover, #sh-cancel:hover, .sh-quiet:hover { background:#1E1E24 }
+  #sh-scope { display:flex; flex-wrap:wrap; gap:6px }
+  #sh-scope button { appearance:none; background:#141417; color:#A1A1AA; border:1px solid #2E2E37; border-radius:999px; padding:4px 10px; font:12px/1.3 system-ui,-apple-system,sans-serif; cursor:pointer }
+  #sh-scope button.on { background:#24242B; color:#F4F4F5; border-color:#454552 }
+  #sh-scope button:focus-visible, #sh-copy:focus-visible, .sh-quiet:focus-visible, #sh-cancel:focus-visible, #mm-apply:focus-visible, #mm-cancel:focus-visible { outline:1.5px solid #A1A1AA; outline-offset:2px }
+  #sh-preview { margin:0; max-height:240px; overflow:auto; white-space:pre-wrap; background:#09090B; color:#F4F4F5; border:1px solid #26262C; border-radius:6px; padding:10px; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; user-select:text; -webkit-user-select:text; touch-action:auto }
+  .sh-quiet { width:100%; text-align:left }
+  .sh-secondary { display:flex; flex-direction:column; gap:6px; padding-top:8px; border-top:1px solid #232329 }
+  .sh-panel { position:relative; width:min(480px, 100%); max-height:min(92dvh, 760px); overflow:auto; background:#111114; border:1px solid #26262C; border-radius:10px; padding:16px; display:flex; flex-direction:column; gap:10px; color:#F4F4F5 }
   canvas,#access,#access-overlay,:is(#access,#access-overlay) button { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
   #back { z-index:1 }
   #labels { z-index:2 }
@@ -360,9 +570,11 @@ $html = @"
     html, body { height:100svh; height:100dvh; overflow:hidden; overscroll-behavior:none }
     body { padding:8px; min-height:0; display:flex; align-items:stretch }
     main { flex:1 1 auto; min-height:0; width:100%; height:auto; display:flex; flex-direction:column }
-    #surface { flex:1 1 auto; height:auto; min-height:0; max-height:none; border-radius:8px }
-    #io { flex:0 0 auto; margin-top:6px }
+    #surface { flex:1 1 auto; height:calc(100svh - 16px); height:calc(100dvh - 16px); min-height:0; max-height:none; border-radius:8px }
     #error { flex:0 0 auto }
+    #master-modal, #share-sheet { padding:8px; align-items:stretch }
+    .mm-panel, .sh-panel { width:100%; max-height:100%; }
+    #master-modal textarea, #sh-preview { min-height:96px; max-height:28dvh }
   }
 </style>
 <main>
@@ -371,14 +583,40 @@ $html = @"
     <canvas id="labels" aria-hidden="true"></canvas>
     <div id="access"></div>
   </div>
-  <div id="io" role="toolbar" aria-label="入出力">
-    <button type="button" id="io-copy-text">配布テキストをコピー</button>
-    <button type="button" id="io-csv">CSV出力</button>
-    <button type="button" id="io-json-save">JSON保存</button>
-    <button type="button" id="io-json-load">JSON読込</button>
-    <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
-    <button type="button" id="io-copy-view">閲覧URLをコピー</button>
-    <span id="io-status"><span id="io-dot" class="on" aria-hidden="true"></span><span id="io-status-text" aria-live="polite">自動保存 ON</span></span>
+  <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+  <div id="toast" hidden role="status" aria-live="polite"></div>
+  <div id="share-sheet" hidden>
+    <div class="mm-back"></div>
+    <div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+      <h2 id="sh-title">共有・出力</h2>
+      <div id="sh-scope" role="group" aria-label="コピー範囲"></div>
+      <pre id="sh-preview"></pre>
+      <button type="button" id="sh-copy">テキストをコピー</button>
+      <div class="sh-secondary">
+        <button type="button" class="sh-quiet" id="sh-csv">CSV で書き出し</button>
+        <button type="button" class="sh-quiet" id="sh-json-save">バックアップ保存</button>
+        <button type="button" class="sh-quiet" id="sh-json-load">バックアップ復元</button>
+      </div>
+      <div class="mm-actions">
+        <button type="button" id="sh-cancel">キャンセル</button>
+      </div>
+    </div>
+  </div>
+  <div id="master-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="mm-title">
+      <h2 id="mm-title">マスタ編集</h2>
+      <label for="mm-teams">チーム一覧</label>
+      <p class="mm-help">チーム名、所属、参加。1行1チーム。Tabまたはカンマ区切り。GoogleスプレッドシートのA〜C列をそのまま貼り付けできます。</p>
+      <textarea id="mm-teams" spellcheck="false" aria-label="チーム一覧"></textarea>
+      <label for="mm-judges">ジャッジ一覧</label>
+      <p class="mm-help">ジャッジ名、所属、稼働、開始R、終了R。1行1名。GoogleスプレッドシートのE〜I列をそのまま貼り付けできます。</p>
+      <textarea id="mm-judges" spellcheck="false" aria-label="ジャッジ一覧"></textarea>
+      <div class="mm-actions">
+        <button type="button" id="mm-cancel">キャンセル</button>
+        <button type="button" id="mm-apply">適用して枠を更新</button>
+      </div>
+    </div>
   </div>
   <p id="error" role="alert" hidden></p>
 </main>

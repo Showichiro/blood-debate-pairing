@@ -228,6 +228,40 @@ export async function openWindow(bytes, width, height, reduced) {
       if (typeof e.set_viewer_mode !== 'function') return false
       return guard(() => !!e.set_viewer_mode(handle, enabled ? 1 : 0))
     },
+    tabulaMasterImport(text) {
+      if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false
+      const payload = encoder.encode(text)
+      if (payload.length === 0 || payload.length > 65536) return false
+      return guard(() => {
+        ensurePlane(planes.input, payload.length)
+        new Uint8Array(e.memory.buffer, planes.input.ptr, payload.length).set(payload)
+        return !!e.import_master_data(handle, planes.input.ptr, payload.length)
+      })
+    },
+    tabulaPoll() {
+      if (typeof e.poll_ui_action !== 'function') return 0
+      return guard(() => e.poll_ui_action(handle) >>> 0)
+    },
+    tabulaReadRound(round) {
+      const fn = e.export_schedule_text_round
+      if (typeof fn !== 'function') return ''
+      const filter = Number.isInteger(round) && round >= 0 && round <= 255 ? round : 0
+      return guard(() => {
+        let need = 4096
+        for (let attempt = 0; attempt < 8; attempt++) {
+          ensurePlane(planes.input, need)
+          const cap = planes.input.cap
+          const n = fn(handle, filter, planes.input.ptr, cap) >>> 0
+          if (n > 0 && n <= cap) {
+            return decoder.decode(new Uint8Array(e.memory.buffer, planes.input.ptr, n))
+          }
+          const grown = cap * 2
+          if (!Number.isSafeInteger(grown) || grown > 0x7fffffff) break
+          need = grown
+        }
+        return ''
+      })
+    },
     edit(now, id, command, anchor, caret, data = '', basis = undefined) {
       const payload = encoder.encode(data)
       if (payload.length > MAX_EDIT_BYTES) return false
