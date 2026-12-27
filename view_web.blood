@@ -164,8 +164,6 @@ pub enum Msg {
     CreateScheduleFromMaster,
     ToggleLock(u64),
     SwapSides(u64),
-    SelectMoveMatch(u64),
-    SwapMatches(u64, u64),
     OpenPicker(u64, u8),
     ClosePicker,
     PickTeam(u64, u8, u8),
@@ -222,7 +220,6 @@ pub struct Model {
     picker_match: u64 = 0
     picker_kind: u8 = 0
     // Transient single-match grab/move UI state: 999 = none selected
-    selected_match: u64 = 999
     // Viewer quick filters: 0 = すべて, 1..N = 対象インデックス+1
     viewer_round: u8 = 0
     viewer_team: u8 = 0
@@ -2109,23 +2106,6 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
         pad: ui.Insets.xy(if compact { 8.0 } else { 10.0 }, if compact { 6.0 } else { 7.0 })
         bg: .Some(c_bg_rail())
     })
-    let row_sel_mob = v.style(ui.Style {
-        pad: ui.Insets.xy(8.0, 6.0)
-        bg: .Some(ui.Color.from_rgb(0x1A1A20u32, 1.0))
-        border_w: 1.0, border: .Some(c_text_dim())
-    })
-    let row_sel_desk = v.style(ui.Style {
-        pad: ui.Insets.xy(10.0, 6.0)
-        bg: .Some(ui.Color.from_rgb(0x1A1A20u32, 1.0))
-        border_w: 1.0, border: .Some(c_text_dim())
-    })
-    let swap_banner_st = v.style(ui.Style {
-        radius: 6.0, corners: .Rounded
-        bg: .Some(ui.Color.from_rgb(0x1A1A20u32, 1.0))
-        border_w: 1.0, border: .Some(c_border_active())
-        pad: ui.Insets.xy(if compact { 8.0 } else { 10.0 }, 6.0)
-    })
-    let swap_banner_tx = v.style(ui.Style { font: ui.Font.sized(if compact { 11.5 } else { 12.0 }, ui.FACE_MEDIUM), color: .Some(c_text_main()) })
     let rcnt_st = v.style(ui.Style { font: ui.Font.sized(11.0, ui.FACE_MEDIUM), color: .Some(c_text_dim()) })
 
     let mc = active_match_count(s)
@@ -2134,8 +2114,6 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
     let lock_cnt = count_locked(s)
     let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "${total_rounds}R×${rooms}室・全${mc}試合" }
     let summary_st = if lock_cnt > 0 { lock_r } else { muted_r }
-    let sel_m = if s.selected_match < mc { s.selected_match } else { 999u64 }
-    let is_moving = sel_m < mc
 
     if compact {
         v.row("sched-bar", ui.Box { gap: 6.0, align: .Center }) { mut v =>
@@ -2144,16 +2122,7 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
             v.space()
             v.text_box("sched-sum", summary_txt, .Fixed { pt: 108.0 }, .Hug, summary_st)
         }
-        if is_moving {
-            let sr = match_round(s, sel_m)
-            let srm = match_room(s, sel_m)
-            v.row("move-banner", ui.Box { gap: 6.0, align: .Center, style: swap_banner_st }) { mut v =>
-                v.text_box("move-btx", "R${sr}-${srm} を移動中 — 移動先をタップ", .Fill, .Hug, swap_banner_tx)
-                fixed_btn_h(mut v, "move-bcx", "キャンセル", 78.0, 24.0, 11.0, .Secondary, false, .SelectMoveMatch(999))
-            }
-        } else {
-            v.text_box("sched-hint", "枠をタップして選択・「移動」で別のR・枠へ移動可", .Fill, .Hug, muted_st)
-        }
+        v.text_box("sched-hint", "枠をタップしてプルダウン選択・固定枠は自動生成で維持", .Fill, .Hug, muted_st)
 
         if total_rounds >= 1 {
             for r in 1..=total_rounds {
@@ -2196,11 +2165,10 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                             (c_ok_text(), c_ok_bg(), c_ok_border())
                         }
                         let is_lk = s.locked[m]
-                        let is_sel = is_moving && sel_m == m
-                        let rk_st = if is_lk || is_sel { slot_lock_st } else { header_st }
+                        let rk_st = if is_lk { slot_lock_st } else { header_st }
                         let lock_lbl = if is_lk { "固定中" } else { "固定" }
                         let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                        let row_st = if is_sel { row_sel_mob } else { match_row_style(mut v, true, true, hard_code, soft_code, is_lk) }
+                        let row_st = match_row_style(mut v, true, true, hard_code, soft_code, is_lk)
 
                         let row_pk = s.picker_open && s.picker_match == m && !is_lk
                         let af_open = row_pk && s.picker_kind == 0
@@ -2234,21 +2202,8 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                                 v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 44.0 }, .Hug, rk_st)
                                 status_pill(mut v, "mk${m}", mark, 48.0, 20.0, m_fg, m_bg, m_bd)
                                 v.space()
-                                if is_moving {
-                                    if is_sel {
-                                        fixed_btn_h(mut v, "mv${m}", "移動中 · キャンセル", 132.0, 26.0, 10.5, .Active, false, .SelectMoveMatch(999))
-                                    } else if is_lk {
-                                        fixed_btn_h(mut v, "lk${m}", "固定中", 68.0, 26.0, 11.0, .Active, true, .ToggleLock(m))
-                                    } else {
-                                        fixed_btn_h(mut v, "drop${m}", "ここへ", 88.0, 26.0, 11.5, .Primary, false, .SwapMatches(sel_m, m))
-                                    }
-                                } else {
-                                    if mc >= 2 {
-                                        fixed_btn_h(mut v, "mv${m}", "移動", 52.0, 26.0, 11.0, .Quiet, false, .SelectMoveMatch(m))
-                                    }
-                                    fixed_btn_h(mut v, "sw${m}", "反転", 52.0, 26.0, 11.0, .Quiet, is_lk, .SwapSides(m))
-                                    fixed_btn_h(mut v, "lk${m}", lock_lbl, 64.0, 26.0, 11.0, lock_tone, false, .ToggleLock(m))
-                                }
+                                fixed_btn_h(mut v, "sw${m}", "反転", 60.0, 26.0, 11.0, .Quiet, is_lk, .SwapSides(m))
+                                fixed_btn_h(mut v, "lk${m}", lock_lbl, 68.0, 26.0, 11.0, lock_tone, false, .ToggleLock(m))
                             }
                             v.row("mr2_${m}", ui.Box { gap: 4.0, align: .Center }) { mut v =>
                                 fixed_btn(mut v, "af${m}", af_lbl, 95.0, af_tone, is_lk, .OpenPicker(m, 0))
@@ -2295,18 +2250,7 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
         v.text_box("sched-sum", summary_txt, .Fixed { pt: 168.0 }, .Hug, summary_st)
     }
 
-    if is_moving {
-        let sr = match_round(s, sel_m)
-        let srm = match_room(s, sel_m)
-        let sa = team_nm(s, s.aff[sel_m].to_u64())
-        let sn = team_nm(s, s.neg[sel_m].to_u64())
-        v.row("move-banner", ui.Box { gap: 8.0, align: .Center, style: swap_banner_st }) { mut v =>
-            v.text_box("move-btx", "R${sr}-${srm}（${sa} vs ${sn}）を移動中 — 移動先の枠で「ここへ」をクリック", .Fill, .Hug, swap_banner_tx)
-            fixed_btn_h(mut v, "move-bcx", "キャンセル", 86.0, 24.0, 11.0, .Secondary, false, .SelectMoveMatch(999))
-        }
-    } else {
-        v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックして選択できます（「移動」で別のラウンド・枠へ移動可）", .Fill, .Hug, muted_st)
-    }
+    v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックしてプルダウンから選択できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
 
     if total_rounds >= 1 {
         let col_hdr_pad = v.style(ui.Style { pad: ui.Insets.xy(10.0, 5.0), bg: .Some(c_bg_surface()) })
@@ -2337,7 +2281,7 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                         v.text_box("h-neg", "Neg", .Fixed { pt: 120.0 }, .Hug, rcnt_st)
                         v.text_box("h-j", "ジャッジ", .Fixed { pt: 140.0 }, .Hug, rcnt_st)
                         v.text_box("h-chk", "判定", .Fixed { pt: 64.0 }, .Hug, chk_hdr_st)
-                        v.text_box("h-op", "操作", .Fixed { pt: 214.0 }, .Hug, rcnt_st)
+                        v.text_box("h-op", "操作", .Fixed { pt: 164.0 }, .Hug, rcnt_st)
                     }
                 }
                 for m in r_base..r_end {
@@ -2361,11 +2305,10 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                         (c_ok_text(), c_ok_bg(), c_ok_border())
                     }
                     let is_lk = s.locked[m]
-                    let is_sel = is_moving && sel_m == m
-                    let rk_st = if is_lk || is_sel { slot_lock_st } else { header_st }
+                    let rk_st = if is_lk { slot_lock_st } else { header_st }
                     let lock_lbl = if is_lk { "固定中" } else { "固定" }
                     let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                    let row_st = if is_sel { row_sel_desk } else { match_row_style(mut v, false, false, hard_code, soft_code, is_lk) }
+                    let row_st = match_row_style(mut v, false, false, hard_code, soft_code, is_lk)
                     let row_pk = s.picker_open && s.picker_match == m && !is_lk
 
                     v.row("mr${m}", ui.Box { gap: 8.0, style: row_st, align: .Center }) { mut v =>
@@ -2389,22 +2332,9 @@ fn draw_schedule(s: Model, compact: bool, cw: f32, mut v: ui.View<Msg>) {
                             status_pill(mut v, "mk${m}", mark, 56.0, 21.0, m_fg, m_bg, m_bd)
                             v.space()
                         }
-                        v.row("op${m}", ui.Box { w: .Fixed { pt: 214.0 }, gap: 6.0, align: .Center }) { mut v =>
-                            if is_moving {
-                                if is_sel {
-                                    fixed_btn(mut v, "mv${m}", "移動中 · キャンセル", 148.0, .Active, false, .SelectMoveMatch(999))
-                                } else if is_lk {
-                                    fixed_btn(mut v, "lk${m}", "固定中", 78.0, .Active, true, .ToggleLock(m))
-                                } else {
-                                    fixed_btn(mut v, "drop${m}", "ここへ", 104.0, .Primary, false, .SwapMatches(sel_m, m))
-                                }
-                            } else {
-                                if mc >= 2 {
-                                    fixed_btn(mut v, "mv${m}", "移動", 62.0, .Quiet, false, .SelectMoveMatch(m))
-                                }
-                                fixed_btn(mut v, "sw${m}", "反転", 62.0, .Quiet, is_lk, .SwapSides(m))
-                                fixed_btn(mut v, "lk${m}", lock_lbl, 76.0, lock_tone, false, .ToggleLock(m))
-                            }
+                        v.row("op${m}", ui.Box { w: .Fixed { pt: 164.0 }, gap: 6.0, align: .Center }) { mut v =>
+                            fixed_btn(mut v, "sw${m}", "反転", 72.0, .Quiet, is_lk, .SwapSides(m))
+                            fixed_btn(mut v, "lk${m}", lock_lbl, 82.0, lock_tone, false, .ToggleLock(m))
                         }
                     }
                     if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
@@ -3194,35 +3124,6 @@ fn rebuild_slots(mut s: Model) {
     optimize(mut s)
 }
 
-fn swap_matches(mut s: Model, m1: u64, m2: u64) {
-    let mc = active_match_count(s)
-    if m1 >= mc || m2 >= mc || m1 == m2 {
-        s.selected_match = 999
-        return ()
-    }
-    let ta = s.aff[m1]
-    s.aff[m1] = s.aff[m2]
-    s.aff[m2] = ta
-    let tn = s.neg[m1]
-    s.neg[m1] = s.neg[m2]
-    s.neg[m2] = tn
-    let tj1 = s.j1[m1]
-    s.j1[m1] = s.j1[m2]
-    s.j1[m2] = tj1
-    let tj2 = s.j2[m1]
-    s.j2[m1] = s.j2[m2]
-    s.j2[m2] = tj2
-    let tj3 = s.j3[m1]
-    s.j3[m1] = s.j3[m2]
-    s.j3[m2] = tj3
-    let tl = s.locked[m1]
-    s.locked[m1] = s.locked[m2]
-    s.locked[m2] = tl
-    s.selected_match = 999
-    s.picker_open = false
-    note_schedule_edit(mut s)
-}
-
 pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
         .SetTab(t) => {
@@ -3230,14 +3131,12 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.tab = if s.viewer_mode && next != 2 && next != 3 { 2 } else { next }
             s.picker_open = false
             s.master_menu = 0
-            s.selected_match = 999
         }
         .ToggleViewerMode => {
             if !s.viewer_locked {
                 s.viewer_mode = !s.viewer_mode
                 s.picker_open = false
                 s.master_menu = 0
-                s.selected_match = 999
                 if s.viewer_mode { s.tab = 2 }
             }
         }
@@ -3293,7 +3192,6 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         }
         .AutoGenerate => {
             s.picker_open = false
-            s.selected_match = 999
             optimize(mut s)
             note_schedule_edit(mut s)
         }
@@ -3333,21 +3231,8 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
                 note_schedule_edit(mut s)
             }
         }
-        .SelectMoveMatch(m) => {
-            let mc = active_match_count(s)
-            if m >= mc || s.selected_match == m {
-                s.selected_match = 999
-            } else {
-                s.selected_match = m
-                s.picker_open = false
-            }
-        }
-        .SwapMatches(m1, m2) => {
-            swap_matches(mut s, m1, m2)
-        }
         .OpenPicker(m, kind) => {
             if m < active_match_count(s) && !s.locked[m] {
-                s.selected_match = 999
                 if s.picker_open && s.picker_match == m && s.picker_kind == kind {
                     s.picker_open = false
                 } else {
@@ -3453,7 +3338,6 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             if n >= 1 && n <= 6 { s.max_rooms = n }
         }
         .RebuildSlots => {
-            s.selected_match = 999
             rebuild_slots(mut s)
             if !s.is_sample && s.match_count > 0 { s.has_generated = true }
         }
@@ -4044,7 +3928,6 @@ pub fn apply_viewer_mode(mut s: Model, enabled: bool) {
     s.viewer_mode = enabled
     s.picker_open = false
     s.master_menu = 0
-    s.selected_match = 999
     if enabled { s.tab = 2 }
 }
 
@@ -4056,7 +3939,6 @@ pub fn apply_viewer_locked(mut s: Model, locked: bool) {
         s.show_help = false
         s.picker_open = false
         s.master_menu = 0
-        s.selected_match = 999
     }
 }
 
