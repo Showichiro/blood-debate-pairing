@@ -673,7 +673,8 @@ function tabulaInstall(ui, send, cleanups) {
     renameIdx = idx
     rnName.value = list[idx].name || ''
     if (rnNote) rnNote.textContent = ''
-    if (rnDelete) rnDelete.disabled = kind === 'team' ? list.length <= 2 : list.length <= 1
+    const guardDelete = (Number(state.match_count) || 0) > 0
+    if (rnDelete) rnDelete.disabled = guardDelete && (kind === 'team' ? list.length <= 2 : list.length <= 1)
     renameModal.hidden = false
     rnName.focus()
   }
@@ -703,8 +704,9 @@ function tabulaInstall(ui, send, cleanups) {
     const key = renameKind === 'judge' ? 'judges' : 'teams'
     const list = (state[key] || []).slice()
     if (renameIdx < 0 || renameIdx >= list.length) return
-    if (renameKind === 'team' && list.length <= 2) return
-    if (renameKind === 'judge' && list.length <= 1) return
+    const guardDelete = (Number(state.match_count) || 0) > 0
+    if (guardDelete && renameKind === 'team' && list.length <= 2) return
+    if (guardDelete && renameKind === 'judge' && list.length <= 1) return
     const removed = String(list[renameIdx].name || '')
     list.splice(renameIdx, 1)
     const teams = renameKind === 'team' ? list : state.teams

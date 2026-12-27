@@ -1,7 +1,7 @@
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=283e8bd623'
-import { load, renderer } from './render.js?v=283e8bd623'
+import { openWindow } from './window.js?v=afc53a3621'
+import { load, renderer } from './render.js?v=afc53a3621'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -858,7 +858,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=283e8bd623').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=afc53a3621').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}
@@ -1783,7 +1783,8 @@ function tabulaInstall(ui, send, cleanups) {
     renameIdx = idx
     rnName.value = list[idx].name || ''
     if (rnNote) rnNote.textContent = ''
-    if (rnDelete) rnDelete.disabled = kind === 'team' ? list.length <= 2 : list.length <= 1
+    const guardDelete = (Number(state.match_count) || 0) > 0
+    if (rnDelete) rnDelete.disabled = guardDelete && (kind === 'team' ? list.length <= 2 : list.length <= 1)
     renameModal.hidden = false
     rnName.focus()
   }
@@ -1813,8 +1814,9 @@ function tabulaInstall(ui, send, cleanups) {
     const key = renameKind === 'judge' ? 'judges' : 'teams'
     const list = (state[key] || []).slice()
     if (renameIdx < 0 || renameIdx >= list.length) return
-    if (renameKind === 'team' && list.length <= 2) return
-    if (renameKind === 'judge' && list.length <= 1) return
+    const guardDelete = (Number(state.match_count) || 0) > 0
+    if (guardDelete && renameKind === 'team' && list.length <= 2) return
+    if (guardDelete && renameKind === 'judge' && list.length <= 1) return
     const removed = String(list[renameIdx].name || '')
     list.splice(renameIdx, 1)
     const teams = renameKind === 'team' ? list : state.teams
