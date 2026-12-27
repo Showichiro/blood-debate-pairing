@@ -22,14 +22,15 @@ function loadDataUri(file) {
 
 const imgs = {
   s01: loadDataUri('01_start_modal.png'),
-  s02: loadDataUri('02_master_aff.png'),
-  s03: loadDataUri('03_schedule_before.png'),
   s04: loadDataUri('04_schedule_after.png'),
-  s05: loadDataUri('05_schedule_locked.png'),
-  s06: loadDataUri('06_settings_history.png'),
   s07: loadDataUri('07_share_sheet.png'),
   s08: loadDataUri('08_viewer_locked.png'),
 };
+
+const STAGE_W = 960;
+const STAGE_H = 1180;
+const IMG_H = STAGE_W * (844 / 390); // 2077.54px (~2.4615x zoom!)
+const SCALE_FROM_390 = STAGE_W / 390;
 
 const html = `<!doctype html>
 <html lang="ja">
@@ -53,18 +54,16 @@ const html = `<!doctype html>
     overflow: hidden;
     background: #09090B;
   }
-  /* Subtle top ambient monochrome glow */
   #ambient {
     position: absolute;
     inset: 0;
-    background: radial-gradient(ellipse 900px 640px at 50% 8%, rgba(255,255,255,0.055), rgba(255,255,255,0) 70%);
+    background: radial-gradient(ellipse 980px 680px at 50% 6%, rgba(255,255,255,0.06), rgba(255,255,255,0) 70%);
     pointer-events: none;
   }
-  /* Emerald ambient pulse on 自動生成 snap */
   #emerald-glow {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle 680px at 50% 56%, rgba(52,211,153,0.18), rgba(16,185,129,0.06) 42%, rgba(0,0,0,0) 72%);
+    background: radial-gradient(ellipse 940px 860px at 50% 52%, rgba(52,211,153,0.26), rgba(16,185,129,0.09) 46%, rgba(0,0,0,0) 76%);
     opacity: 0;
     pointer-events: none;
   }
@@ -83,26 +82,27 @@ const html = `<!doctype html>
   #opening .kicker {
     font-size: 26px;
     font-weight: 600;
-    letter-spacing: 0.42em;
+    letter-spacing: 0.44em;
     color: #71717A;
-    margin-bottom: 34px;
-    padding-left: 0.42em;
+    margin-bottom: 36px;
+    padding-left: 0.44em;
   }
   #opening .hook-line {
-    font-size: 74px;
+    font-size: 76px;
     font-weight: 700;
     line-height: 1.32;
     letter-spacing: -0.02em;
     color: #F4F4F5;
   }
-  /* Safe-zone headline above phone (y = 140..280px) */
+  /* Safe-zone headline above macro UI stage */
   #headline-wrap {
     position: absolute;
-    left: 60px;
-    right: 60px;
-    top: 164px;
-    height: 120px;
+    left: 48px;
+    right: 48px;
+    top: 152px;
+    height: 196px;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
     text-align: center;
@@ -110,55 +110,168 @@ const html = `<!doctype html>
     pointer-events: none;
   }
   #headline {
-    font-size: 56px;
+    font-size: 58px;
     font-weight: 700;
+    line-height: 1.24;
     letter-spacing: -0.02em;
     color: #F4F4F5;
     text-shadow: 0 2px 24px rgba(0,0,0,0.45);
+    white-space: pre-line;
   }
-  /* Phone mockup */
-  #phone-wrap {
+  /* Wide, crisp Macro UI Stage (960 x 1180) */
+  #macro-wrap {
     position: absolute;
-    left: 50%;
-    top: 334px;
-    width: 676px;
-    height: 1463px;
-    margin-left: -338px;
+    left: 60px;
+    top: 380px;
+    width: ${STAGE_W}px;
+    height: ${STAGE_H}px;
     transform-origin: center center;
     opacity: 0;
     will-change: transform, opacity;
   }
-  #phone-frame {
+  #macro-card {
     position: relative;
-    width: 676px;
-    height: 1463px;
-    border-radius: 50px;
-    background: #0E0E10;
-    border: 2px solid #2A2A32;
+    width: ${STAGE_W}px;
+    height: ${STAGE_H}px;
+    border-radius: 36px;
+    background: #111114;
+    border: 2px solid #27272A;
     box-shadow:
-      0 0 0 1px rgba(255,255,255,0.04) inset,
-      0 32px 96px rgba(0,0,0,0.75),
-      0 0 120px rgba(255,255,255,0.025);
+      0 0 0 1px rgba(255,255,255,0.05) inset,
+      0 40px 110px rgba(0,0,0,0.78),
+      0 0 90px rgba(255,255,255,0.03);
     overflow: hidden;
   }
-  #phone-screen {
+  .shot-layer {
     position: absolute;
     inset: 0;
-    border-radius: 48px;
+    opacity: 0;
     overflow: hidden;
-    background: #0E0E10;
+    will-change: opacity, transform;
   }
-  .screen-img {
+  .shot-img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: ${STAGE_W}px;
+    height: ${IMG_H.toFixed(2)}px;
+    display: block;
+    transform-origin: top center;
+    will-change: transform;
+  }
+  /* Cut 2A: Tacit Knowledge Checklist inside the 960x1180 stage */
+  #tacit-layer {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top center;
+    background: #111114;
+    padding: 64px 52px 54px 52px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 24px;
     opacity: 0;
     will-change: opacity, transform;
   }
-  /* Crisp subtle white flash inside screen on 自動生成 snap */
+  .tacit-header {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 22px;
+    letter-spacing: 0.16em;
+    color: #71717A;
+    margin-bottom: 6px;
+    padding-left: 4px;
+  }
+  .rule-row {
+    height: 132px;
+    background: #18181B;
+    border: 1px solid #27272A;
+    border-radius: 22px;
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    opacity: 0;
+    transform: translateY(28px);
+    will-change: opacity, transform;
+  }
+  .rule-num {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 28px;
+    font-weight: 600;
+    color: #71717A;
+    flex: 0 0 46px;
+  }
+  .rule-text {
+    font-size: 38px;
+    font-weight: 600;
+    color: #F4F4F5;
+    letter-spacing: -0.015em;
+    flex: 1 1 auto;
+  }
+  .rule-check {
+    width: 52px;
+    height: 52px;
+    border-radius: 999px;
+    background: rgba(52,211,153,0.14);
+    border: 1.5px solid rgba(52,211,153,0.42);
+    color: #34D399;
+    font-size: 28px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 52px;
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  #tacit-cta-wrap {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  .tacit-cue {
+    font-size: 29px;
+    font-weight: 600;
+    color: #A1A1AA;
+    letter-spacing: 0.02em;
+  }
+  #tacit-gen-btn {
+    position: relative;
+    background: #F4F4F5;
+    color: #09090B;
+    font-size: 36px;
+    font-weight: 700;
+    padding: 22px 72px;
+    border-radius: 18px;
+    box-shadow: 0 12px 42px rgba(255,255,255,0.14);
+    overflow: visible;
+  }
+  #tacit-ripple {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 190px;
+    height: 190px;
+    margin-left: -95px;
+    margin-top: -95px;
+    border-radius: 999px;
+    border: 5px solid rgba(255,255,255,0.95);
+    background: rgba(255,255,255,0.22);
+    box-shadow: 0 0 42px rgba(255,255,255,0.55);
+    opacity: 0;
+    transform: scale(0.2);
+    pointer-events: none;
+  }
+  #card-bottom-fade {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 86px;
+    background: linear-gradient(to top, rgba(14,14,16,0.90) 0%, rgba(14,14,16,0) 100%);
+    pointer-events: none;
+  }
   #snap-flash {
     position: absolute;
     inset: 0;
@@ -166,36 +279,11 @@ const html = `<!doctype html>
     opacity: 0;
     pointer-events: none;
   }
-  /* Animated white tap ripple ring over 自動生成 button (~x=18%, y=21.6%) */
-  #tap-ripple {
+  #card-sheen {
     position: absolute;
-    left: 18%;
-    top: 21.6%;
-    width: 140px;
-    height: 140px;
-    margin-left: -70px;
-    margin-top: -70px;
-    border-radius: 999px;
-    border: 4px solid rgba(255,255,255,0.95);
-    background: rgba(255,255,255,0.22);
-    box-shadow: 0 0 32px rgba(255,255,255,0.45);
-    opacity: 0;
-    transform: scale(0.2);
-    pointer-events: none;
-  }
-  #tap-dot {
-    position: absolute;
-    left: 18%;
-    top: 21.6%;
-    width: 28px;
-    height: 28px;
-    margin-left: -14px;
-    margin-top: -14px;
-    border-radius: 999px;
-    background: #FFFFFF;
-    box-shadow: 0 0 18px rgba(255,255,255,0.8);
-    opacity: 0;
-    transform: scale(0.4);
+    inset: 0;
+    border-radius: 34px;
+    border: 1px solid rgba(255,255,255,0.07);
     pointer-events: none;
   }
   /* End card */
@@ -211,48 +299,32 @@ const html = `<!doctype html>
     pointer-events: none;
   }
   #endcard .brand {
-    font-size: 108px;
+    font-size: 112px;
     font-weight: 700;
     letter-spacing: -0.03em;
     color: #F4F4F5;
     line-height: 1.05;
   }
   #endcard .sub {
-    font-size: 36px;
+    font-size: 38px;
     font-weight: 500;
     color: #A1A1AA;
     margin-top: 18px;
     letter-spacing: 0.04em;
   }
   #endcard .tagline {
-    font-size: 40px;
+    font-size: 42px;
     font-weight: 600;
     color: #E4E4E7;
-    margin-top: 54px;
+    margin-top: 56px;
     letter-spacing: -0.01em;
   }
   #endcard .url {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-    font-size: 26px;
+    font-size: 27px;
     color: #71717A;
-    margin-top: 38px;
+    margin-top: 40px;
     letter-spacing: 0.02em;
-  }
-  /* Hairline top sheen on phone frame */
-  #phone-sheen {
-    position: absolute;
-    inset: 0;
-    border-radius: 48px;
-    border: 1px solid rgba(255,255,255,0.07);
-    pointer-events: none;
-  }
-  /* Subtle bottom vignette so screen feels anchored */
-  #bottom-fade {
-    position: absolute;
-    left: 0; right: 0; bottom: 0;
-    height: 160px;
-    background: linear-gradient(to top, #09090B 0%, rgba(9,9,11,0) 100%);
-    pointer-events: none;
   }
 </style>
 </head>
@@ -271,22 +343,30 @@ const html = `<!doctype html>
     <div id="headline"></div>
   </div>
 
-  <div id="phone-wrap">
-    <div id="phone-frame">
-      <div id="phone-screen">
-        <img class="screen-img" id="s01" src="${imgs.s01}">
-        <img class="screen-img" id="s02" src="${imgs.s02}">
-        <img class="screen-img" id="s03" src="${imgs.s03}">
-        <img class="screen-img" id="s04" src="${imgs.s04}">
-        <img class="screen-img" id="s05" src="${imgs.s05}">
-        <img class="screen-img" id="s06" src="${imgs.s06}">
-        <img class="screen-img" id="s07" src="${imgs.s07}">
-        <img class="screen-img" id="s08" src="${imgs.s08}">
-        <div id="snap-flash"></div>
-        <div id="tap-ripple"></div>
-        <div id="tap-dot"></div>
+  <div id="macro-wrap">
+    <div id="macro-card">
+      <div class="shot-layer" id="l01"><img class="shot-img" id="i01" src="${imgs.s01}"></div>
+
+      <!-- Cut 2A: Tacit Knowledge Checklist -->
+      <div id="tacit-layer">
+        <div class="tacit-header">TABULA PAIRING ENGINE</div>
+        <div class="rule-row" id="rr1"><span class="rule-num">01</span><span class="rule-text">同じチーム同士の再戦を回避</span><span class="rule-check" id="rc1">✓</span></div>
+        <div class="rule-row" id="rr2"><span class="rule-num">02</span><span class="rule-text">同サークル（同門）対決を回避</span><span class="rule-check" id="rc2">✓</span></div>
+        <div class="rule-row" id="rr3"><span class="rule-num">03</span><span class="rule-text">Aff / Neg の回数を均等に配分</span><span class="rule-check" id="rc3">✓</span></div>
+        <div class="rule-row" id="rr4"><span class="rule-num">04</span><span class="rule-text">ジャッジのNG・参加R・連戦を配慮</span><span class="rule-check" id="rc4">✓</span></div>
+        <div class="rule-row" id="rr5"><span class="rule-num">05</span><span class="rule-text">過去の練習試合履歴も自動で加味</span><span class="rule-check" id="rc5">✓</span></div>
+        <div id="tacit-cta-wrap">
+          <div class="tacit-cue">↓ すべて Tabula の「自動生成」に内蔵</div>
+          <div id="tacit-gen-btn">自動生成<div id="tacit-ripple"></div></div>
+        </div>
       </div>
-      <div id="phone-sheen"></div>
+
+      <div class="shot-layer" id="l04"><img class="shot-img" id="i04" src="${imgs.s04}"></div>
+      <div class="shot-layer" id="l07"><img class="shot-img" id="i07" src="${imgs.s07}"></div>
+      <div class="shot-layer" id="l08"><img class="shot-img" id="i08" src="${imgs.s08}"></div>
+      <div id="card-bottom-fade"></div>
+      <div id="snap-flash"></div>
+      <div id="card-sheen"></div>
     </div>
   </div>
 
@@ -296,38 +376,46 @@ const html = `<!doctype html>
     <div class="tagline">作成から配布まで、ワンストップで。</div>
     <div class="url">showichiro.github.io/blood-debate-pairing</div>
   </div>
-
-  <div id="bottom-fade"></div>
 </div>
 <script>
+const SCALE = ${SCALE_FROM_390.toFixed(6)};
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x), 3);
 const easeOutQuart = (x) => 1 - Math.pow(1 - clamp(x), 4);
+const easeOutBack = (x) => {
+  const t = clamp(x);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+};
 const easeInOutCubic = (x) => {
   const t = clamp(x);
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 };
 const el = (id) => document.getElementById(id);
-const imgIds = ['s01','s02','s03','s04','s05','s06','s07','s08'];
+const layers = ['01', '04', '07', '08'];
 
-function setHeadline(text, opacity, y = 0) {
+function setHeadline(text, opacity, y = 0, sizePx = 58) {
   const w = el('headline-wrap');
   const h = el('headline');
   if (h.textContent !== text) h.textContent = text;
+  h.style.fontSize = sizePx + 'px';
   w.style.opacity = opacity.toFixed(4);
   w.style.transform = 'translateY(' + y.toFixed(2) + 'px)';
 }
 
-function setOnly(activeMap) {
-  for (const id of imgIds) {
-    const info = activeMap[id];
-    const node = el(id);
+function setShots(map) {
+  for (const k of layers) {
+    const L = el('l' + k);
+    const I = el('i' + k);
+    const info = map[k];
     if (!info) {
-      node.style.opacity = '0';
-      node.style.transform = 'translateX(0px)';
+      L.style.opacity = '0';
+      L.style.transform = 'translateX(0px)';
     } else {
-      node.style.opacity = (info.o ?? 1).toFixed(4);
-      node.style.transform = info.t || 'translateX(0px)';
+      L.style.opacity = (info.o ?? 1).toFixed(4);
+      L.style.transform = 'translateX(' + (info.lx ?? 0).toFixed(2) + 'px)';
+      I.style.transform = 'translateY(' + (info.y ?? 0).toFixed(2) + 'px) scale(' + (info.s ?? 1).toFixed(4) + ')';
     }
   }
 }
@@ -335,125 +423,144 @@ function setOnly(activeMap) {
 window.renderFrame = function(frame) {
   const t = frame / ${FPS};
 
-  // Reset transient overlays
   el('emerald-glow').style.opacity = '0';
   el('snap-flash').style.opacity = '0';
-  el('tap-ripple').style.opacity = '0';
-  el('tap-dot').style.opacity = '0';
+  el('tacit-layer').style.opacity = '0';
+  el('tacit-ripple').style.opacity = '0';
+  el('card-bottom-fade').style.opacity = '1';
+  el('macro-card').style.borderColor = '#27272A';
   el('opening').style.opacity = '0';
   el('endcard').style.opacity = '0';
 
-  // 1. Opening Hook (0:00 - 0:04)
-  if (t < 4.0) {
-    const fadeOut = 1 - easeInOutCubic((t - 3.35) / 0.55);
-    const in1 = easeOutCubic((t - 0.15) / 0.7);
-    const in2 = easeOutCubic((t - 0.65) / 0.75);
+  // 1. Opening Hook (0:00 - 0:03.5)
+  if (t < 3.5) {
+    const fadeOut = 1 - easeInOutCubic((t - 2.95) / 0.5);
+    const in1 = easeOutCubic((t - 0.12) / 0.65);
+    const in2 = easeOutCubic((t - 0.55) / 0.70);
     el('opening').style.opacity = fadeOut.toFixed(4);
-    el('opening').style.transform = 'translateY(' + ((1 - fadeOut) * -24).toFixed(2) + 'px)';
+    el('opening').style.transform = 'translateY(' + ((1 - fadeOut) * -28).toFixed(2) + 'px)';
     el('hook1').style.opacity = in1.toFixed(4);
     el('hook1').style.transform = 'translateY(' + ((1 - in1) * 32).toFixed(2) + 'px)';
     el('hook2').style.opacity = in2.toFixed(4);
     el('hook2').style.transform = 'translateY(' + ((1 - in2) * 32).toFixed(2) + 'px)';
-    el('phone-wrap').style.opacity = '0';
+    el('macro-wrap').style.opacity = '0';
     setHeadline('', 0, 0);
-    setOnly({});
+    setShots({});
     return;
   }
 
-  // 6. End Card (0:26 - 0:30)
-  if (t >= 26.0) {
-    const pOut = clamp((t - 26.0) / 0.65);
+  // 5. End Card (0:25.5 - 0:30.0)
+  if (t >= 25.5) {
+    const pOut = clamp((t - 25.5) / 0.6);
     const pFade = 1 - easeInOutCubic(pOut);
-    el('phone-wrap').style.opacity = pFade.toFixed(4);
-    el('phone-wrap').style.transform = 'translateY(' + (pOut * 64).toFixed(2) + 'px) scale(' + (1.02 - pOut * 0.08).toFixed(4) + ')';
-    setHeadline('', 1 - easeOutCubic((t - 26.0) / 0.4), (t - 26.0) * -20);
+    el('macro-wrap').style.opacity = pFade.toFixed(4);
+    el('macro-wrap').style.transform = 'translateY(' + (pOut * 60).toFixed(2) + 'px) scale(' + (1.0 - pOut * 0.06).toFixed(4) + ')';
+    setHeadline('そのまま、全員へ配布。', 1 - easeOutCubic((t - 25.5) / 0.35), (t - 25.5) * -20, 58);
 
-    const eIn = easeOutCubic((t - 26.35) / 0.85);
-    const eDrift = 1 + 0.02 * clamp((t - 26.35) / 3.65);
+    const eIn = easeOutCubic((t - 25.85) / 0.85);
+    const eDrift = 1 + 0.02 * clamp((t - 25.85) / 4.15);
     el('endcard').style.opacity = eIn.toFixed(4);
-    el('endcard').style.transform = 'translateY(' + ((1 - eIn) * 28).toFixed(2) + 'px) scale(' + eDrift.toFixed(4) + ')';
-    setOnly({ s08: { o: 1 } });
+    el('endcard').style.transform = 'translateY(' + ((1 - eIn) * 26).toFixed(2) + 'px) scale(' + eDrift.toFixed(4) + ')';
+    setShots({ '08': { o: 1, y: -40 } });
     return;
   }
 
-  // Phone entrance spring at 4.0s and gentle continuous scale drift across 4..26s
-  const enter = easeOutQuart((t - 4.0) / 0.85);
-  const drift = 1.0 + 0.03 * ((t - 4.0) / 22.0);
-  const phoneY = (1 - enter) * 140;
-  el('phone-wrap').style.opacity = clamp((t - 4.0) / 0.45).toFixed(4);
-  el('phone-wrap').style.transform = 'translateY(' + phoneY.toFixed(2) + 'px) scale(' + (0.94 + 0.06 * enter * drift).toFixed(4) + ')';
+  // Macro card entrance at 3.5s
+  const enter = easeOutQuart((t - 3.5) / 0.75);
+  el('macro-wrap').style.opacity = clamp((t - 3.5) / 0.4).toFixed(4);
+  el('macro-wrap').style.transform = 'translateY(' + ((1 - enter) * 110).toFixed(2) + 'px) scale(' + (0.95 + 0.05 * enter).toFixed(4) + ')';
 
-  // 2. Cut 1: Setup (0:04 - 0:09)
-  if (t < 9.0) {
-    const hIn = easeOutCubic((t - 4.1) / 0.55);
-    const hOut = 1 - easeInOutCubic((t - 8.65) / 0.35);
-    setHeadline('メンバーを入れて、', hIn * hOut, (1 - hIn) * 18);
-    const xf = easeInOutCubic((t - 6.4) / 0.45);
-    setOnly({
-      s01: { o: 1 - xf },
-      s02: { o: xf },
+  // 2. Cut 1: Quick Member Entry (0:03.5 - 0:09.5, 6.0s)
+  if (t < 9.5) {
+    const p = (t - 3.5) / 6.0;
+    const hIn = easeOutCubic((t - 3.6) / 0.5);
+    const hOut = 1 - easeInOutCubic((t - 9.15) / 0.35);
+    setHeadline('メンバーを入れて、', hIn * hOut, (1 - hIn) * 18, 58);
+    setShots({
+      '01': { o: 1, y: -24 * easeInOutCubic(p), s: 1.0 + 0.03 * p },
     });
     return;
   }
 
-  // 3. Cut 2: Algorithmic Magic (0:09 - 0:16)
-  if (t < 16.0) {
-    const hIn = easeOutCubic((t - 9.05) / 0.5);
-    const hOut = 1 - easeInOutCubic((t - 15.65) / 0.35);
-    setHeadline('運営のノウハウで、一瞬で組む。', hIn * hOut, (1 - hIn) * 18);
+  // 3. Cut 2: Tacit Knowledge Checklist (0:09.5 - 0:14.2) -> Product Macro Reveal (0:14.2 - 0:18.5)
+  if (t < 18.5) {
+    const hIn = easeOutCubic((t - 9.55) / 0.45);
+    const hOut = 1 - easeInOutCubic((t - 18.15) / 0.35);
+    setHeadline('運営の暗黙知を、\\nアルゴリズムに。', hIn * hOut, (1 - hIn) * 18, 66);
 
-    // Animated tap ripple over 自動生成 button (11.2 - 11.8s)
-    if (t >= 11.15 && t <= 11.9) {
-      const rp = clamp((t - 11.15) / 0.65);
-      el('tap-ripple').style.opacity = ((1 - rp) * 0.95).toFixed(4);
-      el('tap-ripple').style.transform = 'scale(' + (0.25 + easeOutCubic(rp) * 1.15).toFixed(4) + ')';
-      const dp = t < 11.45 ? easeOutCubic((t - 11.15) / 0.2) : 1 - easeOutCubic((t - 11.45) / 0.25);
-      el('tap-dot').style.opacity = (dp * 0.95).toFixed(4);
-      el('tap-dot').style.transform = 'scale(' + (0.7 + dp * 0.35).toFixed(4) + ')';
+    if (t < 14.35) {
+      el('card-bottom-fade').style.opacity = '0';
+      const inL = easeOutCubic((t - 9.5) / 0.35);
+      const outL = t >= 14.0 ? 1 - easeInOutCubic((t - 14.0) / 0.32) : 1;
+      const compScale = t >= 14.0 ? 1 - 0.05 * easeInOutCubic((t - 14.0) / 0.32) : 1;
+      el('tacit-layer').style.opacity = (inL * outL).toFixed(4);
+      el('tacit-layer').style.transform = 'scale(' + compScale.toFixed(4) + ')';
+
+      // Sequential rule rows every 0.55s starting at 9.75s
+      for (let i = 1; i <= 5; i++) {
+        const st = 9.75 + (i - 1) * 0.55;
+        const rp = easeOutCubic((t - st) / 0.40);
+        const row = el('rr' + i);
+        row.style.opacity = rp.toFixed(4);
+        row.style.transform = 'translateY(' + ((1 - rp) * 28).toFixed(2) + 'px)';
+
+        const cp = clamp((t - (st + 0.16)) / 0.28);
+        const chk = el('rc' + i);
+        chk.style.opacity = cp.toFixed(4);
+        chk.style.transform = 'scale(' + (0.4 + 0.6 * easeOutBack(cp)).toFixed(4) + ')';
+      }
+
+      // Bottom cue & 自動生成 pill button at 13.15s - 14.2s
+      const ctaP = easeOutCubic((t - 13.15) / 0.35);
+      const cta = el('tacit-cta-wrap');
+      cta.style.opacity = ctaP.toFixed(4);
+      cta.style.transform = 'translateY(' + ((1 - ctaP) * 20).toFixed(2) + 'px)';
+
+      // Press scale + white tap ripple on 自動生成 button at 13.8s - 14.25s
+      const btn = el('tacit-gen-btn');
+      if (t >= 13.78 && t <= 14.28) {
+        const dp = clamp((t - 13.78) / 0.46);
+        const pressScale = dp < 0.35 ? 1 - 0.06 * (dp / 0.35) : 0.94 + 0.06 * ((dp - 0.35) / 0.65);
+        btn.style.transform = 'scale(' + pressScale.toFixed(4) + ')';
+        const rip = el('tacit-ripple');
+        rip.style.opacity = ((1 - dp) * 0.95).toFixed(4);
+        rip.style.transform = 'scale(' + (0.25 + easeOutCubic(dp) * 1.15).toFixed(4) + ')';
+      } else {
+        btn.style.transform = 'scale(1)';
+      }
     }
 
-    // Crisp snap from 03_schedule_before to 04_schedule_after at 11.6s + emerald glow pulse
-    if (t < 11.6) {
-      setOnly({ s03: { o: 1 } });
-    } else {
-      const snapP = easeOutCubic((t - 11.6) / 0.16);
-      setOnly({
-        s03: { o: 1 - snapP },
-        s04: { o: snapP },
+    if (t >= 14.15) {
+      const snapP = easeOutCubic((t - 14.15) / 0.18);
+      const pAfter = clamp((t - 14.2) / 4.3);
+      setShots({
+        '04': { o: snapP, y: -42 * easeInOutCubic(pAfter), s: 1.0 + 0.03 * pAfter },
       });
-      const flash = Math.max(0, 1 - (t - 11.6) / 0.22);
-      el('snap-flash').style.opacity = (flash * 0.28).toFixed(4);
-      const glowIn = easeOutCubic((t - 11.6) / 0.25);
-      const glowOut = 1 - easeInOutCubic((t - 12.1) / 2.2);
-      el('emerald-glow').style.opacity = (glowIn * glowOut * 0.95).toFixed(4);
+      const flash = Math.max(0, 1 - (t - 14.15) / 0.22);
+      el('snap-flash').style.opacity = (flash * 0.24).toFixed(4);
+      const glowIn = easeOutCubic((t - 14.15) / 0.25);
+      const glowOut = 1 - easeInOutCubic((t - 14.8) / 2.6);
+      const glow = glowIn * glowOut;
+      el('emerald-glow').style.opacity = (glow * 0.96).toFixed(4);
+      if (glow > 0.05) {
+        el('macro-card').style.borderColor = 'rgba(52, 211, 153, ' + (0.28 + 0.26 * glow).toFixed(3) + ')';
+      }
+    } else {
+      setShots({});
     }
     return;
   }
 
-  // 4. Cut 3: Event-day Lock & Practice History (0:16 - 0:21)
-  if (t < 21.0) {
-    const hIn = easeOutCubic((t - 16.05) / 0.5);
-    const hOut = 1 - easeInOutCubic((t - 20.65) / 0.35);
-    setHeadline('当日の変更も、前回の履歴も。', hIn * hOut, (1 - hIn) * 18);
-    const xf = easeInOutCubic((t - 18.25) / 0.45);
-    setOnly({
-      s05: { o: 1 - xf },
-      s06: { o: xf },
-    });
-    return;
-  }
-
-  // 5. Cut 4: One-stop Share to Locked Viewer (0:21 - 0:26)
+  // 4. Cut 3: One-Stop Share to Locked Viewer (0:18.5 - 0:25.5, 7.0s)
   {
-    const hIn = easeOutCubic((t - 21.05) / 0.5);
-    const hOut = 1 - easeInOutCubic((t - 25.65) / 0.35);
-    setHeadline('そのまま、全員へ配布。', hIn * hOut, (1 - hIn) * 18);
-    const xf = easeInOutCubic((t - 23.15) / 0.5);
-    const slideOut = -xf * 42;
-    const slideIn = (1 - xf) * 42;
-    setOnly({
-      s07: { o: 1 - xf, t: 'translateX(' + slideOut.toFixed(2) + 'px)' },
-      s08: { o: xf, t: 'translateX(' + slideIn.toFixed(2) + 'px)' },
+    const hIn = easeOutCubic((t - 18.55) / 0.45);
+    setHeadline('そのまま、全員へ配布。', hIn, (1 - hIn) * 18, 58);
+    const shareY = -180 * SCALE - 18 * clamp((t - 18.5) / 2.7);
+    const viewY = -40 * easeInOutCubic((t - 21.5) / 3.8);
+    const xf = easeInOutCubic((t - 21.0) / 0.48);
+    setShots({
+      '07': { o: 1 - xf, y: shareY, lx: -xf * 48 },
+      '08': { o: xf, y: viewY, lx: (1 - xf) * 48 },
     });
   }
 };
@@ -462,7 +569,7 @@ window.renderFrame(0);
 </body>
 </html>`;
 
-const htmlFile = path.join(__dirname, '_render_stage.html');
+const htmlFile = path.join(__dirname, '_render_stage_v2.html');
 fs.writeFileSync(htmlFile, html, 'utf8');
 
 console.log('Launching ffmpeg:', ffmpegPath);
@@ -526,4 +633,4 @@ if (code !== 0) {
   throw new Error('ffmpeg exited with code ' + code);
 }
 const st = fs.statSync(outMp4);
-console.log(`DONE: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);
+console.log(`DONE v2: ${outMp4} (${(st.size / (1024 * 1024)).toFixed(2)} MB)`);

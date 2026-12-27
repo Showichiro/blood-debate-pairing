@@ -13,14 +13,13 @@ const channels = 2;
 const left = new Float32Array(numSamples);
 const right = new Float32Array(numSamples);
 
-// Warm minimalist ambient chord progression (Hz) — Linear/Apple monochrome mood
+// Warm minimalist ambient chord progression synced to v2 timeline (3.5, 9.5, 18.5, 25.5)
 const chords = [
-  { start: 0.0,  end: 4.5,  freqs: [130.81, 196.00, 246.94, 293.66] }, // Cmaj9
-  { start: 4.0,  end: 9.5,  freqs: [110.00, 164.81, 220.00, 261.63] }, // Am7
-  { start: 9.0,  end: 16.5, freqs: [146.83, 220.00, 261.63, 329.63] }, // Dm9
-  { start: 16.0, end: 21.5, freqs: [130.81, 196.00, 246.94, 329.63] }, // Cmaj7
-  { start: 21.0, end: 26.5, freqs: [164.81, 246.94, 293.66, 392.00] }, // Em7
-  { start: 25.5, end: 30.0, freqs: [130.81, 196.00, 261.63, 329.63] }, // Cmaj
+  { start: 0.0,  end: 4.0,  freqs: [130.81, 196.00, 246.94, 293.66] }, // Cmaj9
+  { start: 3.5,  end: 10.0, freqs: [110.00, 164.81, 220.00, 261.63] }, // Am7
+  { start: 9.5,  end: 19.0, freqs: [146.83, 220.00, 261.63, 329.63] }, // Dm9
+  { start: 18.5, end: 26.0, freqs: [164.81, 246.94, 293.66, 392.00] }, // Em7
+  { start: 25.2, end: 30.0, freqs: [130.81, 196.00, 261.63, 329.63] }, // Cmaj
 ];
 
 function smoothstep(a, b, x) {
@@ -28,20 +27,18 @@ function smoothstep(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-// Render warm ambient pad
 for (const chord of chords) {
   const i0 = Math.max(0, Math.floor(chord.start * sampleRate));
   const i1 = Math.min(numSamples, Math.floor(chord.end * sampleRate));
   for (let i = i0; i < i1; i++) {
     const t = i / sampleRate;
-    const envIn = smoothstep(chord.start, chord.start + 1.2, t);
-    const envOut = 1 - smoothstep(chord.end - 1.4, chord.end, t);
+    const envIn = smoothstep(chord.start, chord.start + 1.1, t);
+    const envOut = 1 - smoothstep(chord.end - 1.3, chord.end, t);
     const env = envIn * envOut;
     let sL = 0;
     let sR = 0;
     for (let k = 0; k < chord.freqs.length; k++) {
       const f = chord.freqs[k];
-      // Slight gentle stereo detune for silky width
       const detuneL = 1 - 0.0012 * (k + 1);
       const detuneR = 1 + 0.0012 * (k + 1);
       const oscL = Math.sin(2 * Math.PI * f * detuneL * t) * 0.8 + Math.sin(2 * Math.PI * f * 2 * detuneL * t) * 0.14;
@@ -50,13 +47,12 @@ for (const chord of chords) {
       sL += oscL * (0.7 + 0.3 * (1 - pan));
       sR += oscR * (0.7 + 0.3 * pan);
     }
-    const gain = 0.032 * env; // ~-16dB calm ambient bed
+    const gain = 0.032 * env;
     left[i] += sL * gain;
     right[i] += sR * gain;
   }
 }
 
-// Helper: add subtle soft pulse / chime
 function addPulse(timeSec, freq, amp, decay) {
   const start = Math.floor(timeSec * sampleRate);
   const len = Math.floor(decay * 5 * sampleRate);
@@ -69,35 +65,41 @@ function addPulse(timeSec, freq, amp, decay) {
   }
 }
 
-// Subtle scene transition ticks
-for (const ts of [4.0, 9.0, 16.0, 21.0, 26.0]) {
+// Soft scene transition cues
+for (const ts of [3.5, 9.5, 18.5, 21.2, 25.5]) {
   addPulse(ts, 523.25, 0.035, 0.18);
   addPulse(ts, 1046.5, 0.015, 0.12);
 }
 
-// Crisp muted UI tap sound + gentle emerald confirmation chord at 自動生成 snap (11.6s)
-addPulse(11.35, 180, 0.075, 0.025); // soft physical tap
-addPulse(11.60, 587.33, 0.055, 0.25); // D5
-addPulse(11.68, 880.00, 0.045, 0.35); // A5
-addPulse(11.76, 1174.66, 0.030, 0.45); // D6
+// Quiet, crisp high-end percussive ticks as each tacit knowledge rule checks in
+const tickFreqs = [659.25, 739.99, 783.99, 880.00, 987.77]; // ascending subtle pentatonic
+[9.8, 10.35, 10.9, 11.45, 12.0].forEach((ts, idx) => {
+  addPulse(ts, tickFreqs[idx], 0.028, 0.06);
+  addPulse(ts + 0.01, tickFreqs[idx] * 2, 0.010, 0.035);
+});
 
-// Gentle master fade-in (0..0.8s) and fade-out (28.2..30.0s)
+// Decisive Auto-Generate tap + emerald resolve chord at 14.0s - 14.2s
+addPulse(13.92, 180, 0.085, 0.025);   // tactile tap
+addPulse(14.18, 587.33, 0.058, 0.28); // D5
+addPulse(14.26, 880.00, 0.048, 0.36); // A5
+addPulse(14.34, 1174.66, 0.034, 0.50);// D6
+
+// Gentle master fade-in (0..0.7s) and fade-out (28.2..30.0s)
 for (let i = 0; i < numSamples; i++) {
   const t = i / sampleRate;
-  const master = smoothstep(0, 0.8, t) * (1 - smoothstep(28.2, 30.0, t));
+  const master = smoothstep(0, 0.7, t) * (1 - smoothstep(28.2, 30.0, t));
   left[i] = Math.max(-0.98, Math.min(0.98, left[i] * master));
   right[i] = Math.max(-0.98, Math.min(0.98, right[i] * master));
 }
 
-// Write 16-bit PCM stereo WAV
 const dataSize = numSamples * channels * 2;
 const buf = Buffer.alloc(44 + dataSize);
 buf.write('RIFF', 0);
 buf.writeUInt32LE(36 + dataSize, 4);
 buf.write('WAVE', 8);
 buf.write('fmt ', 12);
-buf.writeUInt32LE(16, 16); // PCM
-buf.writeUInt16LE(1, 20);  // AudioFormat = 1
+buf.writeUInt32LE(16, 16);
+buf.writeUInt16LE(1, 20);
 buf.writeUInt16LE(channels, 22);
 buf.writeUInt32LE(sampleRate, 24);
 buf.writeUInt32LE(sampleRate * channels * 2, 28);
