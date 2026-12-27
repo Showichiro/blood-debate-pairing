@@ -1,28 +1,34 @@
-# ディベート対戦表作成ツール（Blood Wasm Web App）
+# Tabula — ディベート対戦表
 
-Google スプレッドシート「ディベート対戦表作成ツール」の 5 シート（`対戦表` / `集計` / `マスタ` / `設定` / `使い方`）を、**[Blood](https://github.com/anomalyco/blood) v0.0.23（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** で実装した Web アプリです。
+**「大会も練習会も、もっと気軽に。」**  
+ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.23（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
 
 - **ライブ公開（GitHub Pages）:** https://showichiro.github.io/blood-debate-pairing/
 - **Cloudflare Workers 対応:** `wrangler.jsonc`（Static Assets `./docs`）を同梱（`npx wrangler login` → `npx wrangler deploy` で即デプロイ可能）
 - **要件定義 & フェーズ計画:** [REQUIREMENTS.md](REQUIREMENTS.md)
 
-## スクリーンショット
+## 30秒紹介動画
 
-| 対戦表（自動最適化後・違反 0 件） | 集計（チーム別・ジャッジ別） |
-| --- | --- |
-| ![対戦表](screenshots/schedule.png) | ![集計](screenshots/stats.png) |
+[![Tabula 30秒紹介動画プレビュー](promo/contact-sheet.png)](https://github.com/Showichiro/blood-debate-pairing/blob/main/promo/tabula-promo-vertical.mp4)
 
-| マスタ（チーム・ジャッジ・稼働R） | 設定（審判人数・8種の制約ルール） |
-| --- | --- |
-| ![マスタ](screenshots/master.png) | ![設定](screenshots/settings.png) |
+- **再生（GitHub）:** [promo/tabula-promo-vertical.mp4](https://github.com/Showichiro/blood-debate-pairing/blob/main/promo/tabula-promo-vertical.mp4)（`1080×1920` / 30fps / H.264 + AAC / 30.0s）
+- **直接ダウンロード:** [raw MP4](https://github.com/Showichiro/blood-debate-pairing/raw/main/promo/tabula-promo-vertical.mp4)
 
-## 実装済み機能（Phase 1 + Phase 2）
+## モバイル画面（実データでの作成〜配布フロー）
 
-- **5タブ構成:** `対戦表` / `集計` / `マスタ` / `設定` / `使い方`
-- **対戦表の自動最適化（Wasm 上で即時実行）:** 固定（ロック）行を維持したまま、探索ループ回数（1000 / 2500 / 5000）でペナルティ最小化
-- **リアルタイム制約チェック:** `OK` / 違反理由バッジ（`同門` / `重複` / `再戦` / `NG` / `R外` など）と合計ペナルティを即時再計算
-- **手動微調整:** 各試合の Aff / Neg / ジャッジをクリックで個別切替、Aff/Neg 反転、行ごとの固定（ロック）
-- **マスタ & 設定:** 審判人数（既定 `1` 人、1〜3 人切替）、1チームあたり試合数（2〜4）、チーム参加 ON/OFF、ジャッジ稼働 ON/OFF & 参加可能ラウンド（`全R` / `〜R1` / `〜R2` / `〜R3`）、固有 NG ルール ON/OFF、8 種の制約モード切替（`ハード` / `ソフト` / `無視`）
+| メンバー入力 | 自動生成・制約OK | 共有・出力 | 閲覧専用ビューアー |
+| --- | --- | --- | --- |
+| ![メンバー入力](promo/captures/v3_01_start_modal.png) | ![自動生成・制約OK](promo/captures/v3_02_schedule_own.png) | ![共有・出力](promo/captures/v3_03_share_own.png) | ![閲覧専用ビューアー](promo/captures/v3_04_viewer_own.png) |
+
+## 主な機能
+
+- **4タブ構成（ワークフロー順）:** `マスタ` / `設定` / `対戦表` / `集計`（閲覧専用モードは `対戦表` / `集計` の2タブ）
+- **サンプル & 自分の大会オンボーディング:** 初回はサンプル対戦表を即表示し、「自分の大会を始める」からチーム名・ジャッジ名を入力して開始可能（未生成時は `マスタ`、生成後は `対戦表` を自動で初期表示）
+- **対戦表の自動最適化（Wasm 上で即時実行・ゼロ Wasm imports）:** 固定（ロック）行を維持したまま、探索ループ回数（1000 / 2500 / 5000）でペナルティ最小化
+- **リアルタイム制約チェック:** `OK` / 理由バッジ（`同門` / `重複` / `再戦` / `NG` / `R外` / `同側J` / `履歴`）とヘッダー判定を即時再計算
+- **手動微調整:** 各枠のプルダウン切替、Aff/Neg 反転、行ごとの固定（ロック）、別ラウンド・枠への単一試合 `移動`
+- **練習履歴（大会スコープ）:** 直近5回までのチーム対戦履歴を保存し、リセンシー重み付きソフト制約として次回編成に加味（テキスト貼付・1タップ記録に対応）
+- **サーバーレス共有:** ラウンド別テキストコピー、圧縮 URL によるロック付き閲覧専用リンク（`#view=`）と運営引き継ぎリンク（`#edit=`）、CSV・JSON バックアップ保存/復元
 
 ## ビルド & ローカル確認
 
