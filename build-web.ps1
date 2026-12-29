@@ -1330,13 +1330,28 @@ $hostJs += "`n" + $tabulaJs
 
 $html = @"
 <!doctype html>
-<html lang="ja">
+<html lang="ja" prefix="og: https://ogp.me/ns#">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tabula — ディベート対戦表</title>
 <meta name="description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、ディベート対戦表の作成から配布までワンストップで完結。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tabula">
+<meta property="og:title" content="Tabula — ディベート対戦表">
+<meta property="og:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
+<meta property="og:url" content="https://showichiro.github.io/blood-debate-pairing/">
+<meta property="og:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png?v=3">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tabula — ディベート対戦表">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tabula — ディベート対戦表">
+<meta name="twitter:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
+<meta name="twitter:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png?v=3">
+<meta name="twitter:image:alt" content="Tabula — ディベート対戦表">
 <meta name="theme-color" content="#f7f7f5" id="meta-theme-color">
-<script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#f7f7f5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Tabula">
@@ -1344,18 +1359,7 @@ $html = @"
 <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Tabula">
-<meta property="og:title" content="Tabula — ディベート対戦表">
-<meta property="og:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
-<meta property="og:url" content="https://showichiro.github.io/blood-debate-pairing/">
-<meta property="og:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png?v=2">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Tabula — ディベート対戦表">
-<meta name="twitter:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
-<meta name="twitter:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png?v=2">
+<script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#f7f7f5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 <style>
   /* === Unified HIG Design System Tokens (4px base, M3 Window Size Classes, WCAG AA/AAA) === */
   :root {
@@ -1791,6 +1795,8 @@ $html = @"
     }
   }
 </style>
+</head>
+<body>
 <main>
   <div id="surface" data-height="auto" role="group" aria-label="Tabula — ディベート対戦表">
     <canvas id="back" aria-hidden="true"></canvas>
@@ -1929,6 +1935,7 @@ $html = @"
   <p id="error" role="alert" hidden></p>
 </main>
 <script type="module" src="host.js?v=$assetVer"></script>
+</body>
 </html>
 "@
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'index.html'), $html + "`n", $utf8NoBom)
