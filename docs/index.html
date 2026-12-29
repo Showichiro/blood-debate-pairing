@@ -29,7 +29,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#f7f7f5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
-<link rel="stylesheet" href="./styles.css?v=1a842888cf">
+<link rel="stylesheet" href="./styles.css?v=83285698ba">
 </head>
 <body>
 <main>
@@ -45,6 +45,7 @@
       <h2 id="sh-title">共有・出力</h2>
       <div id="sh-scope" role="group" aria-label="コピー範囲"></div>
       <pre id="sh-preview"></pre>
+      <p id="sh-error" class="mm-error" role="alert" hidden></p>
       <button type="button" id="sh-copy">テキストをコピー</button>
       <div class="sh-secondary">
         <button type="button" class="sh-quiet" id="sh-link-view">閲覧専用リンクをコピー（選手・審判向け）</button>
@@ -166,6 +167,6 @@
   </div>
   <p id="error" role="alert" hidden></p>
 </main>
-<script type="module" src="host.js?v=1a842888cf"></script>
+<script type="module" src="host.js?v=83285698ba"></script>
 </body>
 </html>

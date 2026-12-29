@@ -233,8 +233,7 @@ fn roster_has_duplicate(s: Model) -> bool {
     false
 }
 
-fn queue_ui(mut s: Model, code: u32) {
-    s.pending_ui_action = code
+fn close_inline_menus(mut s: Model) {
     s.picker_open = false
     s.master_menu = 0
 }

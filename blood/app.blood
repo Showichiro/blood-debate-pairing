@@ -255,24 +255,46 @@ pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.
             }
         }
         .ToggleTheme => {
+            close_inline_menus(mut s)
             s.is_dark = !s.is_dark
             TabulaHost.set_theme(s.is_dark)
         }
         .ToggleHelp => s.show_help = !s.show_help
-        .OpenShare => TabulaHost.open_modal(1)
-        .RequestAddTeams => TabulaHost.open_modal(2)
-        .RequestAddJudges => TabulaHost.open_modal(3)
+        .OpenShare => {
+            close_inline_menus(mut s)
+            TabulaHost.open_modal(1)
+        }
+        .RequestAddTeams => {
+            close_inline_menus(mut s)
+            TabulaHost.open_modal(2)
+        }
+        .RequestAddJudges => {
+            close_inline_menus(mut s)
+            TabulaHost.open_modal(3)
+        }
         .RequestEditTeam(idx) => {
-            if idx < s.team_count.to_u64() && idx < 100 { TabulaHost.open_modal(100 + idx.to_u32()) }
+            if idx < s.team_count.to_u64() && idx < 100 {
+                close_inline_menus(mut s)
+                TabulaHost.open_modal(100 + idx.to_u32())
+            }
         }
         .RequestEditJudge(idx) => {
-            if idx < s.judge_count.to_u64() && idx < 100 { TabulaHost.open_modal(200 + idx.to_u32()) }
+            if idx < s.judge_count.to_u64() && idx < 100 {
+                close_inline_menus(mut s)
+                TabulaHost.open_modal(200 + idx.to_u32())
+            }
         }
         .RequestNewTeamAff(idx) => {
-            if idx < s.team_count.to_u64() && idx < 100 { TabulaHost.open_modal(300 + idx.to_u32()) }
+            if idx < s.team_count.to_u64() && idx < 100 {
+                close_inline_menus(mut s)
+                TabulaHost.open_modal(300 + idx.to_u32())
+            }
         }
         .RequestNewJudgeAff(idx) => {
-            if idx < s.judge_count.to_u64() && idx < 100 { TabulaHost.open_modal(400 + idx.to_u32()) }
+            if idx < s.judge_count.to_u64() && idx < 100 {
+                close_inline_menus(mut s)
+                TabulaHost.open_modal(400 + idx.to_u32())
+            }
         }
         .ToggleTeamAff(idx) => toggle_master_menu(mut s, 1, idx)
         .ToggleJudgeAff(idx) => toggle_master_menu(mut s, 2, idx)
@@ -343,7 +365,10 @@ pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.
             s.show_advanced = adv
             s.show_help = help
         }
-        .StartFreshTournament => TabulaHost.open_modal(4)
+        .StartFreshTournament => {
+            close_inline_menus(mut s)
+            TabulaHost.open_modal(4)
+        }
         .CreateScheduleFromMaster => {
             leave_sample(mut s)
             rebuild_slots(mut s)
@@ -482,8 +507,14 @@ pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.
                 rebuild_history_matrix(mut s)
             }
         }
-        .RequestRecordHistory => TabulaHost.open_modal(6)
-        .RequestPasteHistory => TabulaHost.open_modal(5)
+        .RequestRecordHistory => {
+            close_inline_menus(mut s)
+            TabulaHost.open_modal(6)
+        }
+        .RequestPasteHistory => {
+            close_inline_menus(mut s)
+            TabulaHost.open_modal(5)
+        }
         .SetJudgesPerMatch(n) => {
             s.judges_per_match = normalize_judges_per_match(n)
             s.picker_open = false

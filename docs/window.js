@@ -3,7 +3,7 @@ import {
   FLAG_RING, FLAG_QUIT, FLAG_HAS_FOCUS_VALUE, FLAG_MODAL, SURFACE_VISIBLE, SURFACE_OVERLAY, CTRL_OVERLAY,
   HEADER, STRIDE, A11Y, SURFACE, decodeWakeup,
 } from './abi.js'
-import { readRuns } from './render.js'
+import { readRuns } from './render.js?v=83285698ba'
 import { formatTrap } from './trap.js'
 
 export { ABI_VERSION, HEADER_WORDS, MAX_EDIT_BYTES }
@@ -257,6 +257,10 @@ export async function openWindow(bytes, width, height, reduced) {
     tabulaClearToast(expectedId = 0) {
       if (typeof e.clear_toast !== 'function') return false
       return guard(() => !!e.clear_toast(handle, expectedId >>> 0))
+    },
+    tabulaToastId() {
+      if (typeof e.get_toast_id !== 'function') return 0
+      return guard(() => e.get_toast_id(handle) >>> 0)
     },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false

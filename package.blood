@@ -27,6 +27,7 @@ Package {
         "get_theme",
         "show_toast",
         "clear_toast",
+        "get_toast_id",
     ] }
     batches: [
         Batch { name: "preview", include: ["pkg/preview/*.blood"], exclude: ["pkg/preview/*_tests.blood"] }

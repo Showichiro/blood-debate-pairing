@@ -104,9 +104,18 @@ $sha = [System.Security.Cryptography.SHA256]::Create()
 $assetVer = ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').Substring(0, 10).ToLower()
 $sha.Dispose()
 
-# Patch window.js with Tabula Wasm I/O exports
+# Patch docs/tabula.js ES module sub-imports with cache-bust hash
+$tabulaOutPath = Join-Path $OutDir 'tabula.js'
+$tabulaJs = [System.IO.File]::ReadAllText($tabulaOutPath)
+$tabulaJs = Patch-Text $tabulaJs "from './codec.js'" "from './codec.js?v=$assetVer'" 'tabula.js cache-bust codec.js'
+$tabulaJs = Patch-Text $tabulaJs "from './theme.js'" "from './theme.js?v=$assetVer'" 'tabula.js cache-bust theme.js'
+$tabulaJs = Patch-Text $tabulaJs "from './modals.js'" "from './modals.js?v=$assetVer'" 'tabula.js cache-bust modals.js'
+[System.IO.File]::WriteAllText($tabulaOutPath, $tabulaJs, $utf8NoBom)
+
+# Patch window.js with Tabula Wasm I/O exports & cache-busted render.js import
 $winPath = Join-Path $OutDir 'window.js'
 $winJs = [System.IO.File]::ReadAllText($winPath)
+$winJs = Patch-Text $winJs "from './render.js'" "from './render.js?v=$assetVer'" 'window.js cache-bust render.js'
 $winJs = Patch-Text $winJs `
     "    get dead() { return dead },`n    edit(now, id, command, anchor, caret, data = '', basis = undefined) {" `
     @"
@@ -175,6 +184,10 @@ $winJs = Patch-Text $winJs `
     tabulaClearToast(expectedId = 0) {
       if (typeof e.clear_toast !== 'function') return false
       return guard(() => !!e.clear_toast(handle, expectedId >>> 0))
+    },
+    tabulaToastId() {
+      if (typeof e.get_toast_id !== 'function') return 0
+      return guard(() => e.get_toast_id(handle) >>> 0)
     },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false

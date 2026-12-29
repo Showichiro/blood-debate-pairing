@@ -287,3 +287,10 @@ pub fn clear_toast(handle: u64, expected_id: u32) -> bool {
     if changed { s.surface.win.invalidate() }
     changed
 }
+
+@export("get_toast_id")
+pub fn get_toast_id(handle: u64) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    s.model.toast_id.to_u32()
+}

@@ -189,6 +189,17 @@ textarea:focus-visible {
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
+.mm-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  color: var(--danger-fg);
+  border: 1px solid var(--danger-border);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+.mm-error[hidden] { display: none !important }
 .mm-panel label {
   font-size: var(--text-callout);
   font-weight: 600;

@@ -484,12 +484,23 @@ fn draw_toast_bar(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
     })
     let bh = ctrl_h(ctx.compact)
     let msg_text = s.toast_text.clone()
-    v.row("toast-bar", ui.Box { gap: SPACE_2, align: .Center, style: bar }) { mut v =>
-        v.text_box("toast-tx", msg_text, .Fill, .Hug, tx)
-        if has_undo {
-            fixed_btn_h(pal, mut v, "toast-undo", "元に戻す", if ctx.compact { 88.0 } else { 92.0 }, bh, TEXT_CALLOUT, .Primary, false, .UndoToast)
+    if ctx.compact && has_undo {
+        v.col("toast-bar", ui.Box { gap: SPACE_2, style: bar }) { mut v =>
+            v.text_box("toast-tx", msg_text, .Fill, .Hug, tx)
+            v.row("toast-actions", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                v.space()
+                fixed_btn_h(pal, mut v, "toast-undo", "元に戻す", 92.0, bh, TEXT_CALLOUT, .Primary, false, .UndoToast)
+                fixed_btn_h(pal, mut v, "toast-dismiss", "×", 44.0, bh, TEXT_HEADLINE, .Quiet, false, .DismissToast)
+            }
         }
-        fixed_btn_h(pal, mut v, "toast-dismiss", "×", if ctx.compact { 44.0 } else { 36.0 }, bh, TEXT_HEADLINE, .Quiet, false, .DismissToast)
+    } else {
+        v.row("toast-bar", ui.Box { gap: SPACE_2, align: .Center, style: bar }) { mut v =>
+            v.text_box("toast-tx", msg_text, .Fill, .Hug, tx)
+            if has_undo {
+                fixed_btn_h(pal, mut v, "toast-undo", "元に戻す", 92.0, bh, TEXT_CALLOUT, .Primary, false, .UndoToast)
+            }
+            fixed_btn_h(pal, mut v, "toast-dismiss", "×", if ctx.compact { 44.0 } else { 36.0 }, bh, TEXT_HEADLINE, .Quiet, false, .DismissToast)
+        }
     }
 }
 

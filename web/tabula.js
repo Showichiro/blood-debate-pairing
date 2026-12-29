@@ -156,6 +156,19 @@ const download = (filename, text, mime, bom) => {
   return true
 }
 
+const stateDirtyKey = (jsonStr) => {
+  if (!jsonStr) return ''
+  try {
+    const parsed = JSON.parse(jsonStr)
+    if (parsed && typeof parsed === 'object') {
+      delete parsed.tab
+      delete parsed.viewer_mode
+      return JSON.stringify(parsed)
+    }
+  } catch {}
+  return jsonStr
+}
+
 export function tabulaInstall(ui, send, cleanups) {
   const initialDark = readSavedTheme()
   applyHostTheme(initialDark, false)
@@ -163,31 +176,40 @@ export function tabulaInstall(ui, send, cleanups) {
 
   let autosaveDisabled = false
   let pendingHandoffJson = ''
+  let lastSavedKey = ''
 
-  const persistNow = () => {
-    if (autosaveDisabled) return true
+  const seedSavedKey = () => {
     try {
-      if (!ui || ui.dead) return false
+      const json = ui && !ui.dead ? ui.tabulaRead('export_state_json') : ''
+      if (json) lastSavedKey = stateDirtyKey(json)
+    } catch {}
+  }
+
+  const persistNow = (force = false) => {
+    if (autosaveDisabled) return 'unchanged'
+    try {
+      if (!ui || ui.dead) return 'error'
       const json = ui.tabulaRead('export_state_json')
-      if (!json) return false
+      if (!json) return 'error'
+      const key = stateDirtyKey(json)
+      if (!force && key === lastSavedKey) return 'unchanged'
       localStorage.setItem(STORAGE_KEY, json)
-      return true
+      lastSavedKey = key
+      return 'saved'
     } catch {
-      return false
+      return 'error'
     }
   }
 
   let toastTimer = 0
   let undoActiveUntil = 0
+  let lastSeenToastId = 0
   const clearToastTimer = () => {
     if (toastTimer) clearTimeout(toastTimer)
     toastTimer = 0
   }
-  const showToast = (text, undoJson, durationMs) => {
+  const scheduleAutoDismiss = (id, durationMs) => {
     clearToastTimer()
-    if (typeof ui.tabulaShowToast !== 'function') return
-    const id = ui.tabulaShowToast(text, undoJson || '')
-    send()
     if (id && durationMs > 0) {
       toastTimer = setTimeout(() => {
         toastTimer = 0
@@ -195,6 +217,14 @@ export function tabulaInstall(ui, send, cleanups) {
         if (ui.tabulaClearToast(id)) send()
       }, durationMs)
     }
+  }
+  const showToast = (text, undoJson, durationMs) => {
+    clearToastTimer()
+    if (typeof ui.tabulaShowToast !== 'function') return
+    const id = ui.tabulaShowToast(text, undoJson || '')
+    lastSeenToastId = id || 0
+    send()
+    scheduleAutoDismiss(id, durationMs)
   }
   const flash = (text) => {
     undoActiveUntil = 0
@@ -208,13 +238,23 @@ export function tabulaInstall(ui, send, cleanups) {
 
   let saveTimer = 0
   ui.tabulaTouch = () => {
+    // Sync auto-dismiss timer if Blood itself created/updated a toast (e.g., UndoToast -> '元に戻しました')
+    if (typeof ui.tabulaToastId === 'function') {
+      const currentId = ui.tabulaToastId()
+      if (currentId > 0 && currentId !== lastSeenToastId) {
+        lastSeenToastId = currentId
+        scheduleAutoDismiss(currentId, 2800)
+      } else if (currentId === 0) {
+        lastSeenToastId = 0
+      }
+    }
     if (autosaveDisabled) return
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       saveTimer = 0
-      const ok = persistNow()
-      if (!ok) flash('保存できません')
-      else if (Date.now() >= undoActiveUntil) flash('保存済み')
+      const res = persistNow()
+      if (res === 'error') flash('保存できません')
+      else if (res === 'saved' && Date.now() >= undoActiveUntil) flash('保存済み')
     }, 400)
   }
   cleanups.push(() => {
@@ -226,6 +266,12 @@ export function tabulaInstall(ui, send, cleanups) {
   const share = $('share-sheet')
   const scope = $('sh-scope')
   const preview = $('sh-preview')
+  const shError = $('sh-error')
+  const setShareError = (msg) => {
+    if (!shError) return
+    shError.textContent = msg || ''
+    shError.hidden = !msg
+  }
   const addTeams = $('add-teams')
   const addJudges = $('add-judges')
   const startModal = $('start-modal')
@@ -341,13 +387,15 @@ export function tabulaInstall(ui, send, cleanups) {
             return
           }
           send()
-          persistNow()
+          persistNow(true)
           stripHash()
           flash('引き継ぎデータを読み込みました')
         }
       })
     }
   }
+  // Seed dirty key after initial boot load/import so non-mutating clicks never phantom-save
+  seedSavedKey()
 
   const readOrNull = (name) => {
     try { return ui.tabulaRead(name) } catch { return '' }
@@ -365,13 +413,24 @@ export function tabulaInstall(ui, send, cleanups) {
       return false
     }
   }
-  const copyText = async (text, okMsg) => {
-    if (!text) { flash('出力に失敗しました'); return }
+  const copyText = async (text, okMsg, closeShareOnOk = false) => {
+    if (!text) {
+      if (closeShareOnOk) setShareError('出力に失敗しました')
+      else flash('出力に失敗しました')
+      return false
+    }
     try {
       await navigator.clipboard.writeText(text)
+      if (closeShareOnOk) {
+        setShareError('')
+        modals.close('share')
+      }
       flash(okMsg)
+      return true
     } catch {
-      flash('コピーに失敗しました')
+      if (closeShareOnOk) setShareError('コピーに失敗しました')
+      else flash('コピーに失敗しました')
+      return false
     }
   }
   const on = (id, fn) => {
@@ -510,6 +569,7 @@ export function tabulaInstall(ui, send, cleanups) {
   const openShare = () => {
     if (!share) return
     shareRound = 0
+    setShareError('')
     refreshShare()
     modals.open('share')
   }
@@ -668,14 +728,24 @@ export function tabulaInstall(ui, send, cleanups) {
 
   // Share & export buttons
   on('sh-csv', () => {
-    if (download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true)) flash('書き出しました')
-    else flash('出力に失敗しました')
+    if (download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true)) {
+      setShareError('')
+      modals.close('share')
+      flash('CSV を書き出しました')
+    } else {
+      setShareError('出力に失敗しました')
+    }
   })
   on('sh-json-save', () => {
-    if (download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false)) flash('書き出しました')
-    else flash('出力に失敗しました')
+    if (download('tabula-backup.json', readOrNull('export_state_json'), 'application/json;charset=utf-8', false)) {
+      setShareError('')
+      modals.close('share')
+      flash('バックアップを保存しました')
+    } else {
+      setShareError('出力に失敗しました')
+    }
   })
-  on('sh-json-load', () => { const input = $('io-file'); if (input) input.click() })
+  on('sh-json-load', () => { setShareError(''); const input = $('io-file'); if (input) input.click() })
   const file = $('io-file')
   if (file) {
     const onFile = () => {
@@ -686,33 +756,43 @@ export function tabulaInstall(ui, send, cleanups) {
       reader.onload = () => {
         const raw = typeof reader.result === 'string' ? reader.result : ''
         try {
-          if (!ui.tabulaImport(raw)) { flash('読み込めませんでした'); return }
+          if (!ui.tabulaImport(raw)) {
+            if (share && !share.hidden) setShareError('読み込めませんでした（JSON形式を確認してください）')
+            else flash('読み込めませんでした')
+            return
+          }
           send()
-          persistNow()
-          flash('読み込みました')
+          persistNow(true)
+          setShareError('')
+          modals.close('share')
+          flash('バックアップを復元しました')
         } catch {
-          flash('読み込めませんでした')
+          if (share && !share.hidden) setShareError('読み込めませんでした（JSON形式を確認してください）')
+          else flash('読み込めませんでした')
         }
       }
-      reader.onerror = () => flash('読み込めませんでした')
+      reader.onerror = () => {
+        if (share && !share.hidden) setShareError('ファイルを読み込めませんでした')
+        else flash('読み込めませんでした')
+      }
       reader.readAsText(picked)
     }
     file.addEventListener('change', onFile)
     cleanups.push(() => file.removeEventListener('change', onFile))
   }
 
-  on('sh-copy', () => copyText(preview ? preview.textContent : '', 'コピーしました'))
+  on('sh-copy', () => copyText(preview ? preview.textContent : '', 'コピーしました', true))
   on('sh-link-view', async () => {
     const json = readOrNull('export_state_json')
-    if (!json) { flash('出力に失敗しました'); return }
+    if (!json) { setShareError('出力に失敗しました'); return }
     const token = await encodeSharePayload(json)
-    await copyText(location.origin + location.pathname + '#view=' + token, '閲覧専用リンクをコピーしました')
+    await copyText(location.origin + location.pathname + '#view=' + token, '閲覧専用リンクをコピーしました', true)
   })
   on('sh-link-edit', async () => {
     const json = readOrNull('export_state_json')
-    if (!json) { flash('出力に失敗しました'); return }
+    if (!json) { setShareError('出力に失敗しました'); return }
     const token = await encodeSharePayload(json)
-    await copyText(location.origin + location.pathname + '#edit=' + token, '引き継ぎリンクをコピーしました')
+    await copyText(location.origin + location.pathname + '#edit=' + token, '引き継ぎリンクをコピーしました', true)
   })
   on('sh-record-history', recordCurrentHistory)
   on('sh-cancel', () => modals.close('share'))

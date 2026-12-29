@@ -4,6 +4,7 @@ namespace preview
 
 pub struct DesktopHostLog {
     last_action: u32 = 0
+    theme_changed: bool = false
     last_dark: bool = false
     last_export: str = ""
     last_state: str = ""
@@ -25,6 +26,7 @@ pub layer TabulaHost.Desktop(buf: std.sync.Shared<std.sync.Mutex<DesktopHostLog>
 
     fn set_theme(is_dark: bool) {
         std.sync.Shared.with_mutex<DesktopHostLog, ()>(buf, |mut st: DesktopHostLog| {
+            st.theme_changed = true
             st.last_dark = is_dark
         })
     }
@@ -50,8 +52,12 @@ priv fn handle_desktop_action(mut s: Model, action: u32) needs { std.sys.Fs, std
             defer std.sys.Fs.close_quiet(move fd)
             std.sys.Fs.write_all(fd, text)?
             std.sys.Stdio.write_out("Tabula: exported tabula-schedule.txt\n")?
+            let _ = apply_show_toast(mut s, "tabula-schedule.txt に出力しました", "")
         } catch {
-            _ => std.sys.Stdio.eprintln("Tabula: failed to write tabula-schedule.txt")
+            _ => {
+                std.sys.Stdio.eprintln("Tabula: failed to write tabula-schedule.txt")
+                let _ = apply_show_toast(mut s, "書き出しに失敗しました", "")
+            }
         }
     } else if action == 4u32 {
         // Desktop StartFresh resets directly to a clean editable roster on the Master tab.
@@ -61,14 +67,32 @@ priv fn handle_desktop_action(mut s: Model, action: u32) needs { std.sys.Fs, std
         s.history = []
         s.hist_mat = [0i64; 576]
         clear_matches(mut s)
+        let _ = apply_show_toast(mut s, "新しい大会を開始しました", "")
         let _ = try { std.sys.Stdio.write_out("Tabula: started fresh tournament\n")? } catch { _ => () }
-    } else if action == 7u32 || action == 8u32 {
-        let mode = if action == 8u32 { "dark" } else { "light" }
-        let _ = try {
-            let fd = std.sys.Fs.open("tabula-theme.txt", std.sys.OpenHow.Truncate)?
-            defer std.sys.Fs.close_quiet(move fd)
-            std.sys.Fs.write_all(fd, mode)?
-        } catch { _ => () }
+    } else if action == 6u32 {
+        // Record current schedule directly into history on Desktop.
+        let mc = active_match_count(s)
+        let pairs: Vec<HistoryPair> = []
+        for m in 0..mc {
+            let a = team_nm(s, s.aff[m].to_u64())
+            let n = team_nm(s, s.neg[m].to_u64())
+            if a.len() > 0 && n.len() > 0 && a != n && pairs.len() < MAX_HIST_PAIRS {
+                pairs.push(HistoryPair { aff: a, neg: n })
+            }
+        }
+        if pairs.len() > 0 {
+            let next: Vec<HistorySession> = []
+            next.push(HistorySession { label: "記録", active: true, pairs: pairs })
+            let keep = if s.history.len() >= MAX_HISTORY { MAX_HISTORY - 1 } else { s.history.len() }
+            for i in 0..keep { next.push(s.history[i].clone()) }
+            s.history = next
+            rebuild_history_matrix(mut s)
+            let _ = apply_show_toast(mut s, "練習履歴に記録しました", "")
+        } else {
+            let _ = apply_show_toast(mut s, "記録できる対戦がありません", "")
+        }
+    } else if action == 2u32 || action == 3u32 || action == 5u32 || (action >= 100u32 && action < 500u32) {
+        let _ = apply_show_toast(mut s, "この編集ダイアログは Web 版で利用できます", "")
     }
 }
 
@@ -83,10 +107,30 @@ pub fn on_desktop(mut s: Model, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { 
     let action = std.sync.Shared.with_mutex<DesktopHostLog, u32>(buf, |mut st: DesktopHostLog| -> u32 {
         st.last_action
     })
+    let theme_changed = std.sync.Shared.with_mutex<DesktopHostLog, bool>(buf, |mut st: DesktopHostLog| -> bool {
+        st.theme_changed
+    })
     let dark = std.sync.Shared.with_mutex<DesktopHostLog, bool>(buf, |mut st: DesktopHostLog| -> bool {
         st.last_dark
     })
-    let _ = dark
+    let saved_state = std.sync.Shared.with_mutex<DesktopHostLog, str>(buf, |mut st: DesktopHostLog| -> str {
+        st.last_state.clone()
+    })
+    if theme_changed {
+        let mode = if dark { "dark" } else { "light" }
+        let _ = try {
+            let fd = std.sys.Fs.open("tabula-theme.txt", std.sys.OpenHow.Truncate)?
+            defer std.sys.Fs.close_quiet(move fd)
+            std.sys.Fs.write_all(fd, mode)?
+        } catch { _ => () }
+    }
+    if saved_state != "" {
+        let _ = try {
+            let fd = std.sys.Fs.open("tabula-state.json", std.sys.OpenHow.Truncate)?
+            defer std.sys.Fs.close_quiet(move fd)
+            std.sys.Fs.write_all(fd, saved_state)?
+        } catch { _ => () }
+    }
     if action != 0u32 {
         handle_desktop_action(mut s, action)
     }
