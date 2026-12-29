@@ -1,47 +1,99 @@
 ﻿param(
-    [string]$BloodRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood'),
+    [string]$BloodRoot = $(if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood') }),
     [string]$OutDir = (Join-Path $PSScriptRoot 'docs'),
     [int]$Height = 720
 )
 
 $ErrorActionPreference = 'Stop'
-$env:Path = '$env:LOCALAPPDATA\Programs\Blood\bin;C:\Program Files\LLVM\bin;' + $env:Path
+
+$pathSep = [System.IO.Path]::PathSeparator
+$bloodExe = if ($env:BLOOD_EXE) {
+    $env:BLOOD_EXE
+} elseif (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe')) {
+    (Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe')
+} else {
+    'blood'
+}
+$wasmLd = if ($env:WASM_LD) {
+    $env:WASM_LD
+} elseif (Test-Path 'C:\Program Files\LLVM\bin\wasm-ld.exe') {
+    'C:\Program Files\LLVM\bin\wasm-ld.exe'
+} else {
+    'wasm-ld'
+}
+
+$extraPaths = @()
+foreach ($exePath in @($bloodExe, $wasmLd)) {
+    if ($exePath -and (Test-Path $exePath)) {
+        $dir = Split-Path -Parent (Resolve-Path $exePath).Path
+        if ($dir -and ($extraPaths -notcontains $dir)) { $extraPaths += $dir }
+    }
+}
+if ($extraPaths.Count -gt 0) {
+    $env:Path = ($extraPaths -join $pathSep) + $pathSep + $env:Path
+}
 $env:BLOOD_STD_STORE = '0'
 
-$stage = Join-Path $BloodRoot '.blood\ui-preview-win'
+if (-not (Test-Path $BloodRoot)) {
+    throw "Blood repo not found at '$BloodRoot'. Set BLOOD_REPO env var or pass -BloodRoot."
+}
+
+$stage = Join-Path (Join-Path $BloodRoot '.blood') 'ui-preview-win'
+$previewDir = Join-Path (Join-Path $stage 'pkg') 'preview'
 $webDir = Join-Path $PSScriptRoot 'web'
+$publicDir = Join-Path $webDir 'public'
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
-New-Item -ItemType Directory -Force -Path (Join-Path $stage 'pkg\preview') | Out-Null
+New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
+function Copy-DirMirror {
+    param([string]$Src, [string]$Dst)
+    if (Test-Path $Dst) { Remove-Item -Recurse -Force $Dst }
+    $parent = Split-Path -Parent $Dst
+    if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    Copy-Item -Recurse -Force $Src $Dst
+}
+
 # Reuse already-staged std & pkg/ui libraries if present
-if (-not (Test-Path (Join-Path $stage 'pkg\ui\ui.blood'))) {
-    $libs = @('std', 'pkg\verify', 'pkg\abi', 'pkg\color', 'pkg\gpu', 'pkg\motion', 'pkg\ui')
+$uiEntry = Join-Path (Join-Path (Join-Path $stage 'pkg') 'ui') 'ui.blood'
+if (-not (Test-Path $uiEntry)) {
+    $libs = @(
+        'std',
+        (Join-Path 'pkg' 'verify'),
+        (Join-Path 'pkg' 'abi'),
+        (Join-Path 'pkg' 'color'),
+        (Join-Path 'pkg' 'gpu'),
+        (Join-Path 'pkg' 'motion'),
+        (Join-Path 'pkg' 'ui')
+    )
     foreach ($lib in $libs) {
         $src = Join-Path $BloodRoot $lib
         $dst = Join-Path $stage $lib
-        New-Item -ItemType Directory -Force -Path $dst | Out-Null
-        & robocopy $src $dst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-        if ($LASTEXITCODE -ge 8) { throw "robocopy failed for $lib" }
+        Copy-DirMirror $src $dst
     }
     $workspace = 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/preview"] }' + "`n"
     [System.IO.File]::WriteAllText((Join-Path $stage 'workspace.blood'), $workspace, $utf8NoBom)
 }
 
 # Stage checked-in preview manifest and blood/*.blood modules
-Get-ChildItem -Path (Join-Path $stage 'pkg\preview') -Filter '*.blood' -ErrorAction SilentlyContinue | Remove-Item -Force
-Copy-Item -Force (Join-Path $PSScriptRoot 'package.blood') (Join-Path $stage 'pkg\preview\package.blood')
+Get-ChildItem -Path $previewDir -Filter '*.blood' -ErrorAction SilentlyContinue | Remove-Item -Force
+Copy-Item -Force (Join-Path $PSScriptRoot 'package.blood') (Join-Path $previewDir 'package.blood')
 Get-ChildItem -Path (Join-Path $PSScriptRoot 'blood') -Filter '*.blood' | ForEach-Object {
-    Copy-Item -Force $_.FullName (Join-Path $stage "pkg\preview\$($_.Name)")
+    Copy-Item -Force $_.FullName (Join-Path $previewDir $_.Name)
 }
 
 Push-Location $stage
 try {
-    & blood --db db build preview --cdylib --target wasm32-unknown-unknown -o surface.wasm
+    & $bloodExe --db db build preview --cdylib --target wasm32-unknown-unknown -o surface.wasm
     if ($LASTEXITCODE -ne 0) { throw "blood build wasm32 failed" }
 } finally {
     Pop-Location
+}
+
+function Read-TextLF {
+    param([string]$Path)
+    return ([System.IO.File]::ReadAllText($Path) -replace "`r`n", "`n")
 }
 
 function Patch-Text {
@@ -52,15 +104,23 @@ function Patch-Text {
     return $Text.Replace($Old, $New)
 }
 
+# Copy static brand assets from web/public (including dotfiles like .nojekyll)
+if (Test-Path $publicDir) {
+    Get-ChildItem -Force -Path $publicDir | ForEach-Object {
+        Copy-Item -Force -Recurse $_.FullName (Join-Path $OutDir $_.Name)
+    }
+}
+
 # Copy upstream Blood Web JS runtime
+$upstreamJsDir = Join-Path (Join-Path (Join-Path (Join-Path $BloodRoot 'pkg') 'ui') 'web') 'js'
 $jsFiles = @('abi.js', 'trap.js', 'host.js', 'window.js', 'render.js', 'editor.js')
 foreach ($f in $jsFiles) {
-    Copy-Item -Force (Join-Path $BloodRoot "pkg\ui\web\js\$f") (Join-Path $OutDir $f)
+    Copy-Item -Force (Join-Path $upstreamJsDir $f) (Join-Path $OutDir $f)
 }
 
 # Patch render.js for iOS Safari WebGPU/Canvas2D stability and unified system font stack
 $renderPath = Join-Path $OutDir 'render.js'
-$renderJs = [System.IO.File]::ReadAllText($renderPath)
+$renderJs = Read-TextLF $renderPath
 $renderJs = Patch-Text $renderJs `
     "const FACES = {`n  [FACE.regular]: '400 {s}px system-ui,sans-serif',`n  [FACE.medium]: '500 {s}px system-ui,sans-serif',`n  [FACE.semibold]: '600 {s}px system-ui,sans-serif',`n  [FACE.bold]: '700 {s}px system-ui,sans-serif',`n  [FACE.mono]: '400 {s}px ui-monospace,SFMono-Regular,Menlo,monospace',`n  [FACE.light]: '300 {s}px system-ui,sans-serif',`n  [FACE.tabularMono]: '400 {s}px ui-monospace,SFMono-Regular,Menlo,monospace',`n}" `
     "const FONT_SANS = '-apple-system,BlinkMacSystemFont,""SF Pro Text"",""SF Pro Display"",""Segoe UI"",""Hiragino Sans"",""Noto Sans JP"",system-ui,sans-serif'`nconst FONT_MONO = 'ui-monospace,""SF Mono"",""Menlo"",""Cascadia Mono"",""Hiragino Sans"",""Noto Sans JP"",monospace'`nconst FACES = {`n  [FACE.regular]: '400 {s}px ' + FONT_SANS,`n  [FACE.medium]: '500 {s}px ' + FONT_SANS,`n  [FACE.semibold]: '600 {s}px ' + FONT_SANS,`n  [FACE.bold]: '700 {s}px ' + FONT_SANS,`n  [FACE.mono]: '400 {s}px ' + FONT_MONO,`n  [FACE.light]: '300 {s}px ' + FONT_SANS,`n  [FACE.tabularMono]: '500 {s}px ' + FONT_MONO,`n}" `
@@ -84,8 +144,9 @@ $renderJs = Patch-Text $renderJs `
 [System.IO.File]::WriteAllText($renderPath, $renderJs, $utf8NoBom)
 
 # Copy Wasm + shaders + web source assets
+$wgslSrc = Join-Path (Join-Path (Join-Path (Join-Path $stage 'pkg') 'ui') 'linux') 'shaders.wgsl.inc'
 Copy-Item -Force (Join-Path $stage 'surface.wasm') (Join-Path $OutDir 'surface.wasm')
-Copy-Item -Force (Join-Path $stage 'pkg\ui\linux\shaders.wgsl.inc') (Join-Path $OutDir 'ui.wgsl')
+Copy-Item -Force $wgslSrc (Join-Path $OutDir 'ui.wgsl')
 $webAssets = @('styles.css', 'codec.js', 'theme.js', 'modals.js', 'tabula.js')
 $staleToast = Join-Path $OutDir 'toast.js'
 if (Test-Path $staleToast) { Remove-Item -Force $staleToast }
@@ -106,7 +167,7 @@ $sha.Dispose()
 
 # Patch docs/tabula.js ES module sub-imports with cache-bust hash
 $tabulaOutPath = Join-Path $OutDir 'tabula.js'
-$tabulaJs = [System.IO.File]::ReadAllText($tabulaOutPath)
+$tabulaJs = Read-TextLF $tabulaOutPath
 $tabulaJs = Patch-Text $tabulaJs "from './codec.js'" "from './codec.js?v=$assetVer'" 'tabula.js cache-bust codec.js'
 $tabulaJs = Patch-Text $tabulaJs "from './theme.js'" "from './theme.js?v=$assetVer'" 'tabula.js cache-bust theme.js'
 $tabulaJs = Patch-Text $tabulaJs "from './modals.js'" "from './modals.js?v=$assetVer'" 'tabula.js cache-bust modals.js'
@@ -114,7 +175,7 @@ $tabulaJs = Patch-Text $tabulaJs "from './modals.js'" "from './modals.js?v=$asse
 
 # Patch window.js with Tabula Wasm I/O exports & cache-busted render.js import
 $winPath = Join-Path $OutDir 'window.js'
-$winJs = [System.IO.File]::ReadAllText($winPath)
+$winJs = Read-TextLF $winPath
 $winJs = Patch-Text $winJs "from './render.js'" "from './render.js?v=$assetVer'" 'window.js cache-bust render.js'
 $winJs = Patch-Text $winJs `
     "    get dead() { return dead },`n    edit(now, id, command, anchor, caret, data = '', basis = undefined) {" `
@@ -250,7 +311,7 @@ $winJs = Patch-Text $winJs `
 
 # Patch host.js with DPR cap, iOS touch momentum scrolling, cache-bust URLs, and tabulaInstall import
 $hostPath = Join-Path $OutDir 'host.js'
-$hostJs = [System.IO.File]::ReadAllText($hostPath)
+$hostJs = Read-TextLF $hostPath
 $hostJs = "import { tabulaInstall } from './tabula.js?v=$assetVer'`n" + $hostJs
 $hostJs = Patch-Text $hostJs `
     "  :is(#access, #access-overlay) button { margin: 0; background: none; border: 0; padding: 0; color: transparent; border-radius: 6px; }`n  :is(#access, #access-overlay) button:focus-visible { outline: 1.5px solid #dee2e7; outline-offset: -5px; border-radius: 12px; }`n  :is(#access, #access-overlay) input { position: absolute; top: 0; left: 0; margin: 0; pointer-events: auto; user-select: text; touch-action: auto; background: transparent; border: 0; padding: 0 10px; font: 13px system-ui; color: #efeff1; caret-color: #b9d5ff; border-radius: 6px; min-width: 0; box-sizing: border-box; outline: none; }`n  :is(#access, #access-overlay):not(.blood-focus) input:focus-visible,`n  :is(#access, #access-overlay).no-shapes input:focus-visible { outline: 1.5px solid #dee2e7; outline-offset: 2px; }" `

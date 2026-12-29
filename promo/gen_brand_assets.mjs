@@ -2,7 +2,7 @@ import path from 'node:path';
 import { chromium } from './node_modules/playwright-core/index.mjs';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
-const docsDir = path.join(rootDir, 'docs');
+const outDir = path.join(rootDir, 'web', 'public');
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
 // Option A: Pairing Matrix "T" (rounded container for favicon)
@@ -346,9 +346,9 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 32, height: 32 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     await page.setContent(iconHtml(markRoundedSvg, 32));
-    await page.screenshot({ path: path.join(docsDir, 'favicon-32.png'), omitBackground: true });
+    await page.screenshot({ path: path.join(outDir, 'favicon-32.png'), omitBackground: true });
     await ctx.close();
-    console.log('wrote docs/favicon-32.png');
+    console.log('wrote web/public/favicon-32.png');
   }
 
   // 2. apple-touch-icon.png (180x180 solid full-bleed #09090B)
@@ -356,9 +356,9 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 180, height: 180 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     await page.setContent(iconHtml(markFullBleedSvg, 180));
-    await page.screenshot({ path: path.join(docsDir, 'apple-touch-icon.png'), omitBackground: false });
+    await page.screenshot({ path: path.join(outDir, 'apple-touch-icon.png'), omitBackground: false });
     await ctx.close();
-    console.log('wrote docs/apple-touch-icon.png');
+    console.log('wrote web/public/apple-touch-icon.png');
   }
 
   // 3. icon-192.png & icon-512.png (solid full-bleed #09090B)
@@ -366,9 +366,9 @@ try {
     const ctx = await browser.newContext({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     await page.setContent(iconHtml(markFullBleedSvg, size));
-    await page.screenshot({ path: path.join(docsDir, `icon-${size}.png`), omitBackground: false });
+    await page.screenshot({ path: path.join(outDir, `icon-${size}.png`), omitBackground: false });
     await ctx.close();
-    console.log(`wrote docs/icon-${size}.png`);
+    console.log(`wrote web/public/icon-${size}.png`);
   }
 
   // 4. ogp.png (1200x630)
@@ -377,9 +377,9 @@ try {
     const page = await ctx.newPage();
     await page.setContent(ogpHtml, { waitUntil: 'load' });
     await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(docsDir, 'ogp.png'), omitBackground: false });
+    await page.screenshot({ path: path.join(outDir, 'ogp.png'), omitBackground: false });
     await ctx.close();
-    console.log('wrote docs/ogp.png');
+    console.log('wrote web/public/ogp.png');
   }
 } finally {
   await browser.close();

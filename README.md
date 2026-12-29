@@ -38,8 +38,13 @@
   - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`（`on_with_host`）
   - 単体テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む・Wasm ビルドからは除外）
 - **`desktop/`（Windows ネイティブ GUI ターゲット）:** `package.blood`, `host_desktop.blood`（`layer TabulaHost.Desktop`）, `main.blood`（`ui.app.run`）
-- **`web/`（6モジュール）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js` + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
-- **ビルド & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`
+- **`web/`（6モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `public/`（favicon / PWA / OGP / `.nojekyll`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
+- **ビルド・CI/CD & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`, `.github/workflows/ci-deploy.yml`
+
+## CI/CD（GitHub Actions → GitHub Pages）
+
+- `main` ブランチへの push / PR で GitHub Actions（`.github/workflows/ci-deploy.yml`）が Blood Wasm ビルド（`build-web.ps1`）と自動テスト（`test.ps1`: Node + Blood ネイティブ単体テスト）を実行し、`main` への push 時は生成された `docs/` を GitHub Pages へ自動デプロイします。
+- `docs/` はビルド生成物のため `.gitignore` 対象です。静的ブランドアセットは `web/public/` に配置してください。
 
 ## ビルド・テスト & ローカル確認
 

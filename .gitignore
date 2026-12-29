@@ -1,5 +1,6 @@
 ﻿.blood/
 dist/
+docs/
 promo/node_modules/
 
 promo/audio.wav

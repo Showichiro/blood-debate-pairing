@@ -1,9 +1,35 @@
 param(
-    [string]$BloodRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood')
+    [string]$BloodRoot = $(if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood') })
 )
 
 $ErrorActionPreference = 'Stop'
-$env:Path = '$env:LOCALAPPDATA\Programs\Blood\bin;C:\Program Files\LLVM\bin;' + $env:Path
+
+$pathSep = [System.IO.Path]::PathSeparator
+$bloodExe = if ($env:BLOOD_EXE) {
+    $env:BLOOD_EXE
+} elseif (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe')) {
+    (Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe')
+} else {
+    'blood'
+}
+$wasmLd = if ($env:WASM_LD) {
+    $env:WASM_LD
+} elseif (Test-Path 'C:\Program Files\LLVM\bin\wasm-ld.exe') {
+    'C:\Program Files\LLVM\bin\wasm-ld.exe'
+} else {
+    'wasm-ld'
+}
+
+$extraPaths = @()
+foreach ($exePath in @($bloodExe, $wasmLd)) {
+    if ($exePath -and (Test-Path $exePath)) {
+        $dir = Split-Path -Parent (Resolve-Path $exePath).Path
+        if ($dir -and ($extraPaths -notcontains $dir)) { $extraPaths += $dir }
+    }
+}
+if ($extraPaths.Count -gt 0) {
+    $env:Path = ($extraPaths -join $pathSep) + $pathSep + $env:Path
+}
 $env:BLOOD_STD_STORE = '0'
 
 Write-Host '=== 1/2: Node unit tests (web/codec.test.mjs + web/wasm.test.mjs) ==='
@@ -16,15 +42,17 @@ try {
 }
 
 Write-Host '=== 2/2: Blood native unit tests (blood/core_tests.blood) ==='
-$stage = Join-Path $BloodRoot '.blood\ui-preview-win'
-Copy-Item -Force (Join-Path $PSScriptRoot 'package.blood') (Join-Path $stage 'pkg\preview\package.blood')
+$stage = Join-Path (Join-Path $BloodRoot '.blood') 'ui-preview-win'
+$previewDir = Join-Path (Join-Path $stage 'pkg') 'preview'
+New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
+Copy-Item -Force (Join-Path $PSScriptRoot 'package.blood') (Join-Path $previewDir 'package.blood')
 Get-ChildItem -Path (Join-Path $PSScriptRoot 'blood') -Filter '*.blood' | ForEach-Object {
-    Copy-Item -Force $_.FullName (Join-Path $stage "pkg\preview\$($_.Name)")
+    Copy-Item -Force $_.FullName (Join-Path $previewDir $_.Name)
 }
 
 Push-Location $stage
 try {
-    & blood --db db test preview
+    & $bloodExe --db db test preview
     if ($LASTEXITCODE -ne 0) { throw "Blood unit tests failed (exit $LASTEXITCODE)" }
 } finally {
     Pop-Location
