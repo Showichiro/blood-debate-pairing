@@ -4,8 +4,8 @@
   "description": "大会も練習会も、もっと気軽に。運営ノウハウをアルゴリズム化したディベート対戦表作成・配布ツール。",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#f7f7f5",
+  "theme_color": "#f7f7f5",
   "icons": [
     {
       "src": "./icon-192.png",

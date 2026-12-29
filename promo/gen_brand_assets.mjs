@@ -39,8 +39,8 @@ const ogpHtml = `<!doctype html>
     width: 1200px;
     height: 630px;
     overflow: hidden;
-    background: #09090B;
-    color: #F4F4F5;
+    background: #F7F7F5;
+    color: #111113;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
   }
   .canvas {
@@ -48,22 +48,22 @@ const ogpHtml = `<!doctype html>
     width: 1200px;
     height: 630px;
     background:
-      radial-gradient(640px 420px at 84% 48%, rgba(255, 255, 255, 0.04), transparent 70%),
-      linear-gradient(to right, rgba(39, 39, 42, 0.24) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(39, 39, 42, 0.24) 1px, transparent 1px),
-      #09090B;
+      radial-gradient(700px 460px at 82% 45%, rgba(255, 255, 255, 0.72), transparent 72%),
+      linear-gradient(to right, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
+      #F7F7F5;
     background-size: 100% 100%, 60px 60px, 60px 60px, 100% 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 64px 72px;
-    border: 1px solid #1C1C21;
+    padding: 60px 68px;
+    border: 1px solid #E4E4DE;
   }
   .left {
-    width: 560px;
+    width: 540px;
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 26px;
   }
   .brand {
     display: flex;
@@ -74,6 +74,7 @@ const ogpHtml = `<!doctype html>
     width: 68px;
     height: 68px;
     flex: 0 0 68px;
+    filter: drop-shadow(0 8px 18px rgba(17, 17, 19, 0.14));
   }
   .brand-text {
     display: flex;
@@ -85,12 +86,12 @@ const ogpHtml = `<!doctype html>
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.05;
-    color: #F4F4F5;
+    color: #111113;
   }
   .brand-sub {
     font-size: 18px;
     font-weight: 500;
-    color: #A1A1AA;
+    color: #52525B;
     line-height: 1.2;
   }
   .headline {
@@ -98,42 +99,42 @@ const ogpHtml = `<!doctype html>
     font-weight: 700;
     line-height: 1.24;
     letter-spacing: -0.025em;
-    color: #F4F4F5;
+    color: #111113;
   }
   .subtitle {
     font-size: 21px;
     font-weight: 400;
     line-height: 1.55;
-    color: #A1A1AA;
-    max-width: 510px;
+    color: #52525B;
+    max-width: 500px;
   }
   .url {
     font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
     font-size: 16px;
-    color: #71717A;
+    color: #52525B;
     letter-spacing: 0.01em;
-    margin-top: 8px;
+    margin-top: 6px;
   }
   .right {
-    width: 452px;
+    width: 486px;
     display: flex;
     flex-direction: column;
     gap: 16px;
   }
   .card {
-    background: #141417;
-    border: 1px solid #27272A;
+    background: #FFFFFF;
+    border: 1px solid #DCDCD6;
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 16px 40px rgba(17, 17, 19, 0.07);
   }
   .card-hdr {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 18px 22px;
-    border-bottom: 1px solid #232329;
-    background: #111114;
+    padding: 16px 22px;
+    border-bottom: 1px solid #ECECE7;
+    background: #FAFAF8;
   }
   .round-title {
     display: flex;
@@ -143,12 +144,12 @@ const ogpHtml = `<!doctype html>
   .round-name {
     font-size: 19px;
     font-weight: 700;
-    color: #F4F4F5;
+    color: #111113;
     letter-spacing: -0.01em;
   }
   .round-meta {
     font-size: 13px;
-    color: #71717A;
+    color: #52525B;
     font-variant-numeric: tabular-nums;
   }
   .ok-pill {
@@ -157,9 +158,9 @@ const ogpHtml = `<!doctype html>
     gap: 6px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: rgba(16, 185, 129, 0.14);
-    border: 1px solid rgba(52, 211, 153, 0.42);
-    color: #6EE7B7;
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #047857;
     font-size: 14px;
     font-weight: 600;
     line-height: 1;
@@ -169,11 +170,11 @@ const ogpHtml = `<!doctype html>
     flex-direction: column;
   }
   .row {
-    padding: 20px 22px;
+    padding: 16px 22px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    border-bottom: 1px solid #232329;
+    gap: 10px;
+    border-bottom: 1px solid #ECECE7;
   }
   .row:last-child {
     border-bottom: 0;
@@ -187,48 +188,61 @@ const ogpHtml = `<!doctype html>
   .match-room {
     font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
     font-size: 13px;
-    color: #A1A1AA;
+    color: #52525B;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .row-judge {
-    font-size: 14px;
-    color: #A1A1AA;
+    font-size: 13px;
+    color: #52525B;
     font-weight: 500;
   }
   .match-teams {
     display: flex;
     align-items: center;
-    gap: 10px;
-    font-size: 19px;
+    gap: 8px;
+  }
+  .team-chip {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 16px;
     font-weight: 600;
-    color: #F4F4F5;
+    min-width: 0;
+  }
+  .chip-aff {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1E3A8A;
+  }
+  .chip-neg {
+    background: #FFF7ED;
+    border: 1px solid #FED7AA;
+    color: #7C2D12;
   }
   .pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
+    width: 36px;
     height: 22px;
-    border-radius: 6px;
+    border-radius: 5px;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.02em;
+    color: #FFFFFF;
+    flex: 0 0 36px;
   }
-  .pill-aff {
-    background: #27272A;
-    border: 1px solid #3F3F46;
-    color: #F4F4F5;
-  }
-  .pill-neg {
-    background: #18181B;
-    border: 1px solid #303036;
-    color: #A1A1AA;
-  }
+  .pill-aff { background: #1D4ED8; }
+  .pill-neg { background: #C2410C; }
   .vs {
-    font-size: 13px;
+    font-size: 12px;
     color: #71717A;
-    font-weight: 500;
-    margin: 0 2px;
+    font-weight: 600;
+    flex: 0 0 auto;
   }
   .mini-tags {
     display: flex;
@@ -236,11 +250,11 @@ const ogpHtml = `<!doctype html>
     justify-content: flex-end;
   }
   .mini-tag {
-    padding: 7px 12px;
+    padding: 7px 13px;
     border-radius: 8px;
-    background: #141417;
-    border: 1px solid #27272A;
-    color: #A1A1AA;
+    background: #FFFFFF;
+    border: 1px solid #DCDCD6;
+    color: #3F3F46;
     font-size: 13px;
     font-weight: 500;
   }
@@ -277,9 +291,9 @@ const ogpHtml = `<!doctype html>
               <span class="row-judge">J: 田中</span>
             </div>
             <div class="match-teams">
-              <span class="pill pill-aff">Aff</span><span>早稲田A</span>
+              <div class="team-chip chip-aff"><span class="pill pill-aff">Aff</span><span>早稲田A</span></div>
               <span class="vs">vs</span>
-              <span class="pill pill-neg">Neg</span><span>慶應A</span>
+              <div class="team-chip chip-neg"><span class="pill pill-neg">Neg</span><span>慶應A</span></div>
             </div>
           </div>
           <div class="row">
@@ -288,9 +302,9 @@ const ogpHtml = `<!doctype html>
               <span class="row-judge">J: 佐藤</span>
             </div>
             <div class="match-teams">
-              <span class="pill pill-aff">Aff</span><span>慶應B</span>
+              <div class="team-chip chip-aff"><span class="pill pill-aff">Aff</span><span>慶應B</span></div>
               <span class="vs">vs</span>
-              <span class="pill pill-neg">Neg</span><span>東大A</span>
+              <div class="team-chip chip-neg"><span class="pill pill-neg">Neg</span><span>東大A</span></div>
             </div>
           </div>
           <div class="row">
@@ -299,9 +313,9 @@ const ogpHtml = `<!doctype html>
               <span class="row-judge">J: 高橋</span>
             </div>
             <div class="match-teams">
-              <span class="pill pill-aff">Aff</span><span>早稲田B</span>
+              <div class="team-chip chip-aff"><span class="pill pill-aff">Aff</span><span>早稲田B</span></div>
               <span class="vs">vs</span>
-              <span class="pill pill-neg">Neg</span><span>上智A</span>
+              <div class="team-chip chip-neg"><span class="pill pill-neg">Neg</span><span>上智A</span></div>
             </div>
           </div>
         </div>
