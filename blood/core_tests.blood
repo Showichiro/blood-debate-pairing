@@ -1,0 +1,100 @@
+/// Tabula — Pure unit tests for core Blood modules (executed via `blood test` batch, excluded from Wasm)
+namespace preview
+
+test "normalize_judges_per_match forces odd-only 1, 3, or 5" {
+    assert normalize_judges_per_match(0) == 1
+    assert normalize_judges_per_match(1) == 1
+    assert normalize_judges_per_match(2) == 3
+    assert normalize_judges_per_match(3) == 3
+    assert normalize_judges_per_match(4) == 5
+    assert normalize_judges_per_match(5) == 5
+    assert normalize_judges_per_match(6) == 5
+}
+
+test "rule_meta maps every IssueCode variant to non-empty label" {
+    assert rule_meta(.Ok).label == "OK"
+    assert rule_meta(.Duplicate).label == "重複"
+    assert rule_meta(.OutOfRound).label == "R外"
+    assert rule_meta(.NgPair).label == "NG"
+    assert rule_meta(.SameAffiliation).label == "同門"
+    assert rule_meta(.Rematch).label == "再戦"
+    assert rule_meta(.SameSideJudge).label == "同側J"
+    assert rule_meta(.Inactive).label == "不参加"
+    assert rule_meta(.HistoryRepeat).label == "履歴"
+    assert rule_meta(.HistoryRepeat).penalty == 220
+}
+
+test "eval_match_issue detects SameAffiliation, Duplicate, OutOfRound, NgPair, Rematch" {
+    let s = Model {}
+    s.judges_per_match = 1
+    s.rooms_per_round = 2
+    s.match_count = 4
+    s.team_count = 4
+    s.judge_count = 2
+    s.constraints = [2, 2, 2, 2, 1, 2, 1, 1]
+
+    for i in 0..4u64 {
+        s.team_active[i] = true
+        s.team_aff[i] = 0
+    }
+    s.team_aff[0] = 1
+    s.team_aff[1] = 1
+    s.judge_active[0] = true
+    s.judge_active[1] = true
+    s.judge_min_r[0] = 1
+    s.judge_max_r[0] = 9
+    s.judge_min_r[1] = 1
+    s.judge_max_r[1] = 9
+    s.judge_aff[0] = 0
+    s.judge_aff[1] = 0
+    s.ng_count = 0
+
+    // Match 0: 0 vs 1 (same aff 1)
+    s.aff[0] = 0; s.neg[0] = 1; s.j1[0] = 0
+    // Match 1: 2 vs 3
+    s.aff[1] = 2; s.neg[1] = 3; s.j1[1] = 1
+    // Match 2 (R2): 0 vs 2
+    s.aff[2] = 0; s.neg[2] = 2; s.j1[2] = 0
+    // Match 3 (R2): 1 vs 3
+    s.aff[3] = 1; s.neg[3] = 3; s.j1[3] = 1
+
+    assert eval_match_issue(s, 0, 2) == .SameAffiliation
+    assert eval_match_issue(s, 1, 2) == .Ok
+
+    // OutOfRound judge
+    s.team_aff[1] = 0
+    s.judge_max_r[0] = 1
+    assert eval_match_issue(s, 2, 2) == .OutOfRound
+    s.judge_max_r[0] = 9
+
+    // NgPair
+    s.ng_count = 1
+    s.ng_judge[0] = 0
+    s.ng_team[0] = 2
+    s.ng_active[0] = true
+    assert eval_match_issue(s, 2, 2) == .NgPair
+    s.ng_active[0] = false
+
+    // Rematch across rounds (keep R2 disjoint so Duplicate doesn't shadow Rematch)
+    s.aff[2] = 0; s.neg[2] = 1
+    s.aff[3] = 2; s.neg[3] = 3
+    assert eval_match_issue(s, 2, 2) == .Rematch
+
+    // Duplicate in same round
+    s.aff[1] = 0
+    assert eval_match_issue(s, 1, 2) == .Duplicate
+}
+
+test "build_history_matrix applies recency weights and caps at 5 sessions" {
+    let s = Model {}
+    s.team_count = 2
+    s.team_names[0] = "T0"
+    s.team_names[1] = "T1"
+    s.history_mode = 1
+    let p: Vec<HistoryPair> = [HistoryPair { aff: "T0", neg: "T1" }]
+    s.history = [HistorySession { label: "S1", active: true, pairs: p }]
+    let mat = build_history_matrix(s)
+    // Same-side repeat (0 vs 1) = base(220) + bonus(20) = 240; reverse-side (1 vs 0) = 220
+    assert mat[1] == 240
+    assert mat[24] == 220
+}

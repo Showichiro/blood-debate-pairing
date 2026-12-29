@@ -26,5 +26,8 @@ Package {
         "set_theme",
         "get_theme",
     ] }
-    batches: [Batch { name: "preview", include: ["pkg/preview/*.blood"] }]
+    batches: [
+        Batch { name: "preview", include: ["pkg/preview/*.blood"], exclude: ["pkg/preview/*_tests.blood"] }
+        Batch { name: "tests", marks: [.Test, .Leaf], include: ["pkg/preview/*_tests.blood"] }
+    ]
 }

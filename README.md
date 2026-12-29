@@ -30,11 +30,23 @@
 - **練習履歴（大会スコープ）:** 直近5回までのチーム対戦履歴を保存し、リセンシー重み付きソフト制約として次回編成に加味（テキスト貼付・1タップ記録に対応）
 - **サーバーレス共有:** ラウンド別テキストコピー、圧縮 URL によるロック付き閲覧専用リンク（`#view=`）と運営引き継ぎリンク（`#edit=`）、CSV・JSON バックアップ保存/復元
 
-## ビルド & ローカル確認
+## 構成
+
+- **`blood/`（16モジュール・`namespace preview`）:**
+  - 純粋コア: `constants.blood`, `model.blood`, `history.blood`, `constraints.blood`（`IssueCode` / `RuleMeta`）, `optimizer.blood`, `codec.blood`
+  - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`, `frame.blood`
+  - 単体テスト: `core_tests.blood`（`package.blood` の `tests` バッチで実行・Wasm ビルドからは除外）
+- **`web/`（7モジュール）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `toast.js`, `modals.js`, `tabula.js` + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
+- **ビルド & テスト:** `package.blood`, `build-web.ps1`, `test.ps1`, `serve-web.mjs`
+
+## ビルド・テスト & ローカル確認
 
 ```powershell
 # Blood Wasm ビルド（docs/ に出力）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-web.ps1
+
+# 自動テスト一括実行（Node テスト + Blood ネイティブ単体テスト）
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\test.ps1
 
 # ローカルサーバー起動
 node .\serve-web.mjs
