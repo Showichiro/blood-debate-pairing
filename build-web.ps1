@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$BloodRoot = $(if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood') }),
+    [string]$BloodRoot = $(if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { Join-Path (Split-Path $PSScriptRoot -Parent) 'blood' }),
     [string]$OutDir = (Join-Path $PSScriptRoot 'docs'),
     [int]$Height = 720
 )
@@ -7,10 +7,11 @@
 $ErrorActionPreference = 'Stop'
 
 $pathSep = [System.IO.Path]::PathSeparator
+$defaultBloodExe = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe' } else { $null }
 $bloodExe = if ($env:BLOOD_EXE) {
     $env:BLOOD_EXE
-} elseif (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe')) {
-    (Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin\blood.exe')
+} elseif ($defaultBloodExe -and (Test-Path $defaultBloodExe)) {
+    $defaultBloodExe
 } else {
     'blood'
 }

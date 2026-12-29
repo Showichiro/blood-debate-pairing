@@ -1,10 +1,14 @@
 param(
-    [string]$BloodRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'blood'),
+    [string]$BloodRoot = $(if ($env:BLOOD_REPO) { $env:BLOOD_REPO } else { Join-Path (Split-Path $PSScriptRoot -Parent) 'blood' }),
     [string]$OutDir = (Join-Path $PSScriptRoot 'dist')
 )
 
 $ErrorActionPreference = 'Stop'
-$env:Path = '$env:LOCALAPPDATA\Programs\Blood\bin;C:\Program Files\LLVM\bin;' + $env:Path
+$bloodBin = if ($env:BLOOD_EXE) { Split-Path $env:BLOOD_EXE -Parent } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Programs\Blood\bin' } else { $null }
+$extraBins = @()
+if ($bloodBin -and (Test-Path $bloodBin)) { $extraBins += $bloodBin }
+if (Test-Path 'C:\Program Files\LLVM\bin') { $extraBins += 'C:\Program Files\LLVM\bin' }
+if ($extraBins.Count -gt 0) { $env:Path = ($extraBins -join [System.IO.Path]::PathSeparator) + [System.IO.Path]::PathSeparator + $env:Path }
 $env:BLOOD_STD_STORE = '0'
 
 $stage = Join-Path $BloodRoot '.blood\tabula-desktop-win'
