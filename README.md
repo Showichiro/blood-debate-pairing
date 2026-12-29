@@ -29,6 +29,7 @@
 - **手動微調整:** 各枠のプルダウン切替、Aff/Neg 反転、行ごとの固定（ロック）、別ラウンド・枠への単一試合 `移動`
 - **練習履歴（大会スコープ）:** 直近5回までのチーム対戦履歴を保存し、リセンシー重み付きソフト制約として次回編成に加味（テキスト貼付・1タップ記録に対応）
 - **サーバーレス共有:** ラウンド別テキストコピー、圧縮 URL によるロック付き閲覧専用リンク（`#view=`）と運営引き継ぎリンク（`#edit=`）、CSV・JSON バックアップ保存/復元
+- **オフライン PWA 対応:** バージョン付き Service Worker（`web/sw.js` → `docs/sw.js`）により、一度読み込めば電波の届かない会場でも対戦表の作成・閲覧・`#view=` 共有リンク起動に対応
 
 ## 構成
 
@@ -38,7 +39,7 @@
   - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`（`on_with_host`）
   - 単体テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む・Wasm ビルドからは除外）
 - **`desktop/`（Windows ネイティブ GUI ターゲット）:** `package.blood`, `host_desktop.blood`（`layer TabulaHost.Desktop`）, `main.blood`（`ui.app.run`）
-- **`web/`（6モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `public/`（favicon / PWA / OGP / `.nojekyll`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
+- **`web/`（7モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `sw.js`, `public/`（favicon / PWA / OGP / `.nojekyll`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
 - **ビルド・CI/CD & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`, `.github/workflows/ci-deploy.yml`
 
 ## CI/CD（GitHub Actions → GitHub Pages）

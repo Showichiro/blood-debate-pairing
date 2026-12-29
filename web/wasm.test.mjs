@@ -138,3 +138,20 @@ test('schedule text, round text, CSV, and master TSV exports include active judg
   const tsv = readStr(e.export_master_tsv)
   assert.ok(tsv.length > 0)
 })
+
+test('docs/sw.js is stamped with cache version and precaches only existing files in docs/', () => {
+  const docsDir = path.resolve(import.meta.dirname, '..', 'docs')
+  const swPath = path.join(docsDir, 'sw.js')
+  assert.equal(fs.existsSync(swPath), true, 'missing docs/sw.js')
+  const sw = fs.readFileSync(swPath, 'utf8')
+  assert.equal(sw.includes('__ASSET_VER__'), false, 'unstamped __ASSET_VER__ left in docs/sw.js')
+  const m = sw.match(/PRECACHE_URLS\s*=\s*\[([\s\S]*?)\]/)
+  assert.ok(m, 'PRECACHE_URLS array not found in docs/sw.js')
+  const urls = [...m[1].matchAll(/'([^']+)'/g)].map((hit) => hit[1])
+  assert.ok(urls.length >= 15, `expected full precache list, got ${urls.length}`)
+  for (const raw of urls) {
+    const clean = raw.split('?')[0].replace(/^\.\//, '')
+    if (!clean) continue
+    assert.equal(fs.existsSync(path.join(docsDir, clean)), true, `precached file missing from docs/: ${clean}`)
+  }
+})

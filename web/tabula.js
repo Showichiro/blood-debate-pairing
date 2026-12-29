@@ -170,6 +170,16 @@ const stateDirtyKey = (jsonStr) => {
 }
 
 export function tabulaInstall(ui, send, cleanups) {
+  if (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ) {
+    try {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {})
+    } catch {}
+  }
+
   const initialDark = readSavedTheme()
   applyHostTheme(initialDark, false)
   if (typeof ui.tabulaSetTheme === 'function') ui.tabulaSetTheme(initialDark)

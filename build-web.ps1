@@ -161,6 +161,7 @@ foreach ($a in $webAssets) {
     $hashInput += (Get-FileHash (Join-Path $webDir $a) -Algorithm SHA256).Hash
 }
 $hashInput += (Get-FileHash (Join-Path $webDir 'index.html') -Algorithm SHA256).Hash
+$hashInput += (Get-FileHash (Join-Path $webDir 'sw.js') -Algorithm SHA256).Hash
 $bytes = [System.Text.Encoding]::UTF8.GetBytes($hashInput)
 $sha = [System.Security.Cryptography.SHA256]::Create()
 $assetVer = ([System.BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-', '').Substring(0, 10).ToLower()
@@ -344,10 +345,11 @@ $hostJs = Patch-Text $hostJs `
     'host.js restore before first paint'
 [System.IO.File]::WriteAllText($hostPath, $hostJs, $utf8NoBom)
 
-# Render web/index.html with cache-bust hash & disable Jekyll on GitHub Pages
+# Render web/index.html & web/sw.js with cache-bust hash
 $indexHtml = [System.IO.File]::ReadAllText((Join-Path $webDir 'index.html')).Replace('{{HASH}}', $assetVer)
 [System.IO.File]::WriteAllText((Join-Path $OutDir 'index.html'), $indexHtml, $utf8NoBom)
-[System.IO.File]::WriteAllText((Join-Path $OutDir '.nojekyll'), "", $utf8NoBom)
+$swJs = (Read-TextLF (Join-Path $webDir 'sw.js')).Replace('__ASSET_VER__', $assetVer)
+[System.IO.File]::WriteAllText((Join-Path $OutDir 'sw.js'), $swJs, $utf8NoBom)
 
 Write-Host "Web build complete: $OutDir"
 Write-Host "cache-bust: $assetVer"
