@@ -502,6 +502,19 @@ pub fn export_model_json(s: Model, mut out: [u8]) -> u32 {
     write_utf8(std.json.encode(model_to_persist(s)), mut out)
 }
 
+pub fn export_persist_json_str(s: Model) -> str {
+    std.json.encode(model_to_persist(s))
+}
+
+pub fn apply_persist_json_str(mut s: Model, text: str) -> bool {
+    let n = text.len()
+    if n == 0 || n > MAX_PERSIST_BYTES { return false }
+    let bytes: Vec<u8> = []
+    for i in 0..n { bytes.push(text.byte(i)) }
+    let len = bytes.len()
+    apply_persist_json(mut s, bytes[0u64..len])
+}
+
 fn looks_like_builtin_sample(s: Model) -> bool {
     s.team_count == 9 && s.judge_count == 13 && s.team_names[0] == "サークルA1" && s.judge_names[3] == "D"
 }

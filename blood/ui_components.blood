@@ -467,3 +467,29 @@ fn draw_empty_note(pal: Palette, mut v: ui.View<Msg>, key: str, text: str) {
     }
 }
 
+fn draw_toast_bar(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
+    let pal = ctx.pal
+    let has_undo = s.toast_undo_json != ""
+    let bar = v.style(ui.Style {
+        radius: RADIUS_MD
+        corners: .Rounded
+        bg: .Some(pal.bg_surface)
+        border_w: 1.0
+        border: .Some(if has_undo { pal.border_active } else { pal.border_control })
+        pad: ui.Insets.xy(if ctx.compact { SPACE_3 } else { SPACE_4 }, SPACE_2)
+    })
+    let tx = v.style(ui.Style {
+        font: ui.Font.sized(if ctx.compact { TEXT_CALLOUT } else { TEXT_BODY }, ui.FACE_MEDIUM)
+        color: .Some(pal.text_main)
+    })
+    let bh = ctrl_h(ctx.compact)
+    let msg_text = s.toast_text.clone()
+    v.row("toast-bar", ui.Box { gap: SPACE_2, align: .Center, style: bar }) { mut v =>
+        v.text_box("toast-tx", msg_text, .Fill, .Hug, tx)
+        if has_undo {
+            fixed_btn_h(pal, mut v, "toast-undo", "元に戻す", if ctx.compact { 88.0 } else { 92.0 }, bh, TEXT_CALLOUT, .Primary, false, .UndoToast)
+        }
+        fixed_btn_h(pal, mut v, "toast-dismiss", "×", if ctx.compact { 44.0 } else { 36.0 }, bh, TEXT_HEADLINE, .Quiet, false, .DismissToast)
+    }
+}
+

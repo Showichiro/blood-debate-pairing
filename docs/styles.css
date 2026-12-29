@@ -129,43 +129,6 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* Toast */
-#toast[hidden] { display: none !important }
-#toast {
-  position: fixed;
-  left: 50%;
-  bottom: max(var(--space-4), env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 50;
-  max-width: min(440px, calc(100% - 32px));
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg-btn);
-  color: var(--text-main);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  font: 500 var(--text-caption)/1.4 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: left;
-}
-#toast.undo { pointer-events: auto }
-#toast-undo {
-  appearance: none;
-  min-height: 36px;
-  background: var(--bg-surface);
-  color: var(--text-main);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-3);
-  font: 600 var(--text-caption)/1.33 var(--font-sans);
-  cursor: pointer;
-  pointer-events: auto;
-}
-#toast-undo[hidden] { display: none !important }
-
 /* Modals & Sheets */
 #share-sheet[hidden], #add-teams[hidden], #add-judges[hidden], #start-modal[hidden], #history-modal[hidden], #rename-modal[hidden], #aff-modal[hidden], #handoff-modal[hidden] { display: none !important }
 #share-sheet, #add-teams, #add-judges, #start-modal, #history-modal, #rename-modal, #aff-modal, #handoff-modal {
@@ -394,7 +357,7 @@ canvas, #access, #access-overlay, :is(#access, #access-overlay) button { positio
   }
   .mm-panel, .sh-panel { width: 100%; padding: var(--space-4); max-height: calc(100dvh - 32px) }
   .mm-panel textarea, #sh-preview { min-height: 96px; max-height: 28dvh }
-  .mm-cancel, .mm-primary, .mm-danger, #sh-cancel, #sh-copy, .sh-quiet, .chip, #sh-scope button, #toast-undo {
+  .mm-cancel, .mm-primary, .mm-danger, #sh-cancel, #sh-copy, .sh-quiet, .chip, #sh-scope button {
     min-height: 44px;
     min-width: 44px;
   }

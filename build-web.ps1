@@ -86,7 +86,9 @@ $renderJs = Patch-Text $renderJs `
 # Copy Wasm + shaders + web source assets
 Copy-Item -Force (Join-Path $stage 'surface.wasm') (Join-Path $OutDir 'surface.wasm')
 Copy-Item -Force (Join-Path $stage 'pkg\ui\linux\shaders.wgsl.inc') (Join-Path $OutDir 'ui.wgsl')
-$webAssets = @('styles.css', 'codec.js', 'theme.js', 'toast.js', 'modals.js', 'tabula.js')
+$webAssets = @('styles.css', 'codec.js', 'theme.js', 'modals.js', 'tabula.js')
+$staleToast = Join-Path $OutDir 'toast.js'
+if (Test-Path $staleToast) { Remove-Item -Force $staleToast }
 foreach ($a in $webAssets) {
     Copy-Item -Force (Join-Path $webDir $a) (Join-Path $OutDir $a)
 }
@@ -155,6 +157,24 @@ $winJs = Patch-Text $winJs `
     tabulaGetTheme() {
       if (typeof e.get_theme !== 'function') return 0
       return guard(() => e.get_theme(handle) >>> 0)
+    },
+    tabulaShowToast(text, undoJson = '') {
+      if (typeof e.show_toast !== 'function') return 0
+      const tBytes = encoder.encode(String(text || ''))
+      const uBytes = encoder.encode(String(undoJson || ''))
+      const total = tBytes.length + uBytes.length
+      if (total > 131072) return 0
+      return guard(() => {
+        ensurePlane(planes.input, Math.max(1, total))
+        const mem = new Uint8Array(e.memory.buffer, planes.input.ptr, total)
+        if (tBytes.length > 0) mem.set(tBytes, 0)
+        if (uBytes.length > 0) mem.set(uBytes, tBytes.length)
+        return e.show_toast(handle, planes.input.ptr, tBytes.length, planes.input.ptr + tBytes.length, uBytes.length) >>> 0
+      })
+    },
+    tabulaClearToast(expectedId = 0) {
+      if (typeof e.clear_toast !== 'function') return false
+      return guard(() => !!e.clear_toast(handle, expectedId >>> 0))
     },
     tabulaMasterImport(text) {
       if (typeof text !== 'string' || typeof e.import_master_data !== 'function') return false

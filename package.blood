@@ -25,6 +25,8 @@ Package {
         "append_history_session",
         "set_theme",
         "get_theme",
+        "show_toast",
+        "clear_toast",
     ] }
     batches: [
         Batch { name: "preview", include: ["pkg/preview/*.blood"], exclude: ["pkg/preview/*_tests.blood"] }

@@ -1,6 +1,5 @@
 import { encodeSharePayload, decodeSharePayload } from './codec.js'
 import { readSavedTheme, applyHostTheme } from './theme.js'
-import { createToastController } from './toast.js'
 import { createModalRegistry } from './modals.js'
 
 const STORAGE_KEY = 'tabula_state_v1'
@@ -178,23 +177,27 @@ export function tabulaInstall(ui, send, cleanups) {
     }
   }
 
-  const toast = createToastController({
-    toastEl: document.getElementById('toast'),
-    toastText: document.getElementById('toast-text'),
-    undoBtn: document.getElementById('toast-undo'),
-    cleanups,
-    onUndoSnap: (snap) => {
-      try {
-        if (!ui.tabulaImport(snap)) return false
-        send()
-        persistNow()
-        return true
-      } catch {
-        return false
-      }
-    },
-  })
-  const { flash, flashUndo } = toast
+  let toastTimer = 0
+  const clearToastTimer = () => {
+    if (toastTimer) clearTimeout(toastTimer)
+    toastTimer = 0
+  }
+  const showToast = (text, undoJson, durationMs) => {
+    clearToastTimer()
+    if (typeof ui.tabulaShowToast !== 'function') return
+    const id = ui.tabulaShowToast(text, undoJson || '')
+    send()
+    if (id && durationMs > 0) {
+      toastTimer = setTimeout(() => {
+        toastTimer = 0
+        if (!ui || ui.dead || typeof ui.tabulaClearToast !== 'function') return
+        if (ui.tabulaClearToast(id)) send()
+      }, durationMs)
+    }
+  }
+  const flash = (text) => showToast(text, '', 3500)
+  const flashUndo = (label, snapshotJson) => showToast('「' + label + '」を削除しました', snapshotJson || '', 5000)
+  cleanups.push(clearToastTimer)
 
   let saveTimer = 0
   ui.tabulaTouch = () => {
@@ -202,8 +205,7 @@ export function tabulaInstall(ui, send, cleanups) {
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       saveTimer = 0
-      if (persistNow()) flash('保存済み')
-      else flash('保存できません')
+      if (!persistNow()) flash('保存できません')
     }, 400)
   }
   cleanups.push(() => {

@@ -1,8 +1,8 @@
-import { tabulaInstall } from './tabula.js?v=3f74e28f53'
+import { tabulaInstall } from './tabula.js?v=5a81e7b80d'
 import { EV, A11Y_ACT, ROLE, A11Y_FLAG, CTRL_OVERLAY, EDIT_OP, STRIDE } from './abi.js'
 import { bindEditor } from './editor.js'
-import { openWindow } from './window.js?v=3f74e28f53'
-import { load, renderer } from './render.js?v=3f74e28f53'
+import { openWindow } from './window.js?v=5a81e7b80d'
+import { load, renderer } from './render.js?v=5a81e7b80d'
 
 // Browsers wrap `setTimeout` delays past signed 32-bit int max to 1 ms.
 export const MAX_TIMEOUT_MS = 2_147_483_647
@@ -859,7 +859,7 @@ export async function start(opts = {}) {
     failRuntime(err, true)
   }
   const [wasmRes, renRes] = await Promise.allSettled([
-    load('surface.wasm?v=3f74e28f53').then(r => r.arrayBuffer()),
+    load('surface.wasm?v=5a81e7b80d').then(r => r.arrayBuffer()),
     renderer(back, onDeviceLost, overlayBack),
   ])
   let destroyRenderer = renRes.status === 'fulfilled' ? renRes.value[2] : () => {}

@@ -55,6 +55,8 @@ pub enum Msg {
     PickJudgeAff(u64, u8),
     PickJudgeWindow(u64, u8),
     CloseMasterMenu,
+    DismissToast,
+    UndoToast,
 }
 
 /// 各試合スロット (aff, neg, j1, j2, j3) はインデックスで保持する。
@@ -126,6 +128,10 @@ pub struct Model {
     history: Vec<HistorySession> = []
     // Precomputed 24x24 history penalty matrix (non-persisted cache, rebuilt outside optimize loop)
     hist_mat: [i64; 576] = [0i64; 576]
+    // Transient toast/undo banner state (not persisted in PersistV2)
+    toast_text: str = ""
+    toast_undo_json: str = ""
+    toast_id: u64 = 0
 }
 
 fn next_rand(seed: u64) -> u64 {
@@ -430,5 +436,23 @@ fn round_window_label(min_r: u8, max_r: u8) -> str {
     if hi >= 9 { return "R${lo}〜" }
     if lo == hi { return "R${lo}のみ" }
     "R${lo}〜R${hi}"
+}
+
+pub fn apply_show_toast(mut s: Model, text: str, undo_json: str) -> u64 {
+    s.toast_id += 1
+    s.toast_text = text.clone()
+    s.toast_undo_json = undo_json.clone()
+    s.toast_id
+}
+
+pub fn apply_clear_toast(mut s: Model, expected_id: u64) -> bool {
+    if expected_id == 0 || s.toast_id == expected_id {
+        if s.toast_text != "" || s.toast_undo_json != "" {
+            s.toast_text = ""
+            s.toast_undo_json = ""
+            return true
+        }
+    }
+    false
 }
 

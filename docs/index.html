@@ -29,7 +29,7 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#f7f7f5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
-<link rel="stylesheet" href="./styles.css?v=3f74e28f53">
+<link rel="stylesheet" href="./styles.css?v=5a81e7b80d">
 </head>
 <body>
 <main>
@@ -39,7 +39,6 @@
     <div id="access"></div>
   </div>
   <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
-  <div id="toast" hidden role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>元に戻す</button></div>
   <div id="share-sheet" hidden>
     <div class="mm-back"></div>
     <div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sh-title">
@@ -167,6 +166,6 @@
   </div>
   <p id="error" role="alert" hidden></p>
 </main>
-<script type="module" src="host.js?v=3f74e28f53"></script>
+<script type="module" src="host.js?v=5a81e7b80d"></script>
 </body>
 </html>

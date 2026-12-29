@@ -265,3 +265,25 @@ pub fn hard_violation_count_export(handle: u64) -> u32 {
     let n = hard_violation_count(s.model)
     if n > 4294967295 { 4294967295u32 } else { n.to_u32() }
 }
+
+@export("show_toast")
+pub fn show_toast(handle: u64, text: [u8], undo: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let t_len = text.len()
+    let u_len = undo.len()
+    let t_str = std.text.from_utf8_lossy(text[0u64..t_len])
+    let u_str = if u_len > 0 { std.text.from_utf8_lossy(undo[0u64..u_len]) } else { "" }
+    let id = apply_show_toast(mut s.model, t_str, u_str)
+    s.surface.win.invalidate()
+    id.to_u32()
+}
+
+@export("clear_toast")
+pub fn clear_toast(handle: u64, expected_id: u32) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let changed = apply_clear_toast(mut s.model, expected_id.to_u64())
+    if changed { s.surface.win.invalidate() }
+    changed
+}

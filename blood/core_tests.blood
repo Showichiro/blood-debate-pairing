@@ -175,3 +175,46 @@ test "on_with_host invokes TabulaHost effects without DOM or filesystem" {
     assert log.modal_calls == 2
     assert log.last_modal == 4u32
 }
+
+test "apply_show_toast, Msg.UndoToast, and Msg.DismissToast manage transient banner and restore state" {
+    let s = Model {}
+    let original_name = s.team_names[0].clone()
+    let snap = export_persist_json_str(s)
+
+    // Mutate team name, then trigger Undo toast with pre-edit snapshot
+    s.team_names[0] = "変更後チーム"
+    let id1 = apply_show_toast(mut s, "「${original_name}」を削除しました", snap)
+    assert id1 == 1u64
+    assert s.toast_text != ""
+    assert s.toast_undo_json != ""
+
+    // Stale clear_toast id must not clear newer toast
+    assert apply_clear_toast(mut s, 99u64) == false
+    assert s.toast_text != ""
+
+    // Undo restores state, clears undo JSON, updates message, increments toast_id, and triggers save_state
+    let buf: std.sync.Shared<std.sync.Mutex<MockHostLog>> =
+        std.sync.Shared.new_mutex<MockHostLog>(MockHostLog {})
+    defer release_mock_host(move buf)
+    let cmds = provide { TabulaHost.Mock(buf) } {
+        on_with_host(mut s, .UndoToast, ui.Cmds.new<Msg>())
+    }
+    let _ = move cmds
+    assert s.team_names[0] == original_name
+    assert s.toast_undo_json == ""
+    assert s.toast_text == "元に戻しました"
+    assert s.toast_id == 2u64
+
+    let save_calls = std.sync.Shared.with_mutex<MockHostLog, u64>(buf, |mut st: MockHostLog| -> u64 {
+        st.save_calls
+    })
+    assert save_calls == 1
+
+    // DismissToast clears toast_text and toast_undo_json
+    let cmds2 = provide { TabulaHost.Mock(buf) } {
+        on_with_host(mut s, .DismissToast, ui.Cmds.new<Msg>())
+    }
+    let _ = move cmds2
+    assert s.toast_text == ""
+    assert s.toast_undo_json == ""
+}
