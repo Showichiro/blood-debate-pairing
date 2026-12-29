@@ -1,0 +1,434 @@
+/// Tabula — Core data model, Msg, and pure roster/index/filter queries
+namespace preview
+
+@derive(Copy, Eq)
+pub enum Msg {
+    SetTab(u8),
+    ToggleViewerMode,
+    ToggleTheme,
+    ToggleHelp,
+    ToggleAdvanced,
+    SetViewerRound(u8),
+    CycleViewerTeam,
+    CycleViewerJudge,
+    ClearViewerFilter,
+    AutoGenerate,
+    ResetSample,
+    StartFreshTournament,
+    CreateScheduleFromMaster,
+    ToggleLock(u64),
+    SwapSides(u64),
+    OpenPicker(u64, u8),
+    ClosePicker,
+    PickTeam(u64, u8, u8),
+    PickJudge(u64, u8, u8),
+    ToggleTeam(u64),
+    ToggleJudge(u64),
+    CycleJudgeMaxR(u64),
+    ToggleNg(u64),
+    CycleNgJudge(u64),
+    CycleNgTeam(u64),
+    AddNg,
+    RemoveNg(u64),
+    CycleConstraint(u64),
+    CycleHistoryMode,
+    ToggleHistorySession(u64),
+    DeleteHistorySession(u64),
+    RequestRecordHistory,
+    RequestPasteHistory,
+    SetJudgesPerMatch(u8),
+    SetMatchesPerTeam(u8),
+    SetMaxRooms(u8),
+    RebuildSlots,
+    SetSearchIters(u64),
+    OpenShare,
+    RequestAddTeams,
+    RequestAddJudges,
+    RequestEditTeam(u64),
+    RequestEditJudge(u64),
+    RequestNewTeamAff(u64),
+    RequestNewJudgeAff(u64),
+    ToggleTeamAff(u64),
+    ToggleJudgeAff(u64),
+    ToggleJudgeWindow(u64),
+    PickTeamAff(u64, u8),
+    PickJudgeAff(u64, u8),
+    PickJudgeWindow(u64, u8),
+    CloseMasterMenu,
+}
+
+/// 各試合スロット (aff, neg, j1, j2, j3) はインデックスで保持する。
+/// 名前は `str` なので Model は Copy にしない。最適化の内側は PairSnap だけをコピーする。
+pub struct Model {
+    // 0 マスタ, 1 設定, 2 対戦表, 3 集計. First visit opens on the sample pairing table.
+    tab: u8 = 2
+    is_sample: bool = true
+    has_generated: bool = false
+    viewer_mode: bool = false
+    viewer_locked: bool = false
+    is_dark: bool = false
+    show_help: bool = false
+    show_advanced: bool = false
+    // Host poll. 0 none, 1 share, 2 add teams, 3 add judges, 4 start fresh modal,
+    // 100+i team edit, 200+i judge edit, 300+i new team aff, 400+i new judge aff.
+    pending_ui_action: u32 = 0
+    // 0 closed, 1 team affiliation, 2 judge affiliation, 3 judge round window.
+    master_menu: u8 = 0
+    master_menu_idx: u8 = 0
+    // Dropdown picker state: kind 0=Aff, 1=Neg, 2=J1, 3=J2, 4=J3, 5=J4, 6=J5
+    picker_open: bool = false
+    picker_match: u64 = 0
+    picker_kind: u8 = 0
+    // Transient single-match grab/move UI state: 999 = none selected
+    // Viewer quick filters: 0 = すべて, 1..N = 対象インデックス+1
+    viewer_round: u8 = 0
+    viewer_team: u8 = 0
+    viewer_judge: u8 = 0
+    judges_per_match: u8 = 1
+    matches_per_team: u8 = 3
+    max_rooms: u8 = 4
+    rooms_per_round: u8 = 4
+    team_count: u8 = 9
+    judge_count: u8 = 13
+    match_count: u8 = 12
+    aff_count: u8 = 4
+    search_iters: u64 = 2500
+    seed: u64 = 123456789
+    gen_count: u64 = 0
+    team_names: [str; 24] = DEFAULT_TEAM_NAMES
+    judge_names: [str; 32] = DEFAULT_JUDGE_NAMES
+    aff_names: [str; 32] = DEFAULT_AFF_NAMES
+    team_aff: [u8; 24] = DEFAULT_TEAM_AFF
+    judge_aff: [u8; 32] = DEFAULT_JUDGE_AFF
+    // Initial pairings from the Google Sheet "対戦表" (R1..R3) + R4 preset slots
+    aff: [u8; 32] = DEFAULT_AFF
+    neg: [u8; 32] = DEFAULT_NEG
+    j1: [u8; 32] = DEFAULT_J1
+    j2: [u8; 32] = DEFAULT_J2
+    j3: [u8; 32] = DEFAULT_J3
+    j4: [u8; 32] = [0u8; 32]
+    j5: [u8; 32] = [0u8; 32]
+    locked: [bool; 32] = [false; 32]
+    // Active flags and round window (max 9 = 全R)
+    team_active: [bool; 24] = DEFAULT_TEAM_ACTIVE
+    judge_active: [bool; 32] = DEFAULT_JUDGE_ACTIVE
+    judge_min_r: [u8; 32] = [1u8; 32]
+    judge_max_r: [u8; 32] = DEFAULT_JUDGE_MAX
+    // Editable NG rules (initial 2 from Google Sheet: A × 一般A, C × サークルA1)
+    ng_count: u64 = 2
+    ng_judge: [u8; 16] = DEFAULT_NG_JUDGE
+    ng_team: [u8; 16] = DEFAULT_NG_TEAM
+    ng_active: [bool; 16] = DEFAULT_NG_ACTIVE
+    // Constraint modes from "設定": 2=ハード, 1=ソフト, 0=無視
+    constraints: [u8; 8] = [2, 2, 2, 2, 1, 2, 1, 1]
+    // Tournament-scoped practice match history (team-vs-team only, newest at index 0)
+    history_mode: u8 = 1
+    history: Vec<HistorySession> = []
+    // Precomputed 24x24 history penalty matrix (non-persisted cache, rebuilt outside optimize loop)
+    hist_mat: [i64; 576] = [0i64; 576]
+}
+
+fn next_rand(seed: u64) -> u64 {
+    let x = seed ^ (seed << 13)
+    let y = x ^ (x >> 7)
+    let z = y ^ (y << 17)
+    if z == 0 { 88172645463325252 } else { z }
+}
+
+fn rooms_of(s: Model) -> u64 {
+    let r = s.rooms_per_round.to_u64()
+    if r < 1 { 1 } else if r > MAX_ROOMS { MAX_ROOMS } else { r }
+}
+
+fn active_match_count(s: Model) -> u64 {
+    let n = s.match_count.to_u64()
+    if n > MAX_MATCHES { MAX_MATCHES } else { n }
+}
+
+fn match_round(s: Model, idx: u64) -> u8 {
+    ((idx / rooms_of(s)) + 1).to_u8()
+}
+
+fn match_room(s: Model, idx: u64) -> u8 {
+    ((idx % rooms_of(s)) + 1).to_u8()
+}
+
+fn round_count(s: Model) -> u8 {
+    let mc = active_match_count(s)
+    let rooms = rooms_of(s)
+    if mc == 0 { 0 } else { ((mc + rooms - 1) / rooms).to_u8() }
+}
+
+fn team_nm(s: Model, i: u64) -> str {
+    if i < s.team_count.to_u64() && i < MAX_TEAMS { s.team_names[i].clone() } else { "?" }
+}
+
+fn judge_nm(s: Model, i: u64) -> str {
+    if i < s.judge_count.to_u64() && i < MAX_JUDGES { s.judge_names[i].clone() } else { "?" }
+}
+
+fn aff_nm(s: Model, code: u8) -> str {
+    let i = code.to_u64()
+    if i < s.aff_count.to_u64() && i < MAX_AFF { s.aff_names[i].clone() } else { "—" }
+}
+
+fn judge_covers(min_r: u8, max_r: u8, r: u8) -> bool {
+    if r < min_r { return false }
+    if max_r >= 9 { return true }
+    r <= max_r
+}
+
+fn count_active_teams(s: Model) -> u64 {
+    let c: u64 = 0
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in 0..lim {
+        if s.team_active[i] { c += 1 }
+    }
+    c
+}
+
+fn count_active_judges(s: Model) -> u64 {
+    let c: u64 = 0
+    let n = s.judge_count.to_u64()
+    let lim = if n > MAX_JUDGES { MAX_JUDGES } else { n }
+    for i in 0..lim {
+        if s.judge_active[i] { c += 1 }
+    }
+    c
+}
+
+fn judges_needed(s: Model) -> u64 {
+    let half = count_active_teams(s) / 2
+    let cap = s.max_rooms.to_u64()
+    let rooms = if cap < half { cap } else { half }
+    rooms * s.judges_per_match.to_u64()
+}
+
+fn roster_has_duplicate(s: Model) -> bool {
+    let tc = s.team_count.to_u64()
+    let tlim = if tc > MAX_TEAMS { MAX_TEAMS } else { tc }
+    for i in 0..tlim {
+        let name = team_nm(s, i)
+        if name.len() == 0 { continue }
+        for j in (i + 1)..tlim {
+            if team_nm(s, j) == name { return true }
+        }
+    }
+    let jc = s.judge_count.to_u64()
+    let jlim = if jc > MAX_JUDGES { MAX_JUDGES } else { jc }
+    for i in 0..jlim {
+        let name = judge_nm(s, i)
+        if name.len() == 0 { continue }
+        for j in (i + 1)..jlim {
+            if judge_nm(s, j) == name { return true }
+        }
+    }
+    false
+}
+
+fn queue_ui(mut s: Model, code: u32) {
+    s.pending_ui_action = code
+    s.picker_open = false
+    s.master_menu = 0
+}
+
+fn leave_sample(mut s: Model) {
+    s.is_sample = false
+}
+
+fn note_schedule_edit(mut s: Model) {
+    if !s.is_sample && s.match_count > 0 { s.has_generated = true }
+}
+
+fn roster_can_schedule(s: Model) -> bool {
+    count_active_teams(s) >= 2 && count_active_judges(s) >= 1
+}
+
+fn clear_matches(mut s: Model) {
+    s.match_count = 0
+    for m in 0..MAX_MATCHES { s.locked[m] = false }
+    s.picker_open = false
+    s.viewer_round = 0
+}
+
+/// Page-load tab. Viewer and a finished event open on 対戦表. An own roster that
+/// has not been generated yet opens on マスタ. The built-in sample opens on 対戦表.
+fn select_boot_tab(mut s: Model) {
+    if s.viewer_mode || s.is_sample || s.has_generated {
+        s.tab = 2
+    } else {
+        s.tab = 0
+    }
+    s.picker_open = false
+    s.master_menu = 0
+}
+
+fn toggle_master_menu(mut s: Model, menu: u8, idx: u64) {
+    let at = if idx > 255 { 0u8 } else { idx.to_u8() }
+    if s.master_menu == menu && s.master_menu_idx == at {
+        s.master_menu = 0
+    } else {
+        s.master_menu = menu
+        s.master_menu_idx = at
+    }
+    s.picker_open = false
+}
+
+fn apply_window_preset(mut s: Model, idx: u64, preset: u8) {
+    if idx >= MAX_JUDGES { return () }
+    if preset == 0 {
+        s.judge_min_r[idx] = 1
+        s.judge_max_r[idx] = 9
+    } else if preset == 1 {
+        s.judge_min_r[idx] = 1
+        s.judge_max_r[idx] = 1
+    } else if preset == 2 {
+        s.judge_min_r[idx] = 1
+        s.judge_max_r[idx] = 2
+    } else if preset == 3 {
+        s.judge_min_r[idx] = 2
+        s.judge_max_r[idx] = 9
+    } else if preset == 4 {
+        s.judge_min_r[idx] = 3
+        s.judge_max_r[idx] = 9
+    } else if preset == 5 {
+        s.judge_min_r[idx] = 2
+        s.judge_max_r[idx] = 2
+    } else {
+        s.judge_min_r[idx] = 3
+        s.judge_max_r[idx] = 3
+    }
+}
+
+fn window_preset_selected(min_r: u8, max_r: u8, preset: u8) -> bool {
+    if preset == 0 { return min_r <= 1 && max_r >= 9 }
+    if preset == 1 { return min_r <= 1 && max_r == 1 }
+    if preset == 2 { return min_r <= 1 && max_r == 2 }
+    if preset == 3 { return min_r == 2 && max_r >= 9 }
+    if preset == 4 { return min_r == 3 && max_r >= 9 }
+    if preset == 5 { return min_r == 2 && max_r == 2 }
+    min_r == 3 && max_r == 3
+}
+
+fn window_preset_label(preset: u8) -> str {
+    if preset == 0 { "全R" }
+    else if preset == 1 { "R1のみ" }
+    else if preset == 2 { "〜R2" }
+    else if preset == 3 { "R2〜" }
+    else if preset == 4 { "R3〜" }
+    else if preset == 5 { "R2のみ" }
+    else { "R3のみ" }
+}
+
+fn first_active_team(s: Model) -> u8 {
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in 0..lim {
+        if s.team_active[i] { return i.to_u8() }
+    }
+    0
+}
+
+fn second_active_team(s: Model) -> u8 {
+    let seen = false
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in 0..lim {
+        if s.team_active[i] {
+            if seen { return i.to_u8() }
+            seen = true
+        }
+    }
+    first_active_team(s)
+}
+
+fn first_active_judge(s: Model) -> u8 {
+    let n = s.judge_count.to_u64()
+    let lim = if n > MAX_JUDGES { MAX_JUDGES } else { n }
+    for i in 0..lim {
+        if s.judge_active[i] { return i.to_u8() }
+    }
+    0
+}
+
+fn normalize_judges_per_match(n: u8) -> u8 {
+    if n <= 1 { 1 }
+    else if n <= 3 { 3 }
+    else { 5 }
+}
+
+fn judge_of(s: Model, m: u64, slot: u8) -> u8 {
+    if slot == 0 { s.j1[m] }
+    else if slot == 1 { s.j2[m] }
+    else if slot == 2 { s.j3[m] }
+    else if slot == 3 { s.j4[m] }
+    else { s.j5[m] }
+}
+
+fn set_judge(mut s: Model, m: u64, slot: u8, val: u8) {
+    if slot == 0 { s.j1[m] = val }
+    else if slot == 1 { s.j2[m] = val }
+    else if slot == 2 { s.j3[m] = val }
+    else if slot == 3 { s.j4[m] = val }
+    else { s.j5[m] = val }
+}
+
+fn team_side_of(s: Model, m: u64, side: u8) -> u8 {
+    if side == 0 { s.aff[m] } else { s.neg[m] }
+}
+
+fn set_team_side(mut s: Model, m: u64, side: u8, val: u8) {
+    if side == 0 { s.aff[m] = val } else { s.neg[m] = val }
+}
+
+fn is_ng(s: Model, j: u8, t: u8) -> bool {
+    for k in 0..s.ng_count {
+        if s.ng_active[k] && s.ng_judge[k] == j && s.ng_team[k] == t {
+            return true
+        }
+    }
+    false
+}
+
+fn mode_weight(mode: u8, base: i64) -> i64 {
+    if mode == 2 { base * 20 } else if mode == 1 { base } else { 0 }
+}
+
+/// 0 = 全員, 1..=team_count = 参加中チームを順送りして最後に 0 へ戻る
+fn next_viewer_team_filter(s: Model, cur: u8) -> u8 {
+    let start = cur.to_u64()
+    let n = s.team_count.to_u64()
+    let lim = if n > MAX_TEAMS { MAX_TEAMS } else { n }
+    for i in start..lim {
+        if s.team_active[i] {
+            return (i + 1).to_u8()
+        }
+    }
+    0
+}
+
+/// 0 = 全員, 1..=judge_count = 稼働中ジャッジを順送りして最後に 0 へ戻る
+fn next_viewer_judge_filter(s: Model, cur: u8) -> u8 {
+    let start = cur.to_u64()
+    let n = s.judge_count.to_u64()
+    let lim = if n > MAX_JUDGES { MAX_JUDGES } else { n }
+    for i in start..lim {
+        if s.judge_active[i] {
+            return (i + 1).to_u8()
+        }
+    }
+    0
+}
+
+fn round_window_label(min_r: u8, max_r: u8) -> str {
+    let lo = if min_r < 1 { 1u8 } else { min_r }
+    let hi = if max_r < 1 { 1u8 } else { max_r }
+    if lo <= 1 && hi >= 9 { return "全R" }
+    if lo <= 1 && hi == 1 { return "R1のみ" }
+    if lo <= 1 { return "〜R${hi}" }
+    if hi >= 9 { return "R${lo}〜" }
+    if lo == hi { return "R${lo}のみ" }
+    "R${lo}〜R${hi}"
+}
+

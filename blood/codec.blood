@@ -1,0 +1,859 @@
+/// Tabula — Persistence DTOs (PersistV2 + legacy), JSON/Master/History codecs, text/CSV/TSV exporters
+namespace preview
+
+// === Phase 3-1: persistence + schedule export (pure Blood; the host owns the browser) ===
+
+const MAX_PERSIST_BYTES: u64 = 65536
+
+@derive(std.Json)
+struct PersistDto {
+    tab: u8
+    viewer_mode: bool
+    judges_per_match: u8
+    rounds: u8
+    search_iters: u64
+    aff: Vec<u8>
+    neg: Vec<u8>
+    j1: Vec<u8>
+    j2: Vec<u8>
+    j3: Vec<u8>
+    j4: Vec<u8> = []
+    j5: Vec<u8> = []
+    locked: Vec<bool>
+    team_active: Vec<bool>
+    judge_active: Vec<bool>
+    judge_max_r: Vec<u8>
+    constraints: Vec<u8>
+    ng_count: u64
+    ng_active: Vec<bool>
+    ng_judge: Vec<u8>
+    ng_team: Vec<u8>
+    is_sample: bool = true
+    has_generated: bool = false
+}
+
+fn write_utf8(text: str, mut out: [u8]) -> u32 {
+    let n = text.len()
+    if n == 0 || n > out.len() || n > 4294967295u64 { return 0u32 }
+    for i in 0..n {
+        out[i] = text.byte(i)
+    }
+    n.to_u32()
+}
+
+fn vec_u8_at(n: u64, at: |u64| -> u8) -> Vec<u8> {
+    let v: Vec<u8> = []
+    for i in 0..n { v.push(at(i)) }
+    v
+}
+
+fn vec_bool_at(n: u64, at: |u64| -> bool) -> Vec<bool> {
+    let v: Vec<bool> = []
+    for i in 0..n { v.push(at(i)) }
+    v
+}
+
+@derive(std.Json)
+struct TeamRec {
+    name: str
+    aff: str
+    active: bool
+}
+
+@derive(std.Json)
+struct JudgeRec {
+    name: str
+    aff: str
+    active: bool
+    min_r: u8
+    max_r: u8
+}
+
+@derive(std.Json)
+struct HistoryPair {
+    aff: str
+    neg: str
+}
+
+@derive(std.Json)
+struct HistorySession {
+    label: str
+    active: bool
+    pairs: Vec<HistoryPair>
+}
+
+@derive(std.Json)
+struct HistoryIn {
+    label: str
+    pairs: Vec<HistoryPair>
+}
+
+@derive(std.Json)
+struct PersistV2 {
+    tab: u8
+    viewer_mode: bool
+    judges_per_match: u8
+    rounds: u8
+    search_iters: u64
+    max_rooms: u8
+    rooms_per_round: u8
+    match_count: u8
+    aff: Vec<u8>
+    neg: Vec<u8>
+    j1: Vec<u8>
+    j2: Vec<u8>
+    j3: Vec<u8>
+    j4: Vec<u8> = []
+    j5: Vec<u8> = []
+    locked: Vec<bool>
+    constraints: Vec<u8>
+    ng_count: u64
+    ng_active: Vec<bool>
+    ng_judge: Vec<u8>
+    ng_team: Vec<u8>
+    teams: Vec<TeamRec>
+    judges: Vec<JudgeRec>
+    is_sample: bool = true
+    has_generated: bool = false
+    history_mode: u8 = 1
+    history: Vec<HistorySession> = []
+}
+
+@derive(std.Json)
+struct MasterIn {
+    teams: Vec<TeamRec>
+    judges: Vec<JudgeRec>
+}
+
+fn round_ok(r: u8) -> bool { r >= 1 && r <= 9 }
+
+fn clip_name(raw: str) -> str {
+    let t = std.text.trim(raw)
+    if t.len() <= NAME_LIMIT { return t }
+    let n = NAME_LIMIT
+    if n > 0 && (t.byte(n) & 0xC0u8) == 0x80u8 { n -= 1 }
+    if n > 0 && (t.byte(n) & 0xC0u8) == 0x80u8 { n -= 1 }
+    if n > 0 && (t.byte(n) & 0xC0u8) == 0x80u8 { n -= 1 }
+    if n == 0 { return "" }
+    std.text.concat(t[0..n], "")
+}
+
+fn aff_blank(name: str) -> bool {
+    let t = std.text.trim(name)
+    t.len() == 0 || t == "—" || t == "-" || t == "－" || t == "なし" || t == "無し"
+}
+
+fn clear_aff(mut s: Model) {
+    s.aff_count = 1
+    s.aff_names[0] = "—"
+    for i in 1..MAX_AFF { s.aff_names[i] = "" }
+}
+
+fn intern_aff(mut s: Model, name: str) -> u8 {
+    if aff_blank(name) { return 0 }
+    let t = clip_name(name)
+    for i in 1..s.aff_count.to_u64() {
+        if s.aff_names[i] == t { return i.to_u8() }
+    }
+    if s.aff_count.to_u64() >= MAX_AFF { return 0 }
+    let id = s.aff_count
+    s.aff_names[id.to_u64()] = t
+    s.aff_count = id + 1
+    id
+}
+
+fn teams_to_vec(s: Model) -> Vec<TeamRec> {
+    let v: Vec<TeamRec> = []
+    for i in 0..s.team_count.to_u64() {
+        v.push(TeamRec { name: s.team_names[i].clone(), aff: aff_nm(s, s.team_aff[i]), active: s.team_active[i] })
+    }
+    v
+}
+
+fn judges_to_vec(s: Model) -> Vec<JudgeRec> {
+    let v: Vec<JudgeRec> = []
+    for i in 0..s.judge_count.to_u64() {
+        v.push(JudgeRec {
+            name: s.judge_names[i].clone()
+            aff: aff_nm(s, s.judge_aff[i])
+            active: s.judge_active[i]
+            min_r: s.judge_min_r[i]
+            max_r: s.judge_max_r[i]
+        })
+    }
+    v
+}
+
+
+fn model_to_persist(s: Model) -> PersistV2 {
+    PersistV2 {
+        tab: s.tab
+        viewer_mode: s.viewer_mode
+        judges_per_match: s.judges_per_match
+        rounds: s.matches_per_team
+        search_iters: s.search_iters
+        max_rooms: s.max_rooms
+        rooms_per_round: s.rooms_per_round
+        match_count: s.match_count
+        aff: vec_u8_at(s.match_count.to_u64(), |i| s.aff[i])
+        neg: vec_u8_at(s.match_count.to_u64(), |i| s.neg[i])
+        j1: vec_u8_at(s.match_count.to_u64(), |i| s.j1[i])
+        j2: vec_u8_at(s.match_count.to_u64(), |i| s.j2[i])
+        j3: vec_u8_at(s.match_count.to_u64(), |i| s.j3[i])
+        j4: vec_u8_at(s.match_count.to_u64(), |i| s.j4[i])
+        j5: vec_u8_at(s.match_count.to_u64(), |i| s.j5[i])
+        locked: vec_bool_at(s.match_count.to_u64(), |i| s.locked[i])
+        constraints: vec_u8_at(CONSTRAINT_COUNT, |i| s.constraints[i])
+        ng_count: s.ng_count
+        ng_active: vec_bool_at(MAX_NG, |i| s.ng_active[i])
+        ng_judge: vec_u8_at(MAX_NG, |i| s.ng_judge[i])
+        ng_team: vec_u8_at(MAX_NG, |i| s.ng_team[i])
+        teams: teams_to_vec(s)
+        judges: judges_to_vec(s)
+        is_sample: s.is_sample
+        has_generated: s.has_generated
+        history_mode: s.history_mode
+        history: clone_history(s.history)
+    }
+}
+
+fn clone_history_pairs(src: Vec<HistoryPair>) -> Vec<HistoryPair> {
+    let out: Vec<HistoryPair> = []
+    let lim = if src.len() > MAX_HIST_PAIRS { MAX_HIST_PAIRS } else { src.len() }
+    for i in 0..lim {
+        out.push(HistoryPair { aff: src[i].aff.clone(), neg: src[i].neg.clone() })
+    }
+    out
+}
+
+fn clone_history(src: Vec<HistorySession>) -> Vec<HistorySession> {
+    let out: Vec<HistorySession> = []
+    let lim = if src.len() > MAX_HISTORY { MAX_HISTORY } else { src.len() }
+    for i in 0..lim {
+        out.push(HistorySession {
+            label: src[i].label.clone()
+            active: src[i].active
+            pairs: clone_history_pairs(src[i].pairs)
+        })
+    }
+    out
+}
+
+fn decode_history_in(data: [u8]) -> Option<HistoryIn> {
+    try { .Some(std.json.decode_bytes<HistoryIn>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
+}
+
+fn decode_persist_v1(data: [u8]) -> Option<PersistDto> {
+    try { .Some(std.json.decode_bytes<PersistDto>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
+}
+
+fn decode_persist_v2(data: [u8]) -> Option<PersistV2> {
+    try { .Some(std.json.decode_bytes<PersistV2>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
+}
+
+fn decode_master(data: [u8]) -> Option<MasterIn> {
+    try { .Some(std.json.decode_bytes<MasterIn>(data)?) } catch {
+        std.json.Bad { at: _, field: _, expected: _, found: _ } => .None
+    }
+}
+
+fn bytes_include(data: [u8], needle: str) -> bool {
+    let n = needle.len()
+    if n == 0 || data.len() < n { return false }
+    let last = data.len() - n
+    for i in 0..(last + 1) {
+        let ok = true
+        for k in 0..n {
+            if data[i + k] != needle.byte(k) { ok = false }
+        }
+        if ok { return true }
+    }
+    false
+}
+
+fn reset_sample_roster(mut s: Model) {
+    let d = Model {}
+    s.team_names = d.team_names
+    s.judge_names = d.judge_names
+    s.aff_names = d.aff_names
+    s.aff_count = d.aff_count
+    s.team_aff = d.team_aff
+    s.judge_aff = d.judge_aff
+    s.team_count = d.team_count
+    s.judge_count = d.judge_count
+    s.team_active = d.team_active
+    s.judge_active = d.judge_active
+    s.judge_min_r = d.judge_min_r
+    s.judge_max_r = d.judge_max_r
+    s.max_rooms = d.max_rooms
+    s.rooms_per_round = d.rooms_per_round
+    s.aff = d.aff
+    s.neg = d.neg
+    s.j1 = d.j1
+    s.j2 = d.j2
+    s.j3 = d.j3
+    s.j4 = d.j4
+    s.j5 = d.j5
+    s.locked = d.locked
+    s.ng_judge = d.ng_judge
+    s.ng_team = d.ng_team
+    s.ng_active = d.ng_active
+    s.ng_count = d.ng_count
+}
+
+fn apply_legacy(mut s: Model, p: PersistDto) -> bool {
+    if p.tab > 3 { return false }
+    if p.judges_per_match < 1 || p.judges_per_match > 3 { return false }
+    if p.rounds < 2 || p.rounds > 4 { return false }
+    if p.search_iters < 1 || p.search_iters > 100000 { return false }
+    if p.ng_count > 6 { return false }
+    if p.aff.len() != 16 || p.neg.len() != 16 { return false }
+    if p.j1.len() != 16 || p.j2.len() != 16 || p.j3.len() != 16 { return false }
+    if p.locked.len() != 16 { return false }
+    if p.team_active.len() != 9 { return false }
+    if p.judge_active.len() != 13 || p.judge_max_r.len() != 13 { return false }
+    if p.constraints.len() != CONSTRAINT_COUNT { return false }
+    if p.ng_active.len() != 6 || p.ng_judge.len() != 6 || p.ng_team.len() != 6 { return false }
+    for i in 0..16u64 {
+        if p.aff[i].to_u64() >= 9 || p.neg[i].to_u64() >= 9 { return false }
+        if p.j1[i].to_u64() >= 13 || p.j2[i].to_u64() >= 13 || p.j3[i].to_u64() >= 13 { return false }
+    }
+    for i in 0..CONSTRAINT_COUNT {
+        if p.constraints[i] > 2 { return false }
+    }
+    for i in 0..13u64 {
+        let mr = p.judge_max_r[i]
+        if mr < 1 || mr > 9 { return false }
+    }
+    for i in 0..6u64 {
+        if p.ng_judge[i].to_u64() >= 13 || p.ng_team[i].to_u64() >= 9 { return false }
+    }
+
+    reset_sample_roster(mut s)
+    s.tab = p.tab
+    s.viewer_mode = p.viewer_mode
+    s.is_sample = p.is_sample
+    s.has_generated = p.has_generated
+    s.judges_per_match = normalize_judges_per_match(p.judges_per_match)
+    s.matches_per_team = p.rounds
+    s.search_iters = p.search_iters
+    s.max_rooms = 4
+    s.rooms_per_round = 4
+    s.match_count = p.rounds * 4
+    s.ng_count = p.ng_count
+    s.picker_open = false
+    if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+    for i in 0..16u64 {
+        s.aff[i] = p.aff[i]
+        s.neg[i] = p.neg[i]
+        s.j1[i] = p.j1[i]
+        s.j2[i] = p.j2[i]
+        s.j3[i] = p.j3[i]
+        s.j4[i] = 0
+        s.j5[i] = 0
+        s.locked[i] = p.locked[i]
+    }
+    for i in 0..9u64 { s.team_active[i] = p.team_active[i] }
+    for i in 0..13u64 {
+        s.judge_active[i] = p.judge_active[i]
+        s.judge_max_r[i] = p.judge_max_r[i]
+        s.judge_min_r[i] = 1
+    }
+    for i in 0..CONSTRAINT_COUNT { s.constraints[i] = p.constraints[i] }
+    for i in 0..6u64 {
+        s.ng_active[i] = p.ng_active[i]
+        s.ng_judge[i] = p.ng_judge[i]
+        s.ng_team[i] = p.ng_team[i]
+    }
+    select_boot_tab(mut s)
+    true
+}
+
+fn apply_v2(mut s: Model, p: PersistV2) -> bool {
+    let tc = p.teams.len()
+    let jc = p.judges.len()
+    let mc = p.match_count.to_u64()
+    if p.tab > 3 { return false }
+    if p.judges_per_match < 1 || p.judges_per_match > 5 { return false }
+    if p.rounds < 2 || p.rounds > 4 { return false }
+    if p.search_iters < 1 || p.search_iters > 100000 { return false }
+    if p.max_rooms < 1 || p.max_rooms > 6 { return false }
+    if p.rooms_per_round < 1 || p.rooms_per_round > 6 { return false }
+    if mc > MAX_MATCHES { return false }
+    if tc > MAX_TEAMS || jc > MAX_JUDGES { return false }
+    if p.ng_count > MAX_NG { return false }
+    if p.aff.len() != mc || p.neg.len() != mc { return false }
+    if p.j1.len() != mc || p.j2.len() != mc || p.j3.len() != mc || p.locked.len() != mc { return false }
+    if p.j4.len() != 0 && p.j4.len() != mc { return false }
+    if p.j5.len() != 0 && p.j5.len() != mc { return false }
+    if p.constraints.len() != CONSTRAINT_COUNT { return false }
+    if p.ng_active.len() != MAX_NG || p.ng_judge.len() != MAX_NG || p.ng_team.len() != MAX_NG { return false }
+    for i in 0..tc {
+        if clip_name(p.teams[i].name).len() == 0 { return false }
+    }
+    for i in 0..jc {
+        if clip_name(p.judges[i].name).len() == 0 { return false }
+        if !round_ok(p.judges[i].min_r) || !round_ok(p.judges[i].max_r) { return false }
+    }
+    if mc > 0 && (tc == 0 || jc == 0) { return false }
+    for i in 0..mc {
+        if p.aff[i].to_u64() >= tc || p.neg[i].to_u64() >= tc { return false }
+        if p.j1[i].to_u64() >= jc || p.j2[i].to_u64() >= jc || p.j3[i].to_u64() >= jc { return false }
+        if p.j4.len() == mc && p.j4[i].to_u64() >= jc { return false }
+        if p.j5.len() == mc && p.j5[i].to_u64() >= jc { return false }
+    }
+    for i in 0..CONSTRAINT_COUNT {
+        if p.constraints[i] > 2 { return false }
+    }
+    for i in 0..p.ng_count {
+        if jc == 0 || tc == 0 { return false }
+        if p.ng_judge[i].to_u64() >= jc || p.ng_team[i].to_u64() >= tc { return false }
+    }
+
+    s.tab = p.tab
+    s.viewer_mode = p.viewer_mode
+    s.is_sample = p.is_sample
+    s.has_generated = p.has_generated
+    s.judges_per_match = normalize_judges_per_match(p.judges_per_match)
+    s.matches_per_team = p.rounds
+    s.search_iters = p.search_iters
+    s.max_rooms = p.max_rooms
+    s.rooms_per_round = p.rooms_per_round
+    s.match_count = p.match_count
+    s.ng_count = p.ng_count
+    s.picker_open = false
+    clear_aff(mut s)
+    s.team_count = tc.to_u8()
+    s.judge_count = jc.to_u8()
+    for i in 0..MAX_TEAMS {
+        if i < tc {
+            s.team_names[i] = clip_name(p.teams[i].name)
+            s.team_aff[i] = intern_aff(mut s, p.teams[i].aff)
+            s.team_active[i] = p.teams[i].active
+        } else {
+            s.team_names[i] = ""
+            s.team_aff[i] = 0
+            s.team_active[i] = false
+        }
+    }
+    for i in 0..MAX_JUDGES {
+        if i < jc {
+            let min_r = p.judges[i].min_r
+            let max_r = p.judges[i].max_r
+            let lo = if max_r < 9 && min_r > max_r { max_r } else { min_r }
+            let hi = if max_r < 9 && min_r > max_r { min_r } else { max_r }
+            s.judge_names[i] = clip_name(p.judges[i].name)
+            s.judge_aff[i] = intern_aff(mut s, p.judges[i].aff)
+            s.judge_active[i] = p.judges[i].active
+            s.judge_min_r[i] = lo
+            s.judge_max_r[i] = hi
+        } else {
+            s.judge_names[i] = ""
+            s.judge_aff[i] = 0
+            s.judge_active[i] = false
+            s.judge_min_r[i] = 1
+            s.judge_max_r[i] = 9
+        }
+    }
+    for i in 0..MAX_MATCHES {
+        if i < mc {
+            s.aff[i] = p.aff[i]
+            s.neg[i] = p.neg[i]
+            s.j1[i] = p.j1[i]
+            s.j2[i] = p.j2[i]
+            s.j3[i] = p.j3[i]
+            s.j4[i] = if p.j4.len() == mc { p.j4[i] } else { 0 }
+            s.j5[i] = if p.j5.len() == mc { p.j5[i] } else { 0 }
+            s.locked[i] = p.locked[i]
+        } else {
+            s.aff[i] = 0
+            s.neg[i] = 0
+            s.j1[i] = 0
+            s.j2[i] = 0
+            s.j3[i] = 0
+            s.j4[i] = 0
+            s.j5[i] = 0
+            s.locked[i] = false
+        }
+    }
+    for i in 0..CONSTRAINT_COUNT { s.constraints[i] = p.constraints[i] }
+    for i in 0..MAX_NG {
+        s.ng_active[i] = p.ng_active[i]
+        s.ng_judge[i] = p.ng_judge[i]
+        s.ng_team[i] = p.ng_team[i]
+    }
+    if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+    if tc == 0 || s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
+    if jc == 0 || s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
+    s.history_mode = if p.history_mode > 2 { 1 } else { p.history_mode }
+    s.history = clone_history(p.history)
+    rebuild_history_matrix(mut s)
+    select_boot_tab(mut s)
+    true
+}
+
+pub fn export_model_json(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(std.json.encode(model_to_persist(s)), mut out)
+}
+
+fn looks_like_builtin_sample(s: Model) -> bool {
+    s.team_count == 9 && s.judge_count == 13 && s.team_names[0] == "サークルA1" && s.judge_names[3] == "D"
+}
+
+pub fn apply_persist_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    if bytes_include(data, "\"teams\"") {
+        let .Some(p) = decode_persist_v2(data) else { return false }
+        if !apply_v2(mut s, p) { return false }
+        // Older saves have no flag. The built-in roster stays a sample; anything else is their tournament.
+        if !bytes_include(data, "\"is_sample\"") && !looks_like_builtin_sample(s) {
+            s.is_sample = false
+            if s.match_count > 0 { s.has_generated = true }
+            select_boot_tab(mut s)
+        }
+        return true
+    }
+    let .Some(p) = decode_persist_v1(data) else { return false }
+    apply_legacy(mut s, p)
+}
+
+pub fn import_master_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_master(data) else { return false }
+    let tc = p.teams.len()
+    let jc = p.judges.len()
+    if tc > MAX_TEAMS || jc > MAX_JUDGES { return false }
+    for i in 0..tc {
+        if clip_name(p.teams[i].name).len() == 0 { return false }
+    }
+    for i in 0..jc {
+        if clip_name(p.judges[i].name).len() == 0 { return false }
+        if !round_ok(p.judges[i].min_r) || !round_ok(p.judges[i].max_r) { return false }
+    }
+    let old_active = count_active_teams(s)
+    let old_tc = s.team_count
+    let old_jc = s.judge_count
+    clear_aff(mut s)
+    s.team_count = tc.to_u8()
+    s.judge_count = jc.to_u8()
+    for i in 0..MAX_TEAMS {
+        if i < tc {
+            s.team_names[i] = clip_name(p.teams[i].name)
+            s.team_aff[i] = intern_aff(mut s, p.teams[i].aff)
+            s.team_active[i] = p.teams[i].active
+        } else {
+            s.team_names[i] = ""
+            s.team_aff[i] = 0
+            s.team_active[i] = false
+        }
+    }
+    for i in 0..MAX_JUDGES {
+        if i < jc {
+            let min_r = p.judges[i].min_r
+            let max_r = p.judges[i].max_r
+            let lo = if max_r < 9 && min_r > max_r { max_r } else { min_r }
+            let hi = if max_r < 9 && min_r > max_r { min_r } else { max_r }
+            s.judge_names[i] = clip_name(p.judges[i].name)
+            s.judge_aff[i] = intern_aff(mut s, p.judges[i].aff)
+            s.judge_active[i] = p.judges[i].active
+            s.judge_min_r[i] = lo
+            s.judge_max_r[i] = hi
+        } else {
+            s.judge_names[i] = ""
+            s.judge_aff[i] = 0
+            s.judge_active[i] = false
+            s.judge_min_r[i] = 1
+            s.judge_max_r[i] = 9
+        }
+    }
+    leave_sample(mut s)
+    let changed = count_active_teams(s) != old_active || s.team_count != old_tc || s.judge_count != old_jc
+    if s.has_generated && changed {
+        rebuild_slots(mut s)
+    } else if !s.has_generated {
+        clear_matches(mut s)
+    } else {
+        clamp_roster_refs(mut s)
+    }
+    s.picker_open = false
+    s.master_menu = 0
+    if tc == 0 || s.viewer_team.to_u64() > tc { s.viewer_team = 0 }
+    if jc == 0 || s.viewer_judge.to_u64() > jc { s.viewer_judge = 0 }
+    rebuild_history_matrix(mut s)
+    true
+}
+
+pub fn append_history_session_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_history_in(data) else { return false }
+    let pairs: Vec<HistoryPair> = []
+    let plen = p.pairs.len()
+    for i in 0..plen {
+        if pairs.len() >= MAX_HIST_PAIRS { break }
+        let a = clip_name(p.pairs[i].aff)
+        let n = clip_name(p.pairs[i].neg)
+        if a.len() > 0 && n.len() > 0 && a != n {
+            pairs.push(HistoryPair { aff: a, neg: n })
+        }
+    }
+    if pairs.len() == 0 { return false }
+    let lbl = clip_name(p.label)
+    let final_lbl = if lbl.len() == 0 { "記録".clone() } else { lbl }
+    let next: Vec<HistorySession> = []
+    next.push(HistorySession { label: final_lbl, active: true, pairs: pairs })
+    let keep = if s.history.len() >= MAX_HISTORY { MAX_HISTORY - 1 } else { s.history.len() }
+    for i in 0..keep {
+        next.push(HistorySession {
+            label: s.history[i].label.clone()
+            active: s.history[i].active
+            pairs: clone_history_pairs(s.history[i].pairs)
+        })
+    }
+    s.history = next
+    leave_sample(mut s)
+    rebuild_history_matrix(mut s)
+    true
+}
+
+pub fn start_fresh_tournament_json(mut s: Model, data: [u8]) -> bool {
+    if data.len() == 0 || data.len() > MAX_PERSIST_BYTES { return false }
+    let .Some(p) = decode_master(data) else { return false }
+    let tc = p.teams.len()
+    let jc = p.judges.len()
+    if tc > MAX_TEAMS || jc > MAX_JUDGES { return false }
+    for i in 0..tc {
+        if clip_name(p.teams[i].name).len() == 0 { return false }
+    }
+    for i in 0..jc {
+        if clip_name(p.judges[i].name).len() == 0 { return false }
+        if !round_ok(p.judges[i].min_r) || !round_ok(p.judges[i].max_r) { return false }
+    }
+    clear_aff(mut s)
+    s.is_sample = false
+    s.has_generated = false
+    s.tab = 0
+    s.viewer_mode = false
+    s.viewer_team = 0
+    s.viewer_judge = 0
+    s.master_menu = 0
+    s.ng_count = 0
+    s.history = []
+    s.hist_mat = [0i64; 576]
+    for i in 0..MAX_NG {
+        s.ng_judge[i] = 0
+        s.ng_team[i] = 0
+        s.ng_active[i] = false
+    }
+    s.team_count = tc.to_u8()
+    s.judge_count = jc.to_u8()
+    for i in 0..MAX_TEAMS {
+        if i < tc {
+            s.team_names[i] = clip_name(p.teams[i].name)
+            s.team_aff[i] = intern_aff(mut s, p.teams[i].aff)
+            s.team_active[i] = p.teams[i].active
+        } else {
+            s.team_names[i] = ""
+            s.team_aff[i] = 0
+            s.team_active[i] = false
+        }
+    }
+    for i in 0..MAX_JUDGES {
+        if i < jc {
+            let min_r = p.judges[i].min_r
+            let max_r = p.judges[i].max_r
+            let lo = if max_r < 9 && min_r > max_r { max_r } else { min_r }
+            let hi = if max_r < 9 && min_r > max_r { min_r } else { max_r }
+            s.judge_names[i] = clip_name(p.judges[i].name)
+            s.judge_aff[i] = intern_aff(mut s, p.judges[i].aff)
+            s.judge_active[i] = p.judges[i].active
+            s.judge_min_r[i] = lo
+            s.judge_max_r[i] = hi
+        } else {
+            s.judge_names[i] = ""
+            s.judge_aff[i] = 0
+            s.judge_active[i] = false
+            s.judge_min_r[i] = 1
+            s.judge_max_r[i] = 9
+        }
+    }
+    clear_matches(mut s)
+    true
+}
+
+pub fn apply_theme(mut s: Model, is_dark: bool) {
+    s.is_dark = is_dark
+}
+
+pub fn apply_viewer_mode(mut s: Model, enabled: bool) {
+    s.viewer_mode = enabled
+    s.picker_open = false
+    s.master_menu = 0
+    if enabled { s.tab = 2 }
+}
+
+pub fn apply_viewer_locked(mut s: Model, locked: bool) {
+    s.viewer_locked = locked
+    if locked {
+        s.viewer_mode = true
+        s.tab = 2
+        s.show_help = false
+        s.picker_open = false
+        s.master_menu = 0
+    }
+}
+
+fn team_name_at(s: Model, idx: u8) -> str {
+    team_nm(s, idx.to_u64())
+}
+
+fn judge_name_at(s: Model, idx: u8) -> str {
+    judge_nm(s, idx.to_u64())
+}
+
+fn export_judge_line(s: Model, m: u64) -> str {
+    let jp = normalize_judges_per_match(s.judges_per_match)
+    let out = judge_name_at(s, s.j1[m])
+    for slot in 1..jp {
+        std.text.push(mut out, " / ")
+        std.text.push(mut out, judge_name_at(s, judge_of(s, m, slot)))
+    }
+    out
+}
+
+fn indices_safe(s: Model) -> bool {
+    let jp = s.judges_per_match
+    if jp != 1 && jp != 3 && jp != 5 { return false }
+    if s.team_count < 2 || s.judge_count < 1 { return false }
+    if s.ng_count > MAX_NG { return false }
+    if s.match_count.to_u64() > MAX_MATCHES { return false }
+    let mc = active_match_count(s)
+    let tc = s.team_count.to_u64()
+    let jc = s.judge_count.to_u64()
+    for m in 0..mc {
+        if s.aff[m].to_u64() >= tc || s.neg[m].to_u64() >= tc { return false }
+        if s.j1[m].to_u64() >= jc { return false }
+        if jp >= 2 && s.j2[m].to_u64() >= jc { return false }
+        if jp >= 3 && s.j3[m].to_u64() >= jc { return false }
+        if jp >= 4 && s.j4[m].to_u64() >= jc { return false }
+        if jp >= 5 && s.j5[m].to_u64() >= jc { return false }
+    }
+    for k in 0..s.ng_count {
+        if s.ng_judge[k].to_u64() >= jc || s.ng_team[k].to_u64() >= tc { return false }
+    }
+    true
+}
+
+fn match_mark(s: Model, m: u64) -> str {
+    let hard = match_violation_code(s, m)
+    if hard != 0 { return violation_label(hard) }
+    let soft = match_soft_code(s, m)
+    if soft != 0 { return violation_label(soft) }
+    "OK"
+}
+
+fn csv_cell(s: str) -> str {
+    let quote = std.text.contains(s, ",") || std.text.contains(s, "\"") || std.text.contains(s, "\n") || std.text.contains(s, "\r")
+    if !quote { return s.clone() }
+    let esc = std.text.replace(s, "\"", "\"\"")
+    "\"${esc}\""
+}
+
+fn push_active_rounds(s: Model, mut out: str, csv: bool, round_filter: u8) {
+    let rounds = round_count(s)
+    if rounds < 1 { return () }
+    let rooms = rooms_of(s)
+    let mc = active_match_count(s)
+    let safe = indices_safe(s)
+    for r in 1..=rounds {
+        if round_filter != 0 && r != round_filter { continue }
+        let r_base = (r.to_u64() - 1) * rooms
+        if r_base >= mc { continue }
+        let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+        if !csv { std.text.push(mut out, "■ Round ${r}\n") }
+        for m in r_base..r_end {
+            let room = match_room(s, m)
+            let aff = team_name_at(s, s.aff[m])
+            let neg = team_name_at(s, s.neg[m])
+            let judges = export_judge_line(s, m)
+            if csv {
+                let lock = if s.locked[m] { "固定" } else { "" }
+                let mark = if safe { match_mark(s, m) } else { "?" }
+                let venue = "Room ${room}"
+                let line = "R${r},${csv_cell(venue)},${csv_cell(lock)},${csv_cell(aff)},${csv_cell(neg)},${csv_cell(judges)},${csv_cell(mark)}\n"
+                std.text.push(mut out, line)
+            } else {
+                std.text.push(mut out, "Room ${room}: ${aff} (Aff) vs ${neg} (Neg) | Judge: ${judges}\n")
+            }
+        }
+    }
+}
+
+fn format_schedule_text_round(s: Model, round_filter: u8) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, "【Tabula 対戦表】\n")
+    push_active_rounds(s, mut out, false, round_filter)
+    out
+}
+
+fn format_schedule_text(s: Model) -> str {
+    format_schedule_text_round(s, 0)
+}
+
+fn format_schedule_csv(s: Model) -> str {
+    let out = std.text.with_capacity(2048)
+    std.text.push(mut out, "ラウンド,会場,固定,Aff,Neg,ジャッジ,判定\n")
+    push_active_rounds(s, mut out, true, 0)
+    out
+}
+
+fn format_master_tsv(s: Model) -> str {
+    let out = std.text.with_capacity(4096)
+    std.text.push(mut out, "#TEAMS\n")
+    for i in 0..s.team_count.to_u64() {
+        let on = if s.team_active[i] { "TRUE" } else { "FALSE" }
+        let aff = aff_nm(s, s.team_aff[i])
+        let nm = s.team_names[i].clone()
+        std.text.push(mut out, "${nm}\t${aff}\t${on}\n")
+    }
+    std.text.push(mut out, "#JUDGES\n")
+    for i in 0..s.judge_count.to_u64() {
+        let on = if s.judge_active[i] { "TRUE" } else { "FALSE" }
+        let aff = aff_nm(s, s.judge_aff[i])
+        let nm = s.judge_names[i].clone()
+        std.text.push(mut out, "${nm}\t${aff}\t${on}\t${s.judge_min_r[i]}\t${s.judge_max_r[i]}\n")
+    }
+    out
+}
+
+pub fn export_model_schedule_text(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_text(s), mut out)
+}
+
+pub fn export_model_schedule_text_round(s: Model, round_filter: u8, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_text_round(s, round_filter), mut out)
+}
+
+pub fn take_ui_action(mut s: Model) -> u32 {
+    let action = s.pending_ui_action
+    s.pending_ui_action = 0
+    action
+}
+
+pub fn export_model_schedule_csv(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_csv(s), mut out)
+}
+
+pub fn export_model_master_tsv(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_master_tsv(s), mut out)
+}
+
+pub fn hard_violation_count(s: Model) -> u64 {
+    count_hard_violations(s)
+}
+

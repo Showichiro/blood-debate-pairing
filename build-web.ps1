@@ -30,9 +30,16 @@ if (-not (Test-Path (Join-Path $stage 'pkg\ui\ui.blood'))) {
     [System.IO.File]::WriteAllText((Join-Path $stage 'workspace.blood'), $workspace, $utf8NoBom)
 }
 
-# Stage checked-in preview manifest, frame, and view
+# Stage checked-in preview manifest, frame, pure blood/*.blood modules, and view
+Get-ChildItem -Path (Join-Path $stage 'pkg\preview') -Filter '*.blood' -ErrorAction SilentlyContinue | Remove-Item -Force
 Copy-Item -Force (Join-Path $PSScriptRoot 'package.blood') (Join-Path $stage 'pkg\preview\package.blood')
 Copy-Item -Force (Join-Path $PSScriptRoot 'frame.blood') (Join-Path $stage 'pkg\preview\frame.blood')
+$bloodDir = Join-Path $PSScriptRoot 'blood'
+if (Test-Path $bloodDir) {
+    Get-ChildItem -Path $bloodDir -Filter '*.blood' | ForEach-Object {
+        Copy-Item -Force $_.FullName (Join-Path $stage "pkg\preview\$($_.Name)")
+    }
+}
 Copy-Item -Force $ViewFile (Join-Path $stage 'pkg\preview\view.blood')
 
 Push-Location $stage

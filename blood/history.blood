@@ -1,0 +1,74 @@
+/// Tabula — Pure tournament-scoped practice match history matrix (24x24 flat cache)
+namespace preview
+
+fn find_team_index(s: Model, name: str) -> u64 {
+    let target = std.text.trim(name)
+    if target.len() == 0 { return 999 }
+    let tc = s.team_count.to_u64()
+    let lim = if tc > MAX_TEAMS { MAX_TEAMS } else { tc }
+    for i in 0..lim {
+        if std.text.trim(s.team_names[i]) == target {
+            return i
+        }
+    }
+    999
+}
+
+fn history_rank_weight(rank: u64) -> i64 {
+    if rank == 0 { 220 }
+    else if rank == 1 { 120 }
+    else if rank == 2 { 60 }
+    else { 30 }
+}
+
+fn build_history_matrix(s: Model) -> [i64; 576] {
+    let mat: [i64; 576] = [0i64; 576]
+    if s.history_mode == 0 { return mat }
+    let mult: i64 = if s.history_mode == 2 { 20 } else { 1 }
+    let rank: u64 = 0
+    let hlen = s.history.len()
+    let hlim = if hlen > MAX_HISTORY { MAX_HISTORY } else { hlen }
+    for hi in 0..hlim {
+        if !s.history[hi].active { continue }
+        let base_w = history_rank_weight(rank) * mult
+        rank += 1
+        let plen = s.history[hi].pairs.len()
+        for pi in 0..plen {
+            let ia = find_team_index(s, s.history[hi].pairs[pi].aff)
+            let in_t = find_team_index(s, s.history[hi].pairs[pi].neg)
+            if ia < MAX_TEAMS && in_t < MAX_TEAMS && ia != in_t {
+                mat[ia * MAX_TEAMS + in_t] += base_w + (20 * mult)
+                mat[in_t * MAX_TEAMS + ia] += base_w
+            }
+        }
+    }
+    mat
+}
+
+fn rebuild_history_matrix(mut s: Model) {
+    s.hist_mat = build_history_matrix(s)
+}
+
+fn hist_pair_cost(s: Model, a: u8, n: u8) -> i64 {
+    if s.history_mode == 0 { return 0 }
+    let ia = a.to_u64()
+    let in_t = n.to_u64()
+    if ia >= MAX_TEAMS || in_t >= MAX_TEAMS { return 0 }
+    s.hist_mat[ia * MAX_TEAMS + in_t]
+}
+
+fn count_history_matched(s: Model, idx: u64) -> u64 {
+    if idx >= s.history.len() { return 0 }
+    let c: u64 = 0
+    let plen = s.history[idx].pairs.len()
+    for i in 0..plen {
+        let ia = find_team_index(s, s.history[idx].pairs[i].aff)
+        let in_t = find_team_index(s, s.history[idx].pairs[i].neg)
+        if ia < MAX_TEAMS && in_t < MAX_TEAMS && ia != in_t {
+            c += 1
+        }
+    }
+    c
+}
+
+

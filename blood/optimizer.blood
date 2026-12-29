@@ -1,0 +1,565 @@
+/// Tabula — Pure PairSnap-based Simulated Annealing optimizer (1/3/5 judges, locked rows)
+namespace preview
+
+@derive(Copy)
+struct PairSnap {
+    aff: [u8; 32]
+    neg: [u8; 32]
+    j1: [u8; 32]
+    j2: [u8; 32]
+    j3: [u8; 32]
+    j4: [u8; 32]
+    j5: [u8; 32]
+    locked: [bool; 32]
+}
+
+fn pair_snap(s: Model) -> PairSnap {
+    PairSnap { aff: s.aff, neg: s.neg, j1: s.j1, j2: s.j2, j3: s.j3, j4: s.j4, j5: s.j5, locked: s.locked }
+}
+
+fn restore_pairs(mut s: Model, p: PairSnap) {
+    s.aff = p.aff
+    s.neg = p.neg
+    s.j1 = p.j1
+    s.j2 = p.j2
+    s.j3 = p.j3
+    s.j4 = p.j4
+    s.j5 = p.j5
+    s.locked = p.locked
+}
+
+/// 制約考慮型ラウンド初期化 + マルチリスタート近傍探索（焼きなまし付き）でロック外の枠を最適化する。
+/// 内ループは数値配列だけを読み、名前文字列はコピーしない。
+fn optimize(mut s: Model) {
+    rebuild_history_matrix(mut s)
+    let active_teams: [u8; 24] = [0u8; 24]
+    let tc: u64 = 0
+    for i in 0..s.team_count.to_u64() {
+        if s.team_active[i] {
+            active_teams[tc] = i.to_u8()
+            tc += 1
+        }
+    }
+    let active_judges: [u8; 32] = [0u8; 32]
+    let jc: u64 = 0
+    for i in 0..s.judge_count.to_u64() {
+        if s.judge_active[i] {
+            active_judges[jc] = i.to_u8()
+            jc += 1
+        }
+    }
+    let jp = s.judges_per_match
+    if tc < 2 || jc < jp.to_u64() {
+        return ()
+    }
+
+    let room_n = rooms_of(s)
+    let rounds = round_count(s).to_u64()
+    let mc = active_match_count(s)
+    if rounds == 0 || room_n == 0 {
+        return ()
+    }
+
+    let all_um: [u64; 32] = [0u64; 32]
+    let all_uc: u64 = 0
+    for m in 0..mc {
+        if !s.locked[m] {
+            all_um[all_uc] = m
+            all_uc += 1
+        }
+    }
+    if all_uc == 0 {
+        s.gen_count += 1
+        return ()
+    }
+
+    let base_iters = s.search_iters / 6
+    let iters_per_restart = if base_iters < 500 { 500 } else { base_iters }
+    let seed = next_rand(s.seed)
+
+    let best_pairs = pair_snap(s)
+    let best_has = false
+    let best_h: u64 = 999999
+    let best_p: i64 = 999999999999
+
+    for _restart in 0..6u64 {
+        // 1. Per-round constraint-aware initialization excluding locked teams/judges & out-of-round judges
+        for r in 0..rounds {
+            let base = r * room_n
+            let r_num = (r + 1).to_u8()
+            let used_team: [bool; 24] = [false; 24]
+            let used_judge: [bool; 32] = [false; 32]
+
+            for rm in 0..room_n {
+                let m = base + rm
+                if m < mc && s.locked[m] {
+                    let la = s.aff[m].to_u64()
+                    let ln = s.neg[m].to_u64()
+                    if la < s.team_count.to_u64() { used_team[la] = true }
+                    if ln < s.team_count.to_u64() { used_team[ln] = true }
+                    for slot in 0..jp {
+                        let lj = judge_of(s, m, slot).to_u64()
+                        if lj < s.judge_count.to_u64() { used_judge[lj] = true }
+                    }
+                }
+            }
+
+            let avail_teams: [u8; 24] = [0u8; 24]
+            let avail_tc: u64 = 0
+            for i in 0..s.team_count.to_u64() {
+                if s.team_active[i] && !used_team[i] {
+                    avail_teams[avail_tc] = i.to_u8()
+                    avail_tc += 1
+                }
+            }
+            if avail_tc > 1 {
+                for i in 0..avail_tc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (avail_tc - i))
+                    let tmp = avail_teams[i]
+                    avail_teams[i] = avail_teams[j]
+                    avail_teams[j] = tmp
+                }
+            }
+
+            let fallback_teams: [u8; 24] = active_teams
+            if tc > 1 {
+                for i in 0..tc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (tc - i))
+                    let tmp = fallback_teams[i]
+                    fallback_teams[i] = fallback_teams[j]
+                    fallback_teams[j] = tmp
+                }
+            }
+
+            let tcur: u64 = 0
+            for rm in 0..room_n {
+                let m = base + rm
+                if m < mc && !s.locked[m] {
+                    s.aff[m] = if tcur < avail_tc { avail_teams[tcur] } else { fallback_teams[(tcur - avail_tc) % tc] }
+                    tcur += 1
+                    s.neg[m] = if tcur < avail_tc { avail_teams[tcur] } else { fallback_teams[(tcur - avail_tc) % tc] }
+                    tcur += 1
+                }
+            }
+
+            let avail_judges: [u8; 32] = [0u8; 32]
+            let avail_jc: u64 = 0
+            let elig_judges: [u8; 32] = [0u8; 32]
+            let elig_jc: u64 = 0
+            for i in 0..s.judge_count.to_u64() {
+                if s.judge_active[i] && judge_covers(s.judge_min_r[i], s.judge_max_r[i], r_num) {
+                    elig_judges[elig_jc] = i.to_u8()
+                    elig_jc += 1
+                    if !used_judge[i] {
+                        avail_judges[avail_jc] = i.to_u8()
+                        avail_jc += 1
+                    }
+                }
+            }
+            if avail_jc > 1 {
+                for i in 0..avail_jc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (avail_jc - i))
+                    let tmp = avail_judges[i]
+                    avail_judges[i] = avail_judges[j]
+                    avail_judges[j] = tmp
+                }
+            }
+            if elig_jc > 1 {
+                for i in 0..elig_jc {
+                    seed = next_rand(seed)
+                    let j = i + (seed % (elig_jc - i))
+                    let tmp = elig_judges[i]
+                    elig_judges[i] = elig_judges[j]
+                    elig_judges[j] = tmp
+                }
+            }
+
+            let jcur: u64 = 0
+            for rm in 0..room_n {
+                let m = base + rm
+                if m < mc && !s.locked[m] {
+                    for slot in 0..jp {
+                        let nj = if jcur < avail_jc {
+                            avail_judges[jcur]
+                        } else if elig_jc > 0 {
+                            elig_judges[(jcur - avail_jc) % elig_jc]
+                        } else {
+                            active_judges[jcur % jc]
+                        }
+                        jcur += 1
+                        set_judge(mut s, m, slot, nj)
+                    }
+                }
+            }
+            if jp < 5 {
+                for rm in 0..room_n {
+                    let m = base + rm
+                    if m < mc && !s.locked[m] {
+                        for slot in jp..5u8 {
+                            let nj = if avail_jc > 0 {
+                                avail_judges[jcur % avail_jc]
+                            } else if elig_jc > 0 {
+                                elig_judges[jcur % elig_jc]
+                            } else {
+                                active_judges[jcur % jc]
+                            }
+                            jcur += 1
+                            set_judge(mut s, m, slot, nj)
+                        }
+                    }
+                }
+            }
+        }
+
+        let cur_h = count_hard_violations(s)
+        let cur_p = total_penalty(s)
+        if !best_has || cur_h < best_h || (cur_h == best_h && cur_p < best_p) {
+            best_has = true
+            best_h = cur_h
+            best_p = cur_p
+            best_pairs = pair_snap(s)
+        }
+        if best_h == 0 && best_p == 0 {
+            break
+        }
+
+        // 2. Rich 5-move neighborhood search with early simulated annealing
+        let cool_limit = (iters_per_restart * 65) / 100
+        for iter in 0..iters_per_restart {
+            if best_h == 0 && best_p == 0 {
+                break
+            }
+            let temp: i64 = if cool_limit > 0 && iter < cool_limit {
+                ((12000 * (cool_limit - iter)) / cool_limit).to_i64()
+            } else {
+                0
+            }
+
+            seed = next_rand(seed)
+            let raw_move = seed % 5
+
+            // Check Move 4 applicability first when raw_move == 4; fall back to Move 0 if no unused active team in round r
+            let do_move = raw_move
+            let chosen_r: u64 = 0
+            let unused_teams: [u8; 24] = [0u8; 24]
+            let unused_tc: u64 = 0
+            if raw_move == 4 {
+                seed = next_rand(seed)
+                chosen_r = seed % rounds
+                let base4 = chosen_r * room_n
+                let in_round: [bool; 24] = [false; 24]
+                for rm in 0..room_n {
+                    let mm = base4 + rm
+                    if mm < mc {
+                        let ta = s.aff[mm].to_u64()
+                        let tn = s.neg[mm].to_u64()
+                        if ta < s.team_count.to_u64() { in_round[ta] = true }
+                        if tn < s.team_count.to_u64() { in_round[tn] = true }
+                    }
+                }
+                for i in 0..s.team_count.to_u64() {
+                    if s.team_active[i] && !in_round[i] {
+                        unused_teams[unused_tc] = i.to_u8()
+                        unused_tc += 1
+                    }
+                }
+                if unused_tc == 0 {
+                    do_move = 0
+                }
+            }
+
+            if do_move == 0 {
+                // Move 0: Swap ANY two team slots (aff or neg) between two unlocked matches in the same round
+                seed = next_rand(seed)
+                let r = seed % rounds
+                let base = r * room_n
+                let um: [u64; 6] = [0u64; 6]
+                let uc: u64 = 0
+                for rm in 0..room_n {
+                    let mm = base + rm
+                    if mm < mc && !s.locked[mm] {
+                        um[uc] = mm
+                        uc += 1
+                    }
+                }
+                if uc < 2 { continue }
+                seed = next_rand(seed)
+                let i1 = seed % uc
+                seed = next_rand(seed)
+                let i2 = (i1 + 1 + (seed % (uc - 1))) % uc
+                let m1 = um[i1]
+                let m2 = um[i2]
+                seed = next_rand(seed)
+                let side1 = (seed % 2).to_u8()
+                seed = next_rand(seed)
+                let side2 = ((seed >> 1) % 2).to_u8()
+                let t1 = team_side_of(s, m1, side1)
+                let t2 = team_side_of(s, m2, side2)
+                if t1 == t2 { continue }
+                set_team_side(mut s, m1, side1, t2)
+                set_team_side(mut s, m2, side2, t1)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_pairs = pair_snap(s)
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_team_side(mut s, m1, side1, t1)
+                    set_team_side(mut s, m2, side2, t2)
+                }
+            } else if do_move == 1 {
+                // Move 1: Flip aff and neg within one unlocked match
+                seed = next_rand(seed)
+                let m = all_um[seed % all_uc]
+                let oa = s.aff[m]
+                let on_t = s.neg[m]
+                if oa == on_t { continue }
+                s.aff[m] = on_t
+                s.neg[m] = oa
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_pairs = pair_snap(s)
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    s.aff[m] = oa
+                    s.neg[m] = on_t
+                }
+            } else if do_move == 2 {
+                // Move 2: Swap ANY judge slot (0..jp) between two unlocked matches in the same round
+                seed = next_rand(seed)
+                let r = seed % rounds
+                let base = r * room_n
+                let um: [u64; 6] = [0u64; 6]
+                let uc: u64 = 0
+                for rm in 0..room_n {
+                    let mm = base + rm
+                    if mm < mc && !s.locked[mm] {
+                        um[uc] = mm
+                        uc += 1
+                    }
+                }
+                if uc < 2 { continue }
+                seed = next_rand(seed)
+                let i1 = seed % uc
+                seed = next_rand(seed)
+                let i2 = (i1 + 1 + (seed % (uc - 1))) % uc
+                let m1 = um[i1]
+                let m2 = um[i2]
+                seed = next_rand(seed)
+                let slot1 = (seed % jp.to_u64()).to_u8()
+                seed = next_rand(seed)
+                let slot2 = (seed % jp.to_u64()).to_u8()
+                let o1 = judge_of(s, m1, slot1)
+                let o2 = judge_of(s, m2, slot2)
+                if o1 == o2 { continue }
+                set_judge(mut s, m1, slot1, o2)
+                set_judge(mut s, m2, slot2, o1)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_pairs = pair_snap(s)
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_judge(mut s, m1, slot1, o1)
+                    set_judge(mut s, m2, slot2, o2)
+                }
+            } else if do_move == 3 {
+                // Move 3: Replace a judge in an unlocked match slot (0..jp) with a random eligible judge for that round
+                seed = next_rand(seed)
+                let m = all_um[seed % all_uc]
+                let r_num = match_round(s, m)
+                let base = (m / room_n) * room_n
+                let locked_j: [bool; 32] = [false; 32]
+                let any_j: [bool; 32] = [false; 32]
+                for rm in 0..room_n {
+                    let mm = base + rm
+                    if mm < mc {
+                        let is_lk = s.locked[mm]
+                        for s2 in 0..jp {
+                            let jx = judge_of(s, mm, s2).to_u64()
+                            if jx < s.judge_count.to_u64() {
+                                any_j[jx] = true
+                                if is_lk { locked_j[jx] = true }
+                            }
+                        }
+                    }
+                }
+                let free_elig: [u8; 32] = [0u8; 32]
+                let free_jc: u64 = 0
+                let nl_elig: [u8; 32] = [0u8; 32]
+                let nl_jc: u64 = 0
+                for i in 0..s.judge_count.to_u64() {
+                    if s.judge_active[i] && judge_covers(s.judge_min_r[i], s.judge_max_r[i], r_num) && !locked_j[i] {
+                        nl_elig[nl_jc] = i.to_u8()
+                        nl_jc += 1
+                        if !any_j[i] {
+                            free_elig[free_jc] = i.to_u8()
+                            free_jc += 1
+                        }
+                    }
+                }
+                if nl_jc == 0 { continue }
+                seed = next_rand(seed)
+                let slot = (seed % jp.to_u64()).to_u8()
+                seed = next_rand(seed)
+                let nj = if free_jc > 0 { free_elig[seed % free_jc] } else { nl_elig[seed % nl_jc] }
+                let old = judge_of(s, m, slot)
+                if nj == old { continue }
+                set_judge(mut s, m, slot, nj)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_pairs = pair_snap(s)
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_judge(mut s, m, slot, old)
+                }
+            } else {
+                // Move 4: Replace an unlocked match's aff or neg with an unused active team in chosen_r
+                let base = chosen_r * room_n
+                let um: [u64; 6] = [0u64; 6]
+                let uc: u64 = 0
+                for rm in 0..room_n {
+                    let mm = base + rm
+                    if mm < mc && !s.locked[mm] {
+                        um[uc] = mm
+                        uc += 1
+                    }
+                }
+                if uc == 0 || unused_tc == 0 { continue }
+                seed = next_rand(seed)
+                let m = um[seed % uc]
+                seed = next_rand(seed)
+                let side = (seed % 2).to_u8()
+                seed = next_rand(seed)
+                let nt = unused_teams[seed % unused_tc]
+                let old_t = team_side_of(s, m, side)
+                if nt == old_t { continue }
+                set_team_side(mut s, m, side, nt)
+
+                let nh = count_hard_violations(s)
+                let np = total_penalty(s)
+                if nh < best_h || (nh == best_h && np < best_p) {
+                    best_h = nh
+                    best_p = np
+                    best_pairs = pair_snap(s)
+                }
+                let accept = if nh < cur_h || (nh == cur_h && np <= cur_p) {
+                    true
+                } else if temp > 0 && nh <= cur_h + 1 {
+                    let h_diff: i64 = if nh > cur_h { ((nh - cur_h).to_i64()) * 4000 } else { 0 }
+                    let delta = (np - cur_p) + h_diff
+                    if delta > 0 && delta <= temp {
+                        seed = next_rand(seed)
+                        (seed % ((temp.to_u64()) * 5)) < ((temp - delta).to_u64())
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+                if accept {
+                    cur_h = nh
+                    cur_p = np
+                } else {
+                    set_team_side(mut s, m, side, old_t)
+                }
+            }
+        }
+    }
+
+    if best_has {
+        let prev_gen = s.gen_count
+        restore_pairs(mut s, best_pairs)
+        s.seed = seed
+        s.gen_count = prev_gen + 1
+    } else {
+        s.seed = seed
+        s.gen_count += 1
+    }
+}
+

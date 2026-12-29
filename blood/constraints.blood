@@ -1,0 +1,388 @@
+/// Tabula — Typed declarative constraint rules, pure predicates, and penalty scoring
+namespace preview
+
+
+@derive(Copy, Eq)
+enum IssueCode {
+    Ok,
+    Duplicate,
+    OutOfRound,
+    NgPair,
+    SameAffiliation,
+    Rematch,
+    SameSideJudge,
+    Inactive,
+    HistoryRepeat,
+}
+
+struct RuleMeta {
+    code: IssueCode
+    label: str
+    title: str
+    penalty: i64
+}
+
+fn rule_meta(code: IssueCode) -> RuleMeta {
+    match code {
+        .Ok => RuleMeta { code: .Ok, label: "OK", title: "", penalty: 0 }
+        .Duplicate => RuleMeta { code: .Duplicate, label: "重複", title: CONSTRAINT_LABELS[0], penalty: CONSTRAINT_PENALTIES[0] }
+        .OutOfRound => RuleMeta { code: .OutOfRound, label: "R外", title: CONSTRAINT_LABELS[0], penalty: CONSTRAINT_PENALTIES[0] }
+        .NgPair => RuleMeta { code: .NgPair, label: "NG", title: CONSTRAINT_LABELS[5], penalty: CONSTRAINT_PENALTIES[5] }
+        .SameAffiliation => RuleMeta { code: .SameAffiliation, label: "同門", title: CONSTRAINT_LABELS[1], penalty: CONSTRAINT_PENALTIES[1] }
+        .Rematch => RuleMeta { code: .Rematch, label: "再戦", title: CONSTRAINT_LABELS[2], penalty: CONSTRAINT_PENALTIES[2] }
+        .SameSideJudge => RuleMeta { code: .SameSideJudge, label: "同側J", title: CONSTRAINT_LABELS[4], penalty: CONSTRAINT_PENALTIES[4] }
+        .Inactive => RuleMeta { code: .Inactive, label: "不参加", title: "", penalty: 100000 }
+        .HistoryRepeat => RuleMeta { code: .HistoryRepeat, label: "履歴", title: "直近の練習履歴との重複回避", penalty: 220 }
+    }
+}
+
+fn issue_to_u8(code: IssueCode) -> u8 {
+    match code {
+        .Ok => 0
+        .Duplicate => 1
+        .OutOfRound => 2
+        .NgPair => 3
+        .SameAffiliation => 4
+        .Rematch => 5
+        .SameSideJudge => 6
+        .Inactive => 7
+        .HistoryRepeat => 8
+    }
+}
+
+fn u8_to_issue(code: u8) -> IssueCode {
+    if code == 1 { .Duplicate }
+    else if code == 2 { .OutOfRound }
+    else if code == 3 { .NgPair }
+    else if code == 4 { .SameAffiliation }
+    else if code == 5 { .Rematch }
+    else if code == 6 { .SameSideJudge }
+    else if code == 7 { .Inactive }
+    else if code == 8 { .HistoryRepeat }
+    else { .Ok }
+}
+
+fn has_inactive_participant(s: Model, m: u64) -> bool {
+    let a = s.aff[m]
+    let n = s.neg[m]
+    if !s.team_active[a.to_u64()] || !s.team_active[n.to_u64()] { return true }
+    let jp = s.judges_per_match
+    for slot in 0..jp {
+        if !s.judge_active[judge_of(s, m, slot).to_u64()] { return true }
+    }
+    false
+}
+
+fn has_out_of_round_judge(s: Model, m: u64) -> bool {
+    let r = match_round(s, m)
+    let jp = s.judges_per_match
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        if !judge_covers(s.judge_min_r[j.to_u64()], s.judge_max_r[j.to_u64()], r) { return true }
+    }
+    false
+}
+
+fn has_round_duplicate(s: Model, m: u64) -> bool {
+    let a = s.aff[m]
+    let n = s.neg[m]
+    if a == n { return true }
+    let r = match_round(s, m)
+    let jp = s.judges_per_match
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        for slot2 in (slot + 1)..jp {
+            if j == judge_of(s, m, slot2) { return true }
+        }
+    }
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m || match_round(s, other) != r { continue }
+        let oa = s.aff[other]
+        let on_t = s.neg[other]
+        if a == oa || a == on_t || n == oa || n == on_t { return true }
+        for s1 in 0..jp {
+            let j = judge_of(s, m, s1)
+            for s2 in 0..jp {
+                if j == judge_of(s, other, s2) { return true }
+            }
+        }
+    }
+    false
+}
+
+fn has_ng_conflict(s: Model, m: u64) -> bool {
+    let a = s.aff[m]
+    let n = s.neg[m]
+    let jp = s.judges_per_match
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        if is_ng(s, j, a) || is_ng(s, j, n) { return true }
+    }
+    false
+}
+
+fn has_same_affiliation(s: Model, m: u64) -> bool {
+    let a = s.aff[m]
+    let n = s.neg[m]
+    let aff_a = if a.to_u64() < MAX_TEAMS { s.team_aff[a.to_u64()] } else { 0 }
+    let aff_n = if n.to_u64() < MAX_TEAMS { s.team_aff[n.to_u64()] } else { 0 }
+    if aff_a != 0 && aff_a == aff_n { return true }
+    let jp = s.judges_per_match
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        let ja = if j.to_u64() < MAX_JUDGES { s.judge_aff[j.to_u64()] } else { 0 }
+        if ja != 0 && (ja == aff_a || ja == aff_n) { return true }
+    }
+    false
+}
+
+fn has_rematch(s: Model, m: u64, target_mode: u8) -> bool {
+    let a = s.aff[m]
+    let n = s.neg[m]
+    let r = match_round(s, m)
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m || match_round(s, other) == r { continue }
+        let oa = s.aff[other]
+        let on_t = s.neg[other]
+        if s.constraints[2] == target_mode && a == oa && n == on_t { return true }
+        if s.constraints[3] == target_mode && a == on_t && n == oa { return true }
+    }
+    false
+}
+
+fn has_same_side_judge(s: Model, m: u64) -> bool {
+    let a = s.aff[m]
+    let n = s.neg[m]
+    let r = match_round(s, m)
+    let jp = s.judges_per_match
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m || match_round(s, other) == r { continue }
+        let oa = s.aff[other]
+        let on_t = s.neg[other]
+        if a != oa && n != on_t { continue }
+        for s1 in 0..jp {
+            let j = judge_of(s, m, s1)
+            for s2 in 0..jp {
+                if j == judge_of(s, other, s2) { return true }
+            }
+        }
+    }
+    false
+}
+
+fn has_history_repeat(s: Model, m: u64) -> bool {
+    hist_pair_cost(s, s.aff[m], s.neg[m]) > 0
+}
+
+fn eval_match_issue(s: Model, m: u64, target_mode: u8) -> IssueCode {
+    if target_mode == 2 && has_inactive_participant(s, m) { return .Inactive }
+    if s.constraints[0] == target_mode && has_round_duplicate(s, m) { return .Duplicate }
+    if s.constraints[0] == target_mode && has_out_of_round_judge(s, m) { return .OutOfRound }
+    if s.constraints[5] == target_mode && has_ng_conflict(s, m) { return .NgPair }
+    if s.constraints[1] == target_mode && has_same_affiliation(s, m) { return .SameAffiliation }
+    if has_rematch(s, m, target_mode) { return .Rematch }
+    if s.constraints[4] == target_mode && has_same_side_judge(s, m) { return .SameSideJudge }
+    if s.history_mode == target_mode && has_history_repeat(s, m) { return .HistoryRepeat }
+    .Ok
+}
+
+fn match_hard_issue(s: Model, m: u64) -> IssueCode {
+    eval_match_issue(s, m, 2)
+}
+
+fn match_soft_issue(s: Model, m: u64) -> IssueCode {
+    eval_match_issue(s, m, 1)
+}
+
+fn match_violation_code(s: Model, m: u64) -> u8 {
+    issue_to_u8(match_hard_issue(s, m))
+}
+
+fn match_soft_code(s: Model, m: u64) -> u8 {
+    issue_to_u8(match_soft_issue(s, m))
+}
+
+fn violation_label(code: u8) -> str {
+    rule_meta(u8_to_issue(code)).label
+}
+
+fn match_penalty(s: Model, m: u64) -> i64 {
+    let p: i64 = 0
+    let a = s.aff[m]
+    let n = s.neg[m]
+    let r = match_round(s, m)
+    let jp = s.judges_per_match
+    let mc = active_match_count(s)
+
+    p += hist_pair_cost(s, a, n)
+
+    if (!s.team_active[a.to_u64()] || !s.team_active[n.to_u64()]) && s.constraints[0] > 0 {
+        p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+    }
+    if a == n && s.constraints[0] > 0 {
+        p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+    }
+
+    let aff_a = if a.to_u64() < MAX_TEAMS { s.team_aff[a.to_u64()] } else { 0 }
+    let aff_n = if n.to_u64() < MAX_TEAMS { s.team_aff[n.to_u64()] } else { 0 }
+    if aff_a != 0 && aff_a == aff_n && s.constraints[1] > 0 {
+        p += mode_weight(s.constraints[1], CONSTRAINT_PENALTIES[1])
+    }
+
+    for slot in 0..jp {
+        let j = judge_of(s, m, slot)
+        let j_aff = if j.to_u64() < MAX_JUDGES { s.judge_aff[j.to_u64()] } else { 0 }
+        if !s.judge_active[j.to_u64()] && s.constraints[0] > 0 {
+            p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+        }
+        if !judge_covers(s.judge_min_r[j.to_u64()], s.judge_max_r[j.to_u64()], r) && s.constraints[0] > 0 {
+            p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+        }
+        if j_aff != 0 && (j_aff == aff_a || j_aff == aff_n) && s.constraints[1] > 0 {
+            p += mode_weight(s.constraints[1], CONSTRAINT_PENALTIES[1])
+        }
+        if (is_ng(s, j, a) || is_ng(s, j, n)) && s.constraints[5] > 0 {
+            p += mode_weight(s.constraints[5], CONSTRAINT_PENALTIES[5])
+        }
+        for slot2 in (slot + 1)..jp {
+            if j == judge_of(s, m, slot2) && s.constraints[0] > 0 {
+                p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+            }
+        }
+    }
+
+    for other in 0..mc {
+        if other == m { continue }
+        let oa = s.aff[other]
+        let on_t = s.neg[other]
+        let or_r = match_round(s, other)
+        if or_r == r {
+            if (a == oa || a == on_t || n == oa || n == on_t) && s.constraints[0] > 0 {
+                p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+            }
+            for s1 in 0..jp {
+                let j = judge_of(s, m, s1)
+                for s2 in 0..jp {
+                    if j == judge_of(s, other, s2) && s.constraints[0] > 0 {
+                        p += mode_weight(s.constraints[0], CONSTRAINT_PENALTIES[0])
+                    }
+                }
+            }
+        } else {
+            if a == oa && n == on_t && s.constraints[2] > 0 {
+                p += mode_weight(s.constraints[2], CONSTRAINT_PENALTIES[2])
+            }
+            if a == on_t && n == oa && s.constraints[3] > 0 {
+                p += mode_weight(s.constraints[3], CONSTRAINT_PENALTIES[3])
+            }
+            if s.constraints[4] > 0 {
+                for s1 in 0..jp {
+                    let j = judge_of(s, m, s1)
+                    for s2 in 0..jp {
+                        let oj = judge_of(s, other, s2)
+                        if j == oj && (a == oa || n == on_t) {
+                            p += mode_weight(s.constraints[4], CONSTRAINT_PENALTIES[4])
+                        }
+                    }
+                }
+            }
+        }
+    }
+    p
+}
+
+fn total_penalty(s: Model) -> i64 {
+    let p: i64 = 0
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        p += match_penalty(s, m)
+    }
+    if s.constraints[6] > 0 {
+        let w = mode_weight(s.constraints[6], CONSTRAINT_PENALTIES[6])
+        for ti in 0..s.team_count.to_u64() {
+            if !s.team_active[ti] { continue }
+            let ac: i64 = 0
+            let nc: i64 = 0
+            for m in 0..mc {
+                if s.aff[m].to_u64() == ti { ac += 1 }
+                if s.neg[m].to_u64() == ti { nc += 1 }
+            }
+            let diff = if ac >= nc { ac - nc } else { nc - ac }
+            if diff > 1 {
+                p += (diff - 1) * w
+            }
+        }
+    }
+    if s.constraints[7] > 0 {
+        let w = mode_weight(s.constraints[7], CONSTRAINT_PENALTIES[7])
+        let jp = s.judges_per_match
+        let min_j: i64 = 999
+        let max_j: i64 = 0
+        for ji in 0..s.judge_count.to_u64() {
+            if !s.judge_active[ji] { continue }
+            let c: i64 = 0
+            for m in 0..mc {
+                for slot in 0..jp {
+                    if judge_of(s, m, slot).to_u64() == ji { c += 1 }
+                }
+            }
+            if c < min_j { min_j = c }
+            if c > max_j { max_j = c }
+        }
+        if max_j > min_j + 1 {
+            p += (max_j - min_j - 1) * w
+        }
+    }
+    p
+}
+
+
+fn count_hard_violations(s: Model) -> u64 {
+    let c: u64 = 0
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if match_violation_code(s, m) != 0 { c += 1 }
+    }
+    c
+}
+
+/// ソフト注意件数（ソフト試合注意 + チーム偏り・試合数不一致）を数える。
+fn count_soft_warnings(s: Model) -> u64 {
+    let c: u64 = 0
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if match_violation_code(s, m) == 0 && match_soft_code(s, m) != 0 {
+            c += 1
+        }
+    }
+    let expected = s.matches_per_team.to_i64()
+    for ti in 0..s.team_count.to_u64() {
+        if !s.team_active[ti] { continue }
+        let ac: i64 = 0
+        let nc: i64 = 0
+        for m in 0..mc {
+            if s.aff[m].to_u64() == ti { ac += 1 }
+            if s.neg[m].to_u64() == ti { nc += 1 }
+        }
+        let diff = if ac >= nc { ac - nc } else { nc - ac }
+        let side_warn = s.constraints[6] > 0 && diff > 1
+        let cnt_warn = s.constraints[7] > 0 && (ac + nc) != expected
+        if side_warn || cnt_warn {
+            c += 1
+        }
+    }
+    c
+}
+
+fn count_locked(s: Model) -> u64 {
+    let c: u64 = 0
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if s.locked[m] { c += 1 }
+    }
+    c
+}
+
