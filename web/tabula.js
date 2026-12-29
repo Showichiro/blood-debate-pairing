@@ -176,7 +176,31 @@ export function tabulaInstall(ui, send, cleanups) {
     (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
   ) {
     try {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {})
+      const hadController = Boolean(navigator.serviceWorker.controller)
+      let swReloading = false
+      const onControllerChange = () => {
+        if (!hadController || swReloading) return
+        swReloading = true
+        try { if (typeof persistNow === 'function') persistNow() } catch {}
+        location.reload()
+      }
+      navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
+      cleanups.push(() => navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange))
+
+      navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+        .then((reg) => {
+          const checkUpdate = () => {
+            if (document.visibilityState === 'visible') reg.update().catch(() => {})
+          }
+          const onOnline = () => { reg.update().catch(() => {}) }
+          document.addEventListener('visibilitychange', checkUpdate)
+          window.addEventListener('online', onOnline)
+          cleanups.push(() => {
+            document.removeEventListener('visibilitychange', checkUpdate)
+            window.removeEventListener('online', onOnline)
+          })
+        })
+        .catch(() => {})
     } catch {}
   }
 

@@ -28,7 +28,7 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) => Promise.all(PRECACHE_URLS.map((u) => cache.add(new Request(u, { cache: 'reload' })))))
       .then(() => self.skipWaiting()),
   )
 })
