@@ -1,0 +1,469 @@
+/// Tabula — Reusable declarative UI primitives accepting typed Palette
+namespace preview
+
+enum BtnTone {
+    Primary,    // Crisp White CTA (#F4F4F5 fill, #09090B text) — single primary accent per screen
+    Active,     // Restrained monochrome active toggle (#262630 + #8A8A98 border + #F4F4F5)
+    Secondary,  // Standard quiet bordered control (#18181D + #62626E border >=3:1)
+    Quiet,      // Quiet action button (#18181D + #62626E border >=3:1)
+    SubtlePill, // Soft pill for match cells (#1B1B21 + #62626E border >=3:1)
+    Muted,      // Inactive toggle (#141417 + #62626E border + #8E8E9A text >=4.5:1)
+    SoftWarn,   // Muted amber hairline chip
+    Danger,     // Muted crimson hairline chip (削除)
+    Aff,        // Affirmative blue tint
+    Neg,        // Negative terracotta tint
+    Judge,      // Neutral judge slate
+}
+
+
+fn constraint_mode_label(mode: u8) -> str {
+    if mode == 2 { "ハード" } else if mode == 1 { "ソフト" } else { "無視" }
+}
+
+fn constraint_mode_tone(mode: u8) -> BtnTone {
+    if mode == 2 { .Active } else if mode == 1 { .SoftWarn } else { .Muted }
+}
+
+// === Unified HIG + Calm Minimal Monochrome UI Primitives ===
+
+fn ctrl_h(compact: bool) -> f32 {
+    if compact { HIT_COMPACT } else { HIT_DESKTOP }
+}
+
+fn slate_divider(pal: Palette, mut v: ui.View<Msg>, key: str) {
+    let st = v.style(ui.Style { bg: .Some(pal.border_divider), corners: .Sharp })
+    v.col(key, ui.Box { w: .Fill, h: .Fixed { pt: 1.0 }, style: st }) { mut v =>
+        v.decorative()
+    }
+}
+
+fn card_style(pal: Palette, mut v: ui.View<Msg>) -> ui.StyleId {
+    v.style(ui.Style {
+        radius: RADIUS_MD, corners: .Rounded, bg: .Some(pal.bg_surface)
+        border_w: 1.0, border: .Some(pal.border), clip_children: true
+    })
+}
+
+/// 固定幅カスタムボタン（8px 角R・4px スケール・WCAG AA 3:1 枠線・Apple HIG ヒット領域）
+fn fixed_btn_h(pal: Palette, mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, tone: BtnTone, disabled: bool, move msg: Msg) {
+    let (bg, hov, prs, fg, border, bw): (ui.Color, ui.Color, ui.Color, ui.Color, ui.Color, f32) = match tone {
+        .Primary => (
+            pal.cta_bg,
+            pal.cta_hov,
+            pal.cta_prs,
+            pal.cta_fg,
+            ui.Color.clear(),
+            0.0,
+        )
+        .Active => (
+            pal.bg_active,
+            pal.bg_pressed,
+            pal.border_control,
+            pal.text_main,
+            pal.border_active,
+            1.0,
+        )
+        .Secondary => (
+            pal.bg_btn_quiet,
+            pal.bg_hover,
+            pal.bg_pressed,
+            pal.text_main,
+            pal.border_control,
+            1.0,
+        )
+        .Quiet => (
+            pal.bg_btn_quiet,
+            pal.bg_hover,
+            pal.bg_pressed,
+            pal.text_sec,
+            pal.border_quiet,
+            1.0,
+        )
+        .SubtlePill => (
+            pal.bg_pill_subtle,
+            pal.bg_hover,
+            pal.bg_pressed,
+            pal.text_main,
+            pal.border_quiet,
+            1.0,
+        )
+        .Muted => (
+            pal.bg_surface,
+            pal.bg_hover,
+            pal.bg_pressed,
+            pal.text_dim,
+            pal.border_quiet,
+            1.0,
+        )
+        .SoftWarn => (
+            pal.warn.bg,
+            pal.warn.hov,
+            pal.warn.prs,
+            pal.warn.text,
+            pal.warn.border,
+            1.0,
+        )
+        .Danger => (
+            pal.danger.bg,
+            pal.danger.hov,
+            pal.danger.prs,
+            pal.danger.text,
+            pal.danger.border,
+            1.0,
+        )
+        .Aff => (
+            pal.aff.bg,
+            pal.aff.hov,
+            pal.aff.prs,
+            pal.aff.text,
+            pal.aff.border,
+            1.0,
+        )
+        .Neg => (
+            pal.neg.bg,
+            pal.neg.hov,
+            pal.neg.prs,
+            pal.neg.text,
+            pal.neg.border,
+            1.0,
+        )
+        .Judge => (
+            pal.judge.bg,
+            pal.judge.hov,
+            pal.judge.prs,
+            pal.judge.text,
+            pal.judge.border,
+            1.0,
+        )
+    }
+    let pad_x = if w < 56.0 { SPACE_1 } else if w < 96.0 { SPACE_2 } else { SPACE_3 }
+    let pad = ui.Insets.xy(pad_x, SPACE_1)
+    let font_face = match tone {
+        .Primary => ui.FACE_SEMIBOLD
+        .Active => ui.FACE_SEMIBOLD
+        _ => ui.FACE_MEDIUM
+    }
+    let font = ui.Font.aligned(font_pt, font_face, .Center)
+    if disabled {
+        let _ = move msg
+        let st = v.style(ui.Style {
+            bg: .Some(bg)
+            border_w: bw
+            border: .Some(border)
+            radius: RADIUS_MD
+            pad: pad
+            opacity: 0.42
+        })
+        v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
+            v.describe(ui.DISABLED, "")
+            let lst = v.style(ui.Style { font: font, color: .Some(fg) })
+            v.text_box("lbl", label, .Fill, .Hug, lst)
+        }
+        return ()
+    }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: font
+        bg: .Some(bg)
+        hover_bg: .Some(hov)
+        pressed_bg: .Some(prs)
+        color: .Some(fg)
+        border_w: bw
+        border: .Some(border)
+        radius: RADIUS_MD
+        pad: pad
+        focus_for: id
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+fn fixed_btn(pal: Palette, mut v: ui.View<Msg>, key: str, label: str, w: f32, compact: bool, tone: BtnTone, disabled: bool, move msg: Msg) {
+    let pt = match tone {
+        .Primary => TEXT_BODY
+        _ => TEXT_CALLOUT
+    }
+    fixed_btn_h(pal, mut v, key, label, w, ctrl_h(compact), pt, tone, disabled, move msg)
+}
+
+/// 対戦表・マスタのプルダウン開閉セル（アンロック時は ▾ インジケータを表示し、開いている枠はハイライト）
+fn dropdown_cell_btn(pal: Palette, mut v: ui.View<Msg>, key: str, name: str, w: f32, compact: bool, left_align: bool, is_open: bool, disabled: bool, move msg: Msg) {
+    let h = ctrl_h(compact)
+    let face = if is_open { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
+    let font = if left_align {
+        ui.Font.sized(TEXT_CALLOUT, face)
+    } else {
+        ui.Font.aligned(TEXT_CALLOUT, face, .Center)
+    }
+    let pad = ui.Insets.xy(if w < 64.0 { SPACE_1 } else { SPACE_3 }, SPACE_1)
+    if disabled {
+        let _ = move msg
+        let st = v.style(ui.Style {
+            bg: .Some(ui.Color.clear())
+            border_w: 1.0
+            border: .Some(pal.border)
+            radius: RADIUS_MD
+            pad: pad
+            opacity: 0.52
+        })
+        v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
+            v.describe(ui.DISABLED, "")
+            let lst = v.style(ui.Style { font: font, color: .Some(pal.text_sec) })
+            v.text_box("lbl", name, .Fill, .Hug, lst)
+        }
+        return ()
+    }
+    let caret = if is_open { "▴" } else { "▾" }
+    let label = if w < 64.0 { "${name}${caret}" } else { "${name} ${caret}" }
+    let bg = if is_open { pal.bg_active } else { pal.bg_pill_subtle }
+    let hov = if is_open { pal.bg_pressed } else { pal.bg_hover }
+    let bd = if is_open { pal.border_active } else { pal.border_control }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: font
+        bg: .Some(bg)
+        hover_bg: .Some(hov)
+        pressed_bg: .Some(pal.bg_pressed)
+        color: .Some(pal.text_main)
+        border_w: 1.0
+        border: .Some(bd)
+        radius: RADIUS_MD
+        pad: pad
+        focus_for: id
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+/// 対戦表の Aff / Neg / Judge 専用プルダウンボタン（色分け＋非色依存ラベル/枠線）
+fn dropdown_side_btn(pal: Palette, mut v: ui.View<Msg>, key: str, name: str, side: u8, w: f32, compact: bool, left_align: bool, is_open: bool, disabled: bool, move msg: Msg) {
+    let h = ctrl_h(compact)
+    let face = if is_open { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
+    let font = if left_align {
+        ui.Font.sized(TEXT_CALLOUT, face)
+    } else {
+        ui.Font.aligned(TEXT_CALLOUT, face, .Center)
+    }
+    let pad = ui.Insets.xy(if w < 64.0 { SPACE_1 } else { SPACE_3 }, SPACE_1)
+    let base_bg = if side == 0 { pal.aff.bg } else if side == 1 { pal.neg.bg } else { pal.judge.bg }
+    let hov_bg = if side == 0 { pal.aff.hov } else if side == 1 { pal.neg.hov } else { pal.judge.hov }
+    let prs_bg = if side == 0 { pal.aff.prs } else if side == 1 { pal.neg.prs } else { pal.judge.prs }
+    let base_bd = if side == 0 { pal.aff.border } else if side == 1 { pal.neg.border } else { pal.judge.border }
+    let fg = if side == 0 { pal.aff.text } else if side == 1 { pal.neg.text } else { pal.judge.text }
+    if disabled {
+        let _ = move msg
+        let st = v.style(ui.Style {
+            bg: .Some(base_bg)
+            border_w: 1.0
+            border: .Some(base_bd)
+            radius: RADIUS_MD
+            pad: pad
+            opacity: 0.62
+        })
+        v.row(key, ui.Box { style: st, w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center }) { mut v =>
+            v.describe(ui.DISABLED, "")
+            let lst = v.style(ui.Style { font: font, color: .Some(fg) })
+            v.text_box("lbl", name, .Fill, .Hug, lst)
+        }
+        return ()
+    }
+    let caret = if is_open { "▴" } else { "▾" }
+    let label = if w < 64.0 { "${name}${caret}" } else { "${name} ${caret}" }
+    let bd = if is_open { pal.border_active } else { base_bd }
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: font
+        bg: .Some(if is_open { prs_bg } else { base_bg })
+        hover_bg: .Some(hov_bg)
+        pressed_bg: .Some(prs_bg)
+        color: .Some(fg)
+        border_w: if is_open { 2.0 } else { 1.0 }
+        border: .Some(bd)
+        radius: RADIUS_MD
+        pad: pad
+        focus_for: id
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+/// プルダウン候補グリッド内の選択ボタン（選択中 ✓ / 同R使用中 ディム表示 / 利用可能）
+fn picker_item_btn(pal: Palette, mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, is_selected: bool, is_dimmed: bool, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    let bg = if is_selected {
+        pal.bg_active
+    } else if is_dimmed {
+        pal.bg_surface
+    } else {
+        pal.bg_btn_quiet
+    }
+    let hov = if is_selected {
+        pal.bg_pressed
+    } else if is_dimmed {
+        pal.bg_hover
+    } else {
+        pal.bg_hover
+    }
+    let bd = if is_selected {
+        pal.border_active
+    } else if is_dimmed {
+        pal.border
+    } else {
+        pal.border_control
+    }
+    let fg = if is_selected {
+        pal.text_main
+    } else if is_dimmed {
+        pal.text_dim
+    } else {
+        pal.text_main
+    }
+    let face = if is_selected {
+        ui.FACE_SEMIBOLD
+    } else if is_dimmed {
+        ui.FACE_REGULAR
+    } else {
+        ui.FACE_MEDIUM
+    }
+    let st = v.style(ui.Style {
+        font: ui.Font.sized(font_pt, face)
+        bg: .Some(bg)
+        hover_bg: .Some(hov)
+        pressed_bg: .Some(pal.bg_pressed)
+        color: .Some(fg)
+        border_w: 1.0
+        border: .Some(bd)
+        radius: RADIUS_MD
+        pad: ui.Insets.xy(SPACE_3, SPACE_1)
+        focus_for: id
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+fn team_used_elsewhere_in_round(s: Model, m: u64, side: u8, ti: u8) -> bool {
+    if side == 0 && s.neg[m] == ti { return true }
+    if side == 1 && s.aff[m] == ti { return true }
+    let r = match_round(s, m)
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m { continue }
+        if match_round(s, other) == r && (s.aff[other] == ti || s.neg[other] == ti) {
+            return true
+        }
+    }
+    false
+}
+
+fn judge_used_elsewhere_in_round(s: Model, m: u64, slot: u8, ji: u8) -> bool {
+    let jp = s.judges_per_match
+    for s2 in 0..jp {
+        if s2 != slot && judge_of(s, m, s2) == ji {
+            return true
+        }
+    }
+    let r = match_round(s, m)
+    let mc = active_match_count(s)
+    for other in 0..mc {
+        if other == m { continue }
+        if match_round(s, other) == r {
+            for s2 in 0..jp {
+                if judge_of(s, other, s2) == ji {
+                    return true
+                }
+            }
+        }
+    }
+    false
+}
+
+fn compact_team_aff_short(aff_code: u8) -> str {
+    if aff_code == 1 { "A所属" }
+    else if aff_code == 2 { "B所属" }
+    else if aff_code == 3 { "C所属" }
+    else { "—" }
+}
+
+/// セグメントタブレール内のタブボタン（4px 角R・選択中は #24242D + #7A7A88 border + #F4F4F5）
+fn tab_btn(pal: Palette, mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, active: bool, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    let bg = if active { pal.bg_tab_active } else { ui.Color.clear() }
+    let hov = if active { pal.bg_pressed } else { pal.bg_hover }
+    let prs = if active { pal.bg_pressed } else { pal.bg_hover }
+    let fg = if active { pal.text_main } else { pal.text_sec }
+    let border = if active { pal.border_tab_active } else { ui.Color.clear() }
+    let bw: f32 = if active { 1.0 } else { 0.0 }
+    let face = if active { ui.FACE_SEMIBOLD } else { ui.FACE_MEDIUM }
+    let st = v.style(ui.Style {
+        font: ui.Font.aligned(font_pt, face, .Center)
+        bg: .Some(bg)
+        hover_bg: .Some(hov)
+        pressed_bg: .Some(prs)
+        color: .Some(fg)
+        border_w: bw
+        border: .Some(border)
+        radius: RADIUS_SM
+        pad: ui.Insets.xy(SPACE_2, SPACE_1)
+        focus_for: id
+    })
+    v.button_box(key, label, .Fixed { pt: w }, .Fixed { pt: h }, st, move msg)
+}
+
+/// マイクロバッジ描画（4px 角R・1px border・12px 最小キャプション・色のみに依存しないテキスト前提）
+fn status_pill(mut v: ui.View<Msg>, key: str, text: str, w: f32, h: f32, fg: ui.Color, bg: ui.Color, border: ui.Color) {
+    let box_st = v.style(ui.Style {
+        radius: RADIUS_SM
+        corners: .Rounded
+        bg: .Some(bg)
+        border_w: 1.0
+        border: .Some(border)
+        pad: ui.Insets.xy(SPACE_2, SPACE_OPT)
+    })
+    let txt_st = v.style(ui.Style {
+        font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_SEMIBOLD, .Center)
+        color: .Some(fg)
+    })
+    v.row(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h }, align: .Center, style: box_st }) { mut v =>
+        v.text_box("t", text, .Fill, .Hug, txt_st)
+    }
+}
+
+fn judge_names_line(s: Model, m: u64) -> str {
+    let jp = normalize_judges_per_match(s.judges_per_match)
+    let out = judge_nm(s, s.j1[m].to_u64())
+    for slot in 1..jp {
+        std.text.push(mut out, " / ")
+        std.text.push(mut out, judge_nm(s, judge_of(s, m, slot).to_u64()))
+    }
+    out
+}
+
+fn viewer_match_visible(s: Model, m: u64) -> bool {
+    if s.viewer_round != 0 && match_round(s, m) != s.viewer_round {
+        return false
+    }
+    if s.viewer_team != 0 {
+        let want_t = s.viewer_team - 1
+        if s.aff[m] != want_t && s.neg[m] != want_t {
+            return false
+        }
+    }
+    if s.viewer_judge != 0 {
+        let want_j = s.viewer_judge - 1
+        let hit = false
+        for slot in 0..s.judges_per_match {
+            if judge_of(s, m, slot) == want_j { hit = true }
+        }
+        if !hit { return false }
+    }
+    true
+}
+
+
+fn draw_empty_note(pal: Palette, mut v: ui.View<Msg>, key: str, text: str) {
+    let card = card_style(pal, mut v)
+    let muted = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(pal.text_sec) })
+    let pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
+    v.col(key, ui.Box { style: card }) { mut v =>
+        v.row("${key}-r", ui.Box { style: pad }) { mut v =>
+            v.text_box("${key}-t", text, .Fill, .Hug, muted)
+        }
+    }
+}
+

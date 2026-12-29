@@ -1,0 +1,163 @@
+/// Tabula — Stats tab (`集計`) with Aff/Neg color coding and anomaly highlights
+namespace preview
+
+// === 集計 (Calm Monochrome for balanced rows, Amber highlight + ⚠ icon for anomalies) ===
+
+fn draw_stats(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
+    let pal = ctx.pal
+    let compact = ctx.compact
+    let stacked = ctx.stacked
+    let cw = ctx.cw
+    if active_match_count(s) == 0 {
+        draw_empty_note(pal, mut v, "st-empty", "対戦表を作成すると集計が表示されます")
+        return ()
+    }
+    let header_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_MEDIUM), color: .Some(pal.text_sec) })
+    let card = card_style(pal, mut v)
+    let cell_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_MEDIUM), color: .Some(pal.text_main) })
+    let cell_warn = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(pal.warn.text) })
+    let num_ok = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(pal.text_sec) })
+    let num_warn = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(pal.warn.text) })
+    let right_ok = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Right), color: .Some(pal.text_main) })
+    let right_warn = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Right), color: .Some(pal.warn.text) })
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let pad_norm = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_3) })
+    let pad_warn = v.style(ui.Style {
+        pad: ui.Insets.xy(row_px, SPACE_3)
+        bg: .Some(pal.row_warn)
+    })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
+
+    let mc = active_match_count(s)
+    let expected_m = s.matches_per_team.to_i64()
+
+    let aff_num_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Center), color: .Some(pal.aff.hdr_text) })
+    let neg_num_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Center), color: .Some(pal.neg.hdr_text) })
+
+    v.col("st-t-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("st-t-title", "チーム別集計", .Fill, .Hug, sec_st)
+        v.col("st-teams", ui.Box { style: card }) { mut v =>
+            let shown_t: u64 = 0
+            for ti in 0..s.team_count.to_u64() {
+                if !s.team_active[ti] { continue }
+                if shown_t > 0 { slate_divider(pal, mut v, "std${ti}") }
+                shown_t += 1
+                let ac: i64 = 0
+                let nc: i64 = 0
+                for m in 0..mc {
+                    if s.aff[m].to_u64() == ti { ac += 1 }
+                    if s.neg[m].to_u64() == ti { nc += 1 }
+                }
+                let total = ac + nc
+                let diff = ac - nc
+                let abs_diff = if diff >= 0 { diff } else { -diff }
+                let diff_txt = if diff > 0 { "+${diff}" } else { "${diff}" }
+
+                let side_anom = abs_diff > 1
+                let count_anom = total != expected_m
+                let is_anom = side_anom || count_anom
+                let row_st = if is_anom { pad_warn } else { pad_norm }
+                let name_st = if is_anom { cell_warn } else { cell_st }
+                let state_lbl = if side_anom { "⚠ 偏り注意" } else if count_anom { "⚠ 試合数差" } else { "✓ 均等" }
+                let (s_fg, s_bg, s_bd) = if is_anom {
+                    (pal.warn.text, pal.warn.bg, pal.warn.border)
+                } else {
+                    (pal.ok.text, pal.ok.bg, pal.ok.border)
+                }
+
+                if stacked {
+                    let aff_w: f32 = if compact { 96.0 } else { 140.0 }
+                    let pill_w: f32 = 96.0
+                    let nm_w = row_inner - aff_w - pill_w - SPACE_2 * 2.0
+                    v.col("str${ti}", ui.Box { gap: SPACE_1, style: row_st }) { mut v =>
+                        v.row("str1_${ti}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: if nm_w < 100.0 { 100.0 } else { nm_w } }, .Hug, name_st)
+                            v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: aff_w }, .Hug, header_st)
+                            status_pill(mut v, "ts${ti}", state_lbl, pill_w, 24.0, s_fg, s_bg, s_bd)
+                        }
+                        let detail_st = if is_anom { num_warn } else { num_ok }
+                        v.row("str2_${ti}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            v.text_box("tb${ti}", "計${total}試合", .Fixed { pt: 64.0 }, .Hug, detail_st)
+                            v.text_box("tba${ti}", "Aff:${ac}", .Fixed { pt: 52.0 }, .Hug, aff_num_st)
+                            v.text_box("tbn${ti}", "Neg:${nc}", .Fixed { pt: 52.0 }, .Hug, neg_num_st)
+                            v.text_box("tbd${ti}", "差:${diff_txt}", .Fill, .Hug, detail_st)
+                        }
+                    }
+                } else {
+                    v.row("str${ti}", ui.Box { gap: SPACE_3, style: row_st, align: .Center }) { mut v =>
+                        v.text_box("tn${ti}", team_nm(s, ti), .Fixed { pt: 180.0 }, .Hug, name_st)
+                        v.text_box("ta${ti}", aff_nm(s, s.team_aff[ti]), .Fixed { pt: 140.0 }, .Hug, header_st)
+                        v.space()
+                        let num_st = if is_anom { right_warn } else { right_ok }
+                        v.text_box("tt${ti}", "計 ${total} 試合", .Fixed { pt: 88.0 }, .Hug, num_st)
+                        v.text_box("tta${ti}", "Aff: ${ac}", .Fixed { pt: 68.0 }, .Hug, aff_num_st)
+                        v.text_box("ttn${ti}", "Neg: ${nc}", .Fixed { pt: 68.0 }, .Hug, neg_num_st)
+                        v.text_box("ttd${ti}", "差: ${diff_txt}", .Fixed { pt: 64.0 }, .Hug, num_st)
+                        status_pill(mut v, "ts${ti}", state_lbl, 96.0, 24.0, s_fg, s_bg, s_bd)
+                    }
+                }
+            }
+        }
+    }
+
+    // ジャッジ担当回数の最小・最大を求めて極端な偏りをアンバー＋⚠表示
+    let jp = s.judges_per_match
+    let min_j: u64 = 999
+    let max_j: u64 = 0
+    for ji in 0..s.judge_count.to_u64() {
+        if !s.judge_active[ji] { continue }
+        let c: u64 = 0
+        for m in 0..mc {
+            for slot in 0..jp {
+                if judge_of(s, m, slot).to_u64() == ji { c += 1 }
+            }
+        }
+        if c < min_j { min_j = c }
+        if c > max_j { max_j = c }
+    }
+
+    v.col("st-j-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("st-j-title", "ジャッジ別担当回数", .Fill, .Hug, sec_st)
+        v.col("st-judges", ui.Box { style: card }) { mut v =>
+            let shown_j: u64 = 0
+            for ji in 0..s.judge_count.to_u64() {
+                if !s.judge_active[ji] { continue }
+                if shown_j > 0 { slate_divider(pal, mut v, "sjd${ji}") }
+                shown_j += 1
+                let cnt: u64 = 0
+                for m in 0..mc {
+                    for slot in 0..jp {
+                        if judge_of(s, m, slot).to_u64() == ji { cnt += 1 }
+                    }
+                }
+                let j_anom = max_j > min_j + 1 && cnt > min_j + 1
+                let row_st = if j_anom { pad_warn } else { pad_norm }
+                let cnt_st = if j_anom { right_warn } else { right_ok }
+                let name_st = if j_anom { cell_warn } else { cell_st }
+                let win_txt = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
+                let cnt_lbl = if j_anom { "⚠ ${cnt}回" } else { "${cnt}回" }
+                if stacked {
+                    let cnt_w: f32 = 76.0
+                    let aff_w: f32 = if compact { 96.0 } else { 140.0 }
+                    let nm_w = row_inner - aff_w - cnt_w - SPACE_2 * 2.0
+                    v.row("sjr${ji}", ui.Box { gap: SPACE_2, style: row_st, align: .Center }) { mut v =>
+                        v.text_box("jn${ji}", "J:${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: if nm_w < 120.0 { 120.0 } else { nm_w } }, .Hug, name_st)
+                        v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: aff_w }, .Hug, header_st)
+                        v.text_box("jc${ji}", cnt_lbl, .Fixed { pt: cnt_w }, .Hug, cnt_st)
+                    }
+                } else {
+                    v.row("sjr${ji}", ui.Box { gap: SPACE_3, style: row_st, align: .Center }) { mut v =>
+                        v.text_box("jn${ji}", "ジャッジ ${judge_nm(s, ji)} (${win_txt})", .Fixed { pt: 240.0 }, .Hug, name_st)
+                        v.text_box("ja${ji}", aff_nm(s, s.judge_aff[ji]), .Fixed { pt: 160.0 }, .Hug, header_st)
+                        v.space()
+                        v.text_box("jc${ji}", if j_anom { "⚠ ${cnt} 回" } else { "${cnt} 回" }, .Fixed { pt: 120.0 }, .Hug, cnt_st)
+                    }
+                }
+            }
+        }
+    }
+}
+

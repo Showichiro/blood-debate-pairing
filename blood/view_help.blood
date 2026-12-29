@@ -1,0 +1,41 @@
+/// Tabula — Inline `?` help panel
+namespace preview
+
+// === Inline Help Guide Panel (`?` button toggle) ===
+
+fn draw_help_panel(pal: Palette, compact: bool, mut v: ui.View<Msg>) {
+    let panel_st = v.style(ui.Style {
+        radius: RADIUS_MD, corners: .Rounded
+        bg: .Some(pal.bg_surface)
+        border_w: 1.0, border: .Some(pal.border_control)
+        pad: ui.Insets.all(SPACE_4)
+    })
+    let title_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let step_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let body_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(pal.text_sec) })
+
+    v.col("help-panel", ui.Box { gap: SPACE_3, style: panel_st }) { mut v =>
+        v.row("hp-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("hp-t", "Tabula クイックガイド", .Fill, .Hug, title_st)
+            fixed_btn_h(pal, mut v, "hp-close", "閉じる", 72.0, ctrl_h(compact), TEXT_CALLOUT, .Secondary, false, .ToggleHelp)
+        }
+        slate_divider(pal, mut v, "hp-div")
+        if compact {
+            v.col("hp-steps", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.text_box("h1", "1. マスタ・設定を準備", .Fill, .Hug, step_st)
+                v.text_box("h1b", "参加チーム・稼働ジャッジ・制約モードを確認します。", .Fill, .Hug, body_st)
+                v.text_box("h2", "2. 自動生成とプルダウン調整", .Fill, .Hug, step_st)
+                v.text_box("h2b", "「自動生成」で最適化。枠タップで候補選択、「固定」で維持。", .Fill, .Hug, body_st)
+                v.text_box("h3", "3. 閲覧モードで安全に確認", .Fill, .Hug, step_st)
+                v.text_box("h3b", "右上「閲覧」で誤操作なしのラウンド別カードに切り替わります。", .Fill, .Hug, body_st)
+            }
+        } else {
+            v.col("hp-steps", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.text_box("h1", "1. マスタ・設定: 参加チーム・稼働ジャッジ（参加可能R・固有NG）と制約優先度を設定します。", .Fill, .Hug, body_st)
+                v.text_box("h2", "2. 編成・微調整: 「自動生成」で一括最適化し、各枠のプルダウン選択・「反転」・「固定」で仕上げます。", .Fill, .Hug, body_st)
+                v.text_box("h3", "3. 閲覧モード: 右上の「閲覧モード」を押すと編集操作をすべて隠し、出場者・ジャッジ向けの確認画面になります。", .Fill, .Hug, body_st)
+            }
+        }
+    }
+}
+

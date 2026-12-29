@@ -1,0 +1,210 @@
+/// Tabula — Unified HIG design tokens, typed Palette (Warm Paper Light / High-Contrast Dark), and UiCtx
+namespace preview
+
+// === Unified HIG Design System Tokens (4px Base, M3 Window Size Classes, WCAG AA) ===
+const SPACE_0: f32 = 0.0
+const SPACE_OPT: f32 = 2.0
+const SPACE_1: f32 = 4.0
+const SPACE_2: f32 = 8.0
+const SPACE_3: f32 = 12.0
+const SPACE_4: f32 = 16.0
+const SPACE_5: f32 = 20.0
+const SPACE_6: f32 = 24.0
+const SPACE_8: f32 = 32.0
+
+// Corner radii (4 / 8 / 12px)
+const RADIUS_SM: f32 = 4.0
+const RADIUS_MD: f32 = 8.0
+const RADIUS_LG: f32 = 12.0
+
+// M3 Window Size Class breakpoints
+const BP_MEDIUM: f32 = 600.0
+const BP_EXPANDED: f32 = 840.0
+const BP_LARGE: f32 = 1200.0
+const BP_XL: f32 = 1600.0
+
+// Typography scale (Productive UI; >=12px caption min, >=14px body)
+const TEXT_TITLE_1: f32 = 24.0
+const TEXT_TITLE_2: f32 = 20.0
+const TEXT_HEADLINE: f32 = 16.0
+const TEXT_BODY: f32 = 14.0
+const TEXT_CALLOUT: f32 = 13.0
+const TEXT_CAPTION: f32 = 12.0
+
+// Interactive hit target heights (Apple HIG: >=44px mobile, >=36px desktop; 4px multiples)
+const HIT_COMPACT: f32 = 44.0
+const HIT_DESKTOP: f32 = 36.0
+
+@derive(Copy)
+struct SideColors {
+    bg: ui.Color
+    hov: ui.Color
+    prs: ui.Color
+    border: ui.Color
+    text: ui.Color
+    tag_bg: ui.Color
+    tag_fg: ui.Color
+    hdr_text: ui.Color
+}
+
+@derive(Copy)
+struct BadgeColors {
+    bg: ui.Color
+    hov: ui.Color
+    prs: ui.Color
+    border: ui.Color
+    text: ui.Color
+}
+
+@derive(Copy)
+struct Palette {
+    bg_root: ui.Color
+    bg_surface: ui.Color
+    bg_rail: ui.Color
+    bg_hover: ui.Color
+    bg_pressed: ui.Color
+    bg_btn_quiet: ui.Color
+    bg_pill_subtle: ui.Color
+    bg_active: ui.Color
+    bg_tab_active: ui.Color
+    border: ui.Color
+    border_divider: ui.Color
+    border_quiet: ui.Color
+    border_control: ui.Color
+    border_tab_active: ui.Color
+    border_active: ui.Color
+    text_main: ui.Color
+    text_sec: ui.Color
+    text_muted: ui.Color
+    text_dim: ui.Color
+    text_subtle: ui.Color
+    cta_bg: ui.Color
+    cta_hov: ui.Color
+    cta_prs: ui.Color
+    cta_fg: ui.Color
+    aff: SideColors
+    neg: SideColors
+    judge: SideColors
+    ok: BadgeColors
+    warn: BadgeColors
+    danger: BadgeColors
+    row_danger: ui.Color
+    row_warn: ui.Color
+    row_locked: ui.Color
+}
+
+@derive(Copy)
+struct UiCtx {
+    pal: Palette
+    is_dark: bool
+    compact: bool
+    stacked: bool
+    cw: f32
+}
+
+fn rgb(hex: u32) -> ui.Color {
+    ui.Color.from_rgb(hex, 1.0)
+}
+
+fn palette(is_dark: bool) -> Palette {
+    if is_dark {
+        return Palette {
+            bg_root: rgb(0x0B0B0Eu32)
+            bg_surface: rgb(0x16161Bu32)
+            bg_rail: rgb(0x1D1D24u32)
+            bg_hover: rgb(0x282832u32)
+            bg_pressed: rgb(0x32323Eu32)
+            bg_btn_quiet: rgb(0x1D1D24u32)
+            bg_pill_subtle: rgb(0x22222Au32)
+            bg_active: rgb(0x2A2A34u32)
+            bg_tab_active: rgb(0x2A2A34u32)
+            border: rgb(0x36363Fu32)
+            border_divider: rgb(0x2C2C35u32)
+            border_quiet: rgb(0x3F3F4Au32)
+            border_control: rgb(0x525260u32)
+            border_tab_active: rgb(0x636374u32)
+            border_active: rgb(0x8A8A98u32)
+            text_main: rgb(0xFAFAFAu32)
+            text_sec: rgb(0xB4B4BEu32)
+            text_muted: rgb(0xA1A1AEu32)
+            text_dim: rgb(0x9898A6u32)
+            text_subtle: rgb(0x8E8E9Cu32)
+            cta_bg: rgb(0xFAFAFAu32)
+            cta_hov: rgb(0xFFFFFFu32)
+            cta_prs: rgb(0xE4E4E7u32)
+            cta_fg: rgb(0x09090Bu32)
+            aff: SideColors {
+                bg: rgb(0x142238u32), hov: rgb(0x1C3050u32), prs: rgb(0x243D66u32),
+                border: rgb(0x3B6FD4u32), text: rgb(0xDBEAFEu32),
+                tag_bg: rgb(0x3B82F6u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x93C5FDu32),
+            }
+            neg: SideColors {
+                bg: rgb(0x2D1A10u32), hov: rgb(0x3D2416u32), prs: rgb(0x4D2E1Cu32),
+                border: rgb(0xC26128u32), text: rgb(0xFFEDD5u32),
+                tag_bg: rgb(0xEA580Cu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0xFDBA74u32),
+            }
+            judge: SideColors {
+                bg: rgb(0x22222Au32), hov: rgb(0x2C2C36u32), prs: rgb(0x363642u32),
+                border: rgb(0x3F3F4Au32), text: rgb(0xE4E4E7u32),
+                tag_bg: rgb(0x3F3F4Au32), tag_fg: rgb(0xFAFAFAu32), hdr_text: rgb(0xB4B4BEu32),
+            }
+            ok: BadgeColors { bg: rgb(0x0E2920u32), hov: rgb(0x14382Cu32), prs: rgb(0x1B4A3Au32), border: rgb(0x287A5Cu32), text: rgb(0x6EE7B7u32) }
+            warn: BadgeColors { bg: rgb(0x2B2110u32), hov: rgb(0x3A2D15u32), prs: rgb(0x47371Au32), border: rgb(0xA17526u32), text: rgb(0xFDE68Au32) }
+            danger: BadgeColors { bg: rgb(0x3B181Bu32), hov: rgb(0x4B2024u32), prs: rgb(0x5C272Cu32), border: rgb(0xB94A4Eu32), text: rgb(0xFCA5A5u32) }
+            row_danger: rgb(0x2A1416u32)
+            row_warn: rgb(0x261F10u32)
+            row_locked: rgb(0x1E1E26u32)
+        }
+    }
+    Palette {
+        bg_root: rgb(0xF7F7F5u32)
+        bg_surface: rgb(0xFFFFFFu32)
+        bg_rail: rgb(0xECECE8u32)
+        bg_hover: rgb(0xF4F4F5u32)
+        bg_pressed: rgb(0xE4E4E7u32)
+        bg_btn_quiet: rgb(0xFFFFFFu32)
+        bg_pill_subtle: rgb(0xFAFAF8u32)
+        bg_active: rgb(0xEFEFEBu32)
+        bg_tab_active: rgb(0xFFFFFFu32)
+        border: rgb(0xDCDCD6u32)
+        border_divider: rgb(0xECECE7u32)
+        border_quiet: rgb(0xD4D4D8u32)
+        border_control: rgb(0xD4D4D8u32)
+        border_tab_active: rgb(0xD4D4D8u32)
+        border_active: rgb(0xA1A1AAu32)
+        text_main: rgb(0x111113u32)
+        text_sec: rgb(0x52525Bu32)
+        text_muted: rgb(0x52525Bu32)
+        text_dim: rgb(0x63636Eu32)
+        text_subtle: rgb(0x63636Eu32)
+        cta_bg: rgb(0x111113u32)
+        cta_hov: rgb(0x27272Au32)
+        cta_prs: rgb(0x3F3F46u32)
+        cta_fg: rgb(0xFFFFFFu32)
+        aff: SideColors {
+            bg: rgb(0xEFF6FFu32), hov: rgb(0xDBEAFEu32), prs: rgb(0xBFDBFEu32),
+            border: rgb(0xBFDBFEu32), text: rgb(0x1E3A8Au32),
+            tag_bg: rgb(0x1D4ED8u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x1D4ED8u32),
+        }
+        neg: SideColors {
+            bg: rgb(0xFFF7EDu32), hov: rgb(0xFFEDD5u32), prs: rgb(0xFED7AAu32),
+            border: rgb(0xFED7AAu32), text: rgb(0x7C2D12u32),
+            tag_bg: rgb(0xC2410Cu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0xC2410Cu32),
+        }
+        judge: SideColors {
+            bg: rgb(0xF4F4F5u32), hov: rgb(0xE4E4E7u32), prs: rgb(0xD4D4D8u32),
+            border: rgb(0xD4D4D8u32), text: rgb(0x27272Au32),
+            tag_bg: rgb(0x52525Bu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x52525Bu32),
+        }
+        ok: BadgeColors { bg: rgb(0xECFDF5u32), hov: rgb(0xD1FAE5u32), prs: rgb(0xA7F3D0u32), border: rgb(0xA7F3D0u32), text: rgb(0x047857u32) }
+        warn: BadgeColors { bg: rgb(0xFFFBEBu32), hov: rgb(0xFEF3C7u32), prs: rgb(0xFDE68Au32), border: rgb(0xFCD34Du32), text: rgb(0x92400Eu32) }
+        danger: BadgeColors { bg: rgb(0xFEE2E2u32), hov: rgb(0xFECACAu32), prs: rgb(0xFCA5A5u32), border: rgb(0xFCA5A5u32), text: rgb(0xB91C1Cu32) }
+        row_danger: rgb(0xFEF2F2u32)
+        row_warn: rgb(0xFFFBEBu32)
+        row_locked: rgb(0xF4F4F5u32)
+    }
+}
+
+fn make_ctx(is_dark: bool, compact: bool, stacked: bool, cw: f32) -> UiCtx {
+    UiCtx { pal: palette(is_dark), is_dark: is_dark, compact: compact, stacked: stacked, cw: cw }
+}

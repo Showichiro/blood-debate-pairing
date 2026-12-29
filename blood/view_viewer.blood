@@ -1,0 +1,247 @@
+/// Tabula — Read-only viewer schedule view (`閲覧専用`)
+namespace preview
+
+// === Read-only Viewer Mode: 対戦表 (`閲覧` mode) ===
+
+fn draw_viewer_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
+    let pal = ctx.pal
+    let compact = ctx.compact
+    let stacked = ctx.stacked
+    let cw = ctx.cw
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let room_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(pal.text_sec) })
+    let judge_l = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_MEDIUM), color: .Some(pal.text_sec) })
+    let judge_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_MEDIUM, .Right), color: .Some(pal.text_sec) })
+    let team_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let vs_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(pal.text_subtle) })
+    let muted_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(pal.text_sec) })
+    let card = card_style(pal, mut v)
+    let bh = ctrl_h(compact)
+
+    let aff_pill_st = v.style(ui.Style {
+        radius: RADIUS_SM, corners: .Rounded, bg: .Some(pal.aff.tag_bg)
+        pad: ui.Insets.xy(SPACE_1, SPACE_OPT)
+    })
+    let aff_lbl_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_BOLD, .Center), color: .Some(pal.aff.tag_fg) })
+    let aff_team_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(pal.aff.text) })
+    let aff_chip_st = v.style(ui.Style {
+        radius: RADIUS_MD, corners: .Rounded, bg: .Some(pal.aff.bg)
+        border_w: 1.0, border: .Some(pal.aff.border)
+        pad: ui.Insets.xy(SPACE_2, SPACE_1)
+    })
+    let neg_pill_st = v.style(ui.Style {
+        radius: RADIUS_SM, corners: .Rounded, bg: .Some(pal.neg.tag_bg)
+        pad: ui.Insets.xy(SPACE_1, SPACE_OPT)
+    })
+    let neg_lbl_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_BOLD, .Center), color: .Some(pal.neg.tag_fg) })
+    let neg_team_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD), color: .Some(pal.neg.text) })
+    let neg_chip_st = v.style(ui.Style {
+        radius: RADIUS_MD, corners: .Rounded, bg: .Some(pal.neg.bg)
+        border_w: 1.0, border: .Some(pal.neg.border)
+        pad: ui.Insets.xy(SPACE_2, SPACE_1)
+    })
+
+    // Quick filters: Round pills + Team/Judge cycle filters
+    v.col("vf-bar", ui.Box { gap: SPACE_2 }) { mut v =>
+        let round_n = round_count(s)
+        let r_btn_w: f32 = if compact { 56.0 } else { 76.0 }
+        let all_btn_w: f32 = if compact { 64.0 } else { 84.0 }
+        v.row("vf-rounds", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            let all_on = s.viewer_round == 0
+            let all_t: BtnTone = if all_on { .Active } else { .Secondary }
+            fixed_btn_h(pal, mut v, "vfr0", if all_on { "✓ 全R" } else { "全R" }, all_btn_w, bh, TEXT_CALLOUT, all_t, false, .SetViewerRound(0))
+            if round_n >= 1 {
+                let first_max = if compact && round_n > 4 { 4u8 } else { round_n }
+                for r in 1..=first_max {
+                    let on = s.viewer_round == r
+                    let rt: BtnTone = if on { .Active } else { .Secondary }
+                    fixed_btn_h(pal, mut v, "vfr${r}", if on { "✓ R${r}" } else { "R${r}" }, r_btn_w, bh, TEXT_CALLOUT, rt, false, .SetViewerRound(r))
+                }
+            }
+        }
+        if compact && round_n > 4 {
+            v.row("vf-rounds2", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                for r in 5..=round_n {
+                    let on = s.viewer_round == r
+                    let rt: BtnTone = if on { .Active } else { .Secondary }
+                    fixed_btn_h(pal, mut v, "vfr${r}", if on { "✓ R${r}" } else { "R${r}" }, r_btn_w, bh, TEXT_CALLOUT, rt, false, .SetViewerRound(r))
+                }
+            }
+        }
+        v.row("vf-who", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            let has_filter = s.viewer_round != 0 || s.viewer_team != 0 || s.viewer_judge != 0
+            let t_lbl = if s.viewer_team == 0 {
+                "チーム: すべて"
+            } else {
+                "✓ T: ${team_nm(s, (s.viewer_team - 1).to_u64())}"
+            }
+            let t_tone: BtnTone = if s.viewer_team == 0 { .Secondary } else { .Active }
+            let j_lbl = if s.viewer_judge == 0 {
+                if compact { "J: すべて" } else { "ジャッジ: すべて" }
+            } else {
+                "✓ J: ${judge_nm(s, (s.viewer_judge - 1).to_u64())}"
+            }
+            let j_tone: BtnTone = if s.viewer_judge == 0 { .Secondary } else { .Active }
+
+            let clr_w: f32 = if compact { 68.0 } else { 80.0 }
+            let t_w: f32 = if compact {
+                if has_filter { (cw - clr_w - SPACE_2 * 2.0) * 0.54 } else { (cw - SPACE_2) * 0.54 }
+            } else {
+                200.0
+            }
+            let j_w: f32 = if compact {
+                if has_filter { cw - clr_w - t_w - SPACE_2 * 2.0 } else { cw - t_w - SPACE_2 }
+            } else {
+                168.0
+            }
+
+            fixed_btn_h(pal, mut v, "vft", t_lbl, t_w, bh, TEXT_CALLOUT, t_tone, false, .CycleViewerTeam)
+            fixed_btn_h(pal, mut v, "vfj", j_lbl, j_w, bh, TEXT_CALLOUT, j_tone, false, .CycleViewerJudge)
+            if has_filter {
+                fixed_btn_h(pal, mut v, "vfc", "解除", clr_w, bh, TEXT_CALLOUT, .Muted, false, .ClearViewerFilter)
+            }
+        }
+    }
+
+    let mc = active_match_count(s)
+    if mc == 0 {
+        draw_empty_note(pal, mut v, "vw-empty", "まだ対戦表がありません")
+        return ()
+    }
+    let any_shown = false
+
+    let rooms = rooms_of(s)
+    let round_n = round_count(s)
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let row_pad = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_3) })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 240.0 { 240.0 } else { row_inner_raw }
+    let d_judge_w: f32 = if row_inner >= 920.0 { 240.0 } else { 184.0 }
+    let d_team_w: f32 = (row_inner - 80.0 - 44.0 - 28.0 - 44.0 - d_judge_w - SPACE_3 * 6.0) * 0.5
+    let team_col_w: f32 = if d_team_w < 120.0 { 120.0 } else { d_team_w }
+
+    v.col("vr-list", ui.Box { gap: if compact { SPACE_4 } else { SPACE_6 } }) { mut v =>
+        if round_n >= 1 {
+            for r in 1..=round_n {
+                if s.viewer_round != 0 && s.viewer_round != r { continue }
+                let r_base = (r.to_u64() - 1) * rooms
+                let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+                let r_matches: u64 = 0
+                for m in r_base..r_end {
+                    if viewer_match_visible(s, m) { r_matches += 1 }
+                }
+                if r_matches == 0 { continue }
+                any_shown = true
+
+                v.col("vr-sec${r}", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+                    v.text_box("vr-hdr${r}", "Round ${r}", .Fill, .Hug, sec_st)
+                    v.col("vr-card${r}", ui.Box { style: card }) { mut v =>
+                        let drawn_in_r: u64 = 0
+                        for m in r_base..r_end {
+                            if !viewer_match_visible(s, m) { continue }
+                            if drawn_in_r > 0 { slate_divider(pal, mut v, "vrd${m}") }
+                            drawn_in_r += 1
+
+                            let rm_num = match_room(s, m)
+                            let a = s.aff[m]
+                            let n = s.neg[m]
+                            let a_lbl = if s.viewer_team != 0 && (s.viewer_team - 1) == a {
+                                "★ ${team_nm(s, a.to_u64())}"
+                            } else {
+                                team_nm(s, a.to_u64())
+                            }
+                            let n_lbl = if s.viewer_team != 0 && (s.viewer_team - 1) == n {
+                                "★ ${team_nm(s, n.to_u64())}"
+                            } else {
+                                team_nm(s, n.to_u64())
+                            }
+                            let j_txt = "Judge: ${judge_names_line(s, m)}"
+                            let jp = normalize_judges_per_match(s.judges_per_match)
+
+                            if stacked {
+                                v.col("vm${m}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                                    v.row("vm1_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                        v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                        if jp <= 1 {
+                                            v.space()
+                                            v.text_box("vj${m}", j_txt, .Fixed { pt: row_inner - 88.0 }, .Hug, judge_r)
+                                        }
+                                    }
+                                    v.row("vm2_${m}", ui.Box { gap: SPACE_2, align: .Center, style: aff_chip_st }) { mut v =>
+                                        v.row("vap${m}", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: aff_pill_st }) { mut v =>
+                                            v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                                        }
+                                        v.text_box("van${m}", a_lbl, .Fill, .Hug, aff_team_st)
+                                    }
+                                    v.row("vm3_${m}", ui.Box { gap: SPACE_2, align: .Center, style: neg_chip_st }) { mut v =>
+                                        v.row("vnp${m}", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: neg_pill_st }) { mut v =>
+                                            v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                                        }
+                                        v.text_box("vnn${m}", n_lbl, .Fill, .Hug, neg_team_st)
+                                    }
+                                    if jp > 1 {
+                                        v.text_box("vj${m}", j_txt, .Fill, .Hug, judge_l)
+                                    }
+                                }
+                            } else if jp > 1 {
+                                let d_team_wide = (row_inner - 80.0 - 44.0 - 28.0 - 44.0 - SPACE_3 * 5.0 - SPACE_2 * 4.0) * 0.5
+                                let team_wide_w: f32 = if d_team_wide < 140.0 { 140.0 } else { d_team_wide }
+                                v.col("vm${m}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                                    v.row("vm1_${m}", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+                                        v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                        v.row("vaw${m}", ui.Box { w: .Fixed { pt: team_wide_w + 56.0 }, gap: SPACE_2, align: .Center, style: aff_chip_st }) { mut v =>
+                                            v.row("vap${m}", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: aff_pill_st }) { mut v =>
+                                                v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                                            }
+                                            v.text_box("van${m}", a_lbl, .Fill, .Hug, aff_team_st)
+                                        }
+                                        v.text_box("vvs${m}", "vs", .Fixed { pt: 28.0 }, .Hug, vs_st)
+                                        v.row("vnw${m}", ui.Box { w: .Fixed { pt: team_wide_w + 56.0 }, gap: SPACE_2, align: .Center, style: neg_chip_st }) { mut v =>
+                                            v.row("vnp${m}", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: neg_pill_st }) { mut v =>
+                                                v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                                            }
+                                            v.text_box("vnn${m}", n_lbl, .Fill, .Hug, neg_team_st)
+                                        }
+                                    }
+                                    v.row("vm2_${m}", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+                                        v.text_box("vjl${m}", "Judge", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                        v.text_box("vj${m}", judge_names_line(s, m), .Fill, .Hug, judge_l)
+                                    }
+                                }
+                            } else {
+                                let d_side_w = team_col_w + 48.0
+                                v.row("vm${m}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                                    v.text_box("vrm${m}", "Room ${rm_num}", .Fixed { pt: 80.0 }, .Hug, room_st)
+                                    v.row("vaw${m}", ui.Box { w: .Fixed { pt: d_side_w }, gap: SPACE_2, align: .Center, style: aff_chip_st }) { mut v =>
+                                        v.row("vap${m}", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: aff_pill_st }) { mut v =>
+                                            v.text_box("vat${m}", "Aff", .Fill, .Hug, aff_lbl_st)
+                                        }
+                                        v.text_box("van${m}", a_lbl, .Fill, .Hug, aff_team_st)
+                                    }
+                                    v.text_box("vvs${m}", "vs", .Fixed { pt: 28.0 }, .Hug, vs_st)
+                                    v.row("vnw${m}", ui.Box { w: .Fixed { pt: d_side_w }, gap: SPACE_2, align: .Center, style: neg_chip_st }) { mut v =>
+                                        v.row("vnp${m}", ui.Box { w: .Fixed { pt: 40.0 }, h: .Fixed { pt: 22.0 }, align: .Center, style: neg_pill_st }) { mut v =>
+                                            v.text_box("vnt${m}", "Neg", .Fill, .Hug, neg_lbl_st)
+                                        }
+                                        v.text_box("vnn${m}", n_lbl, .Fill, .Hug, neg_team_st)
+                                    }
+                                    v.text_box("vj${m}", j_txt, .Fixed { pt: d_judge_w }, .Hug, judge_r)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !any_shown {
+        let empty_pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
+        v.col("vf-empty-c", ui.Box { style: card }) { mut v =>
+            v.row("vf-empty-r", ui.Box { style: empty_pad }) { mut v =>
+                v.text_box("vf-empty-t", "条件に一致する試合がありません", .Fill, .Hug, muted_st)
+            }
+        }
+    }
+}
+

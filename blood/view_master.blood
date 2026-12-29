@@ -1,0 +1,313 @@
+/// Tabula — Master tab (`マスタ`), NG rules, and inline affiliation/window menus
+namespace preview
+
+// === マスタ ===
+
+fn aff_label(s: Model, code: u8) -> str {
+    if code == 0 { "所属なし" } else { aff_nm(s, code) }
+}
+
+fn aff_is_used(s: Model, code: u8) -> bool {
+    if code == 0 { return false }
+    let tc = s.team_count.to_u64()
+    let tlim = if tc > MAX_TEAMS { MAX_TEAMS } else { tc }
+    for i in 0..tlim {
+        if s.team_aff[i] == code { return true }
+    }
+    let jc = s.judge_count.to_u64()
+    let jlim = if jc > MAX_JUDGES { MAX_JUDGES } else { jc }
+    for i in 0..jlim {
+        if s.judge_aff[i] == code { return true }
+    }
+    false
+}
+
+fn draw_aff_menu(s: Model, kind: u8, idx: u64, cur: u8, compact: bool, cw: f32, mut v: ui.View<Msg>) {
+    let pal = palette(s.is_dark)
+    let wrap_px = if compact { SPACE_2 } else { SPACE_3 }
+    let wrap_st = v.style(ui.Style { bg: .Some(pal.bg_rail), pad: ui.Insets.xy(wrap_px, SPACE_2) })
+    let drop_st = v.style(ui.Style {
+        radius: RADIUS_MD
+        corners: .Rounded
+        bg: .Some(pal.bg_btn_quiet)
+        border_w: 1.0
+        border: .Some(pal.border_control)
+        pad: ui.Insets.all(SPACE_3)
+    })
+    let inner_raw = cw - 4.0 - wrap_px * 2.0 - SPACE_3 * 2.0
+    let item_w: f32 = if compact {
+        if inner_raw < 220.0 { 220.0 } else { inner_raw }
+    } else if inner_raw < 360.0 {
+        inner_raw
+    } else {
+        360.0
+    }
+    let bh = ctrl_h(compact)
+    let codes: [u8; 32] = [0u8; 32]
+    let n: u64 = 0
+    let ac = s.aff_count.to_u64()
+    let alim = if ac > MAX_AFF { MAX_AFF } else { ac }
+    for c in 1..alim {
+        if n < 31 && aff_is_used(s, c.to_u8()) {
+            let name = aff_nm(s, c.to_u8())
+            if name.len() > 0 && name != "—" {
+                codes[n] = c.to_u8()
+                n += 1
+            }
+        }
+    }
+    v.col("afw${kind}${idx}", ui.Box { style: wrap_st }) { mut v =>
+        v.col("afc${kind}${idx}", ui.Box { gap: SPACE_2, style: drop_st }) { mut v =>
+            v.row("afh${kind}${idx}", ui.Box { align: .Center }) { mut v =>
+                v.space()
+                fixed_btn_h(pal, mut v, "afx${kind}${idx}", "閉じる", 72.0, bh, TEXT_CALLOUT, .Secondary, false, .CloseMasterMenu)
+            }
+            let none_sel = cur == 0
+            if kind == 0 {
+                picker_item_btn(pal, mut v, "afa${idx}", if none_sel { "✓ 所属なし" } else { "所属なし" }, item_w, bh, TEXT_CALLOUT, none_sel, false, .PickTeamAff(idx, 0))
+            } else {
+                picker_item_btn(pal, mut v, "afa${idx}", if none_sel { "✓ 所属なし" } else { "所属なし" }, item_w, bh, TEXT_CALLOUT, none_sel, false, .PickJudgeAff(idx, 0))
+            }
+            for i in 0..n {
+                let code = codes[i]
+                let sel = cur == code
+                let prefix = if sel { "✓ " } else { "" }
+                let lbl = "${prefix}${aff_nm(s, code)}"
+                if kind == 0 {
+                    picker_item_btn(pal, mut v, "afb${idx}_${i}", lbl, item_w, bh, TEXT_CALLOUT, sel, false, .PickTeamAff(idx, code))
+                } else {
+                    picker_item_btn(pal, mut v, "afb${idx}_${i}", lbl, item_w, bh, TEXT_CALLOUT, sel, false, .PickJudgeAff(idx, code))
+                }
+            }
+            if kind == 0 {
+                fixed_btn(pal, mut v, "afn${idx}", "＋ 新しい所属...", item_w, compact, .Secondary, false, .RequestNewTeamAff(idx))
+            } else {
+                fixed_btn(pal, mut v, "afn${idx}", "＋ 新しい所属...", item_w, compact, .Secondary, false, .RequestNewJudgeAff(idx))
+            }
+        }
+    }
+}
+
+fn draw_window_menu(s: Model, idx: u64, compact: bool, cw: f32, mut v: ui.View<Msg>) {
+    let pal = palette(s.is_dark)
+    let wrap_px = if compact { SPACE_2 } else { SPACE_3 }
+    let wrap_st = v.style(ui.Style { bg: .Some(pal.bg_rail), pad: ui.Insets.xy(wrap_px, SPACE_2) })
+    let drop_st = v.style(ui.Style {
+        radius: RADIUS_MD
+        corners: .Rounded
+        bg: .Some(pal.bg_btn_quiet)
+        border_w: 1.0
+        border: .Some(pal.border_control)
+        pad: ui.Insets.all(SPACE_3)
+    })
+    let inner_raw = cw - 4.0 - wrap_px * 2.0 - SPACE_3 * 2.0
+    let item_w: f32 = if compact {
+        if inner_raw < 220.0 { 220.0 } else { inner_raw }
+    } else if inner_raw < 280.0 {
+        inner_raw
+    } else {
+        280.0
+    }
+    let bh = ctrl_h(compact)
+    let lo = s.judge_min_r[idx]
+    let hi = s.judge_max_r[idx]
+    v.col("jww${idx}", ui.Box { style: wrap_st }) { mut v =>
+        v.col("jwc${idx}", ui.Box { gap: SPACE_2, style: drop_st }) { mut v =>
+            v.row("jwh${idx}", ui.Box { align: .Center }) { mut v =>
+                v.space()
+                fixed_btn_h(pal, mut v, "jwx${idx}", "閉じる", 72.0, bh, TEXT_CALLOUT, .Secondary, false, .CloseMasterMenu)
+            }
+            for p in 0..7u8 {
+                let sel = window_preset_selected(lo, hi, p)
+                let prefix = if sel { "✓ " } else { "" }
+                picker_item_btn(pal, mut v, "jwp${idx}${p}", "${prefix}${window_preset_label(p)}", item_w, bh, TEXT_CALLOUT, sel, false, .PickJudgeWindow(idx, p))
+            }
+        }
+    }
+}
+
+fn draw_master(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
+    let pal = ctx.pal
+    let compact = ctx.compact
+    let stacked = ctx.stacked
+    let cw = ctx.cw
+    let muted = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(pal.text_sec) })
+    let muted_c = v.style(ui.Style { font: ui.Font.aligned(TEXT_BODY, ui.FACE_SEMIBOLD, .Center), color: .Some(pal.text_sec) })
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let sum_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_TABULAR_MONO), color: .Some(pal.text_main) })
+    let card = card_style(pal, mut v)
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let row_pad = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_2) })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
+    let at = count_active_teams(s)
+    let aj = count_active_judges(s)
+    let needed = judges_needed(s)
+
+    v.col("ms-top", ui.Box { gap: SPACE_2 }) { mut v =>
+        v.text_box("ms-sum", "参加 ${at}チーム · 稼働 ${aj}ジャッジ", .Fill, .Hug, sum_st)
+        if s.team_count > 0 && at < 2 {
+            status_pill(mut v, "ms-w-few", "✕ チーム不足（2以上必要）", 232.0, 24.0, pal.danger.text, pal.danger.bg, pal.danger.border)
+        }
+        if at >= 2 && at % 2 == 1 {
+            status_pill(mut v, "ms-w-odd", "⚠ 奇数チーム（1チーム休み）", 224.0, 24.0, pal.warn.text, pal.warn.bg, pal.warn.border)
+        }
+        if needed > 0 && aj < needed {
+            status_pill(mut v, "ms-w-j", "✕ ジャッジ不足（1Rあたり${needed}名必要）", 296.0, 24.0, pal.danger.text, pal.danger.bg, pal.danger.border)
+        }
+        if roster_has_duplicate(s) {
+            status_pill(mut v, "ms-w-dup", "⚠ 同名が重複", 136.0, 24.0, pal.warn.text, pal.warn.bg, pal.warn.border)
+        }
+    }
+
+    v.col("ms-t-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.row("ms-team-h", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("ms-t", "参加チーム", .Fill, .Hug, sec_st)
+            fixed_btn(pal, mut v, "ms-add-t", "＋ チーム追加", 148.0, compact, .Secondary, s.team_count.to_u64() >= MAX_TEAMS, .RequestAddTeams)
+        }
+        v.col("ms-teams", ui.Box { style: card }) { mut v =>
+            if s.team_count == 0 {
+                v.row("mt-empty", ui.Box { style: row_pad }) { mut v =>
+                    v.text_box("mt-empty-t", "チーム未登録", .Fill, .Hug, muted)
+                }
+            }
+            for ti in 0..s.team_count.to_u64() {
+                if ti > 0 { slate_divider(pal, mut v, "mtd${ti}") }
+                let active = s.team_active[ti]
+                let on_lbl = if active { "✓ 参加ON" } else { "不参加" }
+                let on_tone: BtnTone = if active { .Active } else { .Muted }
+                let name_tone: BtnTone = if active { .Quiet } else { .Muted }
+                let aff_open = s.master_menu == 1 && s.master_menu_idx.to_u64() == ti
+                if compact {
+                    let on_w: f32 = 88.0
+                    let aff_w: f32 = 112.0
+                    let name_w = row_inner - on_w - aff_w - SPACE_2 * 2.0
+                    v.row("mtr${ti}", ui.Box { gap: SPACE_2, style: row_pad, align: .Center }) { mut v =>
+                        fixed_btn(pal, mut v, "mtn${ti}", team_nm(s, ti), if name_w < 100.0 { 100.0 } else { name_w }, true, name_tone, false, .RequestEditTeam(ti))
+                        dropdown_cell_btn(pal, mut v, "mta${ti}", aff_label(s, s.team_aff[ti]), aff_w, true, true, aff_open, false, .ToggleTeamAff(ti))
+                        fixed_btn(pal, mut v, "mt${ti}", on_lbl, on_w, true, on_tone, false, .ToggleTeam(ti))
+                    }
+                } else {
+                    v.row("mtr${ti}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                        fixed_btn(pal, mut v, "mtn${ti}", team_nm(s, ti), 200.0, false, name_tone, false, .RequestEditTeam(ti))
+                        dropdown_cell_btn(pal, mut v, "mta${ti}", aff_label(s, s.team_aff[ti]), 160.0, false, true, aff_open, false, .ToggleTeamAff(ti))
+                        v.space()
+                        fixed_btn(pal, mut v, "mt${ti}", on_lbl, 108.0, false, on_tone, false, .ToggleTeam(ti))
+                    }
+                }
+                if aff_open {
+                    draw_aff_menu(s, 0, ti, s.team_aff[ti], compact, cw, mut v)
+                }
+            }
+        }
+    }
+
+    v.col("ms-j-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.row("ms-judge-h", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("ms-j", "稼働ジャッジ", .Fill, .Hug, sec_st)
+            fixed_btn(pal, mut v, "ms-add-j", "＋ ジャッジ追加", 156.0, compact, .Secondary, s.judge_count.to_u64() >= MAX_JUDGES, .RequestAddJudges)
+        }
+        v.col("ms-judges", ui.Box { style: card }) { mut v =>
+            if s.judge_count == 0 {
+                v.row("mj-empty", ui.Box { style: row_pad }) { mut v =>
+                    v.text_box("mj-empty-t", "ジャッジ未登録", .Fill, .Hug, muted)
+                }
+            }
+            for ji in 0..s.judge_count.to_u64() {
+                if ji > 0 { slate_divider(pal, mut v, "mjd${ji}") }
+                let active = s.judge_active[ji]
+                let on_lbl = if active { "✓ 稼働ON" } else { "休止" }
+                let on_tone: BtnTone = if active { .Active } else { .Muted }
+                let name_tone: BtnTone = if active { .Quiet } else { .Muted }
+                let aff_open = s.master_menu == 2 && s.master_menu_idx.to_u64() == ji
+                let win_open = s.master_menu == 3 && s.master_menu_idx.to_u64() == ji
+                let win = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
+                if compact {
+                    let on_w: f32 = 96.0
+                    let name_w = row_inner - on_w - SPACE_2
+                    let half_w = (row_inner - SPACE_2) * 0.5
+                    v.col("mjr${ji}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                        v.row("mjr1_${ji}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            fixed_btn(pal, mut v, "mjn${ji}", judge_nm(s, ji), name_w, true, name_tone, false, .RequestEditJudge(ji))
+                            fixed_btn(pal, mut v, "mj${ji}", on_lbl, on_w, true, on_tone, false, .ToggleJudge(ji))
+                        }
+                        v.row("mjr2_${ji}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            dropdown_cell_btn(pal, mut v, "mja${ji}", aff_label(s, s.judge_aff[ji]), half_w, true, true, aff_open, false, .ToggleJudgeAff(ji))
+                            dropdown_cell_btn(pal, mut v, "mjw${ji}", win, half_w, true, false, win_open, false, .ToggleJudgeWindow(ji))
+                        }
+                    }
+                } else {
+                    v.row("mjr${ji}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                        fixed_btn(pal, mut v, "mjn${ji}", judge_nm(s, ji), if stacked { 120.0 } else { 160.0 }, false, name_tone, false, .RequestEditJudge(ji))
+                        dropdown_cell_btn(pal, mut v, "mja${ji}", aff_label(s, s.judge_aff[ji]), if stacked { 128.0 } else { 156.0 }, false, true, aff_open, false, .ToggleJudgeAff(ji))
+                        dropdown_cell_btn(pal, mut v, "mjw${ji}", win, 104.0, false, false, win_open, false, .ToggleJudgeWindow(ji))
+                        v.space()
+                        fixed_btn(pal, mut v, "mj${ji}", on_lbl, 108.0, false, on_tone, false, .ToggleJudge(ji))
+                    }
+                }
+                if aff_open {
+                    draw_aff_menu(s, 1, ji, s.judge_aff[ji], compact, cw, mut v)
+                }
+                if win_open {
+                    draw_window_menu(s, ji, compact, cw, mut v)
+                }
+            }
+        }
+        if s.team_count == 0 && s.judge_count == 0 {
+            v.row("ms-restore", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                fixed_btn(pal, mut v, "ms-restore-b", "サンプルを戻す", 160.0, compact, .Quiet, false, .ResetSample)
+            }
+        }
+    }
+
+    v.col("ms-ng-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.row("ms-ng-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            v.text_box("ms-ng-h", "固有 NG ルール", .Fill, .Hug, sec_st)
+            fixed_btn(pal, mut v, "ng-add", "＋ NG追加", 128.0, compact, .Secondary, s.ng_count >= MAX_NG || s.team_count == 0 || s.judge_count == 0, .AddNg)
+        }
+        v.col("ms-ng-card", ui.Box { style: card }) { mut v =>
+            if s.ng_count == 0 {
+                v.row("ng-empty-r", ui.Box { style: row_pad }) { mut v =>
+                    v.text_box("ng-empty", "NG ルールなし", .Fill, .Hug, muted)
+                }
+            } else {
+                for k in 0..s.ng_count {
+                    if k > 0 { slate_divider(pal, mut v, "ngd${k}") }
+                    let ng_lbl = if s.ng_active[k] { "✓ 有効" } else { "無効" }
+                    let ng_tone: BtnTone = if s.ng_active[k] { .Active } else { .Muted }
+                    if compact {
+                        let pair_w = (row_inner - 20.0 - SPACE_2 * 2.0) * 0.5
+                        v.col("ngr${k}", ui.Box { gap: SPACE_2, style: row_pad }) { mut v =>
+                            v.row("ngr1_${k}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                fixed_btn(pal, mut v, "ngt${k}", ng_lbl, 88.0, true, ng_tone, false, .ToggleNg(k))
+                                v.space()
+                                fixed_btn(pal, mut v, "ngrm${k}", "削除", 72.0, true, .Danger, false, .RemoveNg(k))
+                            }
+                            v.row("ngr2_${k}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                fixed_btn(pal, mut v, "ngj${k}", "J:${judge_nm(s, s.ng_judge[k].to_u64())}", pair_w, true, .Secondary, false, .CycleNgJudge(k))
+                                v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                                fixed_btn(pal, mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), pair_w, true, .Secondary, false, .CycleNgTeam(k))
+                            }
+                        }
+                    } else {
+                        v.row("ngr${k}", ui.Box { gap: SPACE_3, style: row_pad, align: .Center }) { mut v =>
+                            fixed_btn(pal, mut v, "ngt${k}", ng_lbl, 88.0, false, ng_tone, false, .ToggleNg(k))
+                            fixed_btn(pal, mut v, "ngj${k}", "ジャッジ ${judge_nm(s, s.ng_judge[k].to_u64())}", 160.0, false, .Secondary, false, .CycleNgJudge(k))
+                            v.text_box("ngx${k}", "×", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                            fixed_btn(pal, mut v, "ngtm${k}", team_nm(s, s.ng_team[k].to_u64()), 180.0, false, .Secondary, false, .CycleNgTeam(k))
+                            v.space()
+                            fixed_btn(pal, mut v, "ngrm${k}", "削除", 80.0, false, .Danger, false, .RemoveNg(k))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !s.is_sample && !s.has_generated && roster_can_schedule(s) {
+        v.row("ms-cta", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+            fixed_btn(pal, mut v, "ms-cta-b", "対戦表を作成する →", 220.0, compact, .Primary, false, .CreateScheduleFromMaster)
+        }
+    }
+}
+

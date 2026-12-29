@@ -1,0 +1,478 @@
+/// Tabula — Organizer schedule (`対戦表`) and inline match picker
+namespace preview
+
+// === Organizer Edit Mode: 対戦表 ===
+
+fn match_row_style(pal: Palette, mut v: ui.View<Msg>, compact: bool, hard_code: u8, soft_code: u8, is_locked: bool) -> ui.StyleId {
+    let pad = ui.Insets.xy(if compact { SPACE_3 } else { SPACE_4 }, if compact { SPACE_3 } else { SPACE_2 })
+    if hard_code != 0 {
+        v.style(ui.Style { pad: pad, bg: .Some(pal.row_danger) })
+    } else if soft_code != 0 {
+        v.style(ui.Style { pad: pad, bg: .Some(pal.row_warn) })
+    } else if is_locked {
+        v.style(ui.Style { pad: pad, bg: .Some(pal.row_locked) })
+    } else {
+        v.style(ui.Style { pad: pad })
+    }
+}
+
+/// 選択中の試合行の直下に展開するインライン・プルダウンカード（#18181D 背景・1px #62626E 枠・8px 角R）
+fn draw_match_picker(s: Model, m: u64, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Msg>) {
+    let pal = palette(s.is_dark)
+    let wrap_px: f32 = if compact { SPACE_2 } else { SPACE_3 }
+    let card_px: f32 = SPACE_3
+    let wrap_st = v.style(ui.Style {
+        bg: .Some(pal.bg_rail)
+        pad: ui.Insets.xy(wrap_px, SPACE_2)
+    })
+    let drop_st = v.style(ui.Style {
+        radius: RADIUS_MD
+        corners: .Rounded
+        bg: .Some(pal.bg_btn_quiet)
+        border_w: 1.0
+        border: .Some(pal.border_control)
+        pad: ui.Insets.all(card_px)
+    })
+    let title_st = v.style(ui.Style {
+        font: ui.Font.sized(TEXT_BODY, ui.FACE_SEMIBOLD)
+        color: .Some(pal.text_main)
+    })
+    let empty_st = v.style(ui.Style {
+        font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR)
+        color: .Some(pal.text_sec)
+    })
+
+    let r_num = match_round(s, m)
+    let rm_num = match_room(s, m)
+    let kind = s.picker_kind
+    let hdr_txt = if kind == 0 {
+        "R${r_num}-${rm_num} · Aff チームを選択"
+    } else if kind == 1 {
+        "R${r_num}-${rm_num} · Neg チームを選択"
+    } else if s.judges_per_match == 1 {
+        "R${r_num}-${rm_num} · ジャッジを選択"
+    } else {
+        "R${r_num}-${rm_num} · ジャッジ${(kind - 1)}を選択"
+    }
+
+    let inner_raw = cw - 4.0 - (wrap_px * 2.0) - (card_px * 2.0)
+    let inner_w = if inner_raw < 240.0 { 240.0 } else { inner_raw }
+    let cols: u64 = if compact {
+        if kind <= 1 { 1 } else { 2 }
+    } else if stacked {
+        2
+    } else if cw >= 1040.0 {
+        4
+    } else {
+        3
+    }
+    let gap_x: f32 = SPACE_2
+    let item_w = (inner_w - gap_x * ((cols - 1).to_f32())) / (cols.to_f32())
+    let item_h: f32 = ctrl_h(compact)
+    let item_pt: f32 = if compact { TEXT_CAPTION } else { TEXT_CALLOUT }
+
+    slate_divider(pal, mut v, "pkd${m}")
+    v.col("pkw${m}", ui.Box { style: wrap_st }) { mut v =>
+        v.col("pkc${m}", ui.Box { gap: SPACE_2, style: drop_st }) { mut v =>
+            v.row("pkh${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                v.text_box("pkt${m}", hdr_txt, .Fill, .Hug, title_st)
+                fixed_btn_h(pal, mut v, "pkx${m}", "閉じる", 72.0, ctrl_h(compact), TEXT_CALLOUT, .Secondary, false, .ClosePicker)
+            }
+            slate_divider(pal, mut v, "pkdiv${m}")
+
+            if kind <= 1 {
+                let side = kind
+                let cur_t = team_side_of(s, m, side)
+                let items: [u8; 24] = [0u8; 24]
+                let cnt: u64 = 0
+                for ti in 0..s.team_count.to_u64() {
+                    if s.team_active[ti] {
+                        items[cnt] = ti.to_u8()
+                        cnt += 1
+                    }
+                }
+                if cnt == 0 {
+                    v.text_box("pke${m}", "参加中のチームがありません（「マスタ」タブでONにしてください）", .Fill, .Hug, empty_st)
+                } else {
+                    let row_cnt = (cnt + cols - 1) / cols
+                    for ri in 0..row_cnt {
+                        v.row("pkr_${m}_${ri}", ui.Box { gap: gap_x, align: .Center }) { mut v =>
+                            for ci in 0..cols {
+                                let idx = ri * cols + ci
+                                if idx < cnt {
+                                    let ti = items[idx]
+                                    let is_sel = cur_t == ti
+                                    let is_used = !is_sel && team_used_elsewhere_in_round(s, m, side, ti)
+                                    let prefix = if is_sel { "✓ " } else { "" }
+                                    let suffix = if is_used { " (使用中)" } else { "" }
+                                    let aff_code = s.team_aff[ti.to_u64()]
+                                    let aff_lbl = aff_nm(s, aff_code)
+                                    let lbl = "${prefix}${team_nm(s, ti.to_u64())} · ${aff_lbl}${suffix}"
+                                    picker_item_btn(pal, mut v, "pki_${m}_${idx}", lbl, item_w, item_h, item_pt, is_sel, is_used, .PickTeam(m, side, ti))
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                let slot = kind - 2
+                let cur_j = judge_of(s, m, slot)
+                let items: [u8; 32] = [0u8; 32]
+                let cnt: u64 = 0
+                for ji in 0..s.judge_count.to_u64() {
+                    if s.judge_active[ji] {
+                        items[cnt] = ji.to_u8()
+                        cnt += 1
+                    }
+                }
+                if cnt == 0 {
+                    v.text_box("pke${m}", "稼働中のジャッジがありません（「マスタ」タブでONにしてください）", .Fill, .Hug, empty_st)
+                } else {
+                    let row_cnt = (cnt + cols - 1) / cols
+                    for ri in 0..row_cnt {
+                        v.row("pkr_${m}_${ri}", ui.Box { gap: gap_x, align: .Center }) { mut v =>
+                            for ci in 0..cols {
+                                let idx = ri * cols + ci
+                                if idx < cnt {
+                                    let ji = items[idx]
+                                    let is_sel = cur_j == ji
+                                    let is_used = !is_sel && judge_used_elsewhere_in_round(s, m, slot, ji)
+                                    let is_rout = !is_sel && !judge_covers(s.judge_min_r[ji], s.judge_max_r[ji], r_num)
+                                    let prefix = if is_sel { "✓ " } else { "" }
+                                    let suffix = if is_used { " (使用中)" } else { "" }
+                                    let aff_lbl = aff_nm(s, s.judge_aff[ji])
+                                    let win_lbl = round_window_label(s.judge_min_r[ji], s.judge_max_r[ji])
+                                    let lbl = "${prefix}${judge_nm(s, ji.to_u64())} · ${aff_lbl} · ${win_lbl}${suffix}"
+                                    picker_item_btn(pal, mut v, "pki_${m}_${idx}", lbl, item_w, item_h, item_pt, is_sel, is_used || is_rout, .PickJudge(m, slot, ji))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+fn draw_schedule_empty(s: Model, compact: bool, mut v: ui.View<Msg>) {
+    let pal = palette(s.is_dark)
+    let card = card_style(pal, mut v)
+    let pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
+    let title = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    v.col("sch-empty-card", ui.Box { style: card }) { mut v =>
+        v.col("sch-empty-in", ui.Box { gap: SPACE_3, style: pad }) { mut v =>
+            v.text_box("sch-empty-h", "まだ対戦表がありません", .Fill, .Hug, title)
+            if roster_can_schedule(s) {
+                fixed_btn(pal, mut v, "sch-empty-go", "対戦表を自動生成する", 220.0, compact, .Primary, false, .CreateScheduleFromMaster)
+            } else {
+                fixed_btn(pal, mut v, "sch-empty-go", "マスタでチーム・ジャッジを登録する", 300.0, compact, .Secondary, false, .SetTab(0))
+            }
+        }
+    }
+}
+
+fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
+    let pal = ctx.pal
+    let compact = ctx.compact
+    let stacked = ctx.stacked
+    let cw = ctx.cw
+    if active_match_count(s) == 0 {
+        draw_schedule_empty(s, compact, mut v)
+        return ()
+    }
+    let slot_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(pal.text_sec) })
+    let round_hdr_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let slot_lock_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CALLOUT, ui.FACE_TABULAR_MONO), color: .Some(pal.text_main) })
+    let muted_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_REGULAR), color: .Some(pal.text_sec) })
+    let muted_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_TABULAR_MONO, .Right), color: .Some(pal.text_sec) })
+    let lock_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_TABULAR_MONO, .Right), color: .Some(pal.text_main) })
+    let muted_c = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(pal.text_subtle) })
+    let card = card_style(pal, mut v)
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let rhdr_norm = v.style(ui.Style {
+        pad: ui.Insets.xy(row_px, if compact { SPACE_2 } else { SPACE_3 })
+        bg: .Some(pal.bg_rail)
+    })
+    let rcnt_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_TABULAR_MONO), color: .Some(pal.text_muted) })
+
+    let mc = active_match_count(s)
+    let rooms = rooms_of(s)
+    let total_rounds = round_count(s)
+    let lock_cnt = count_locked(s)
+    let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "" }
+    let summary_st = lock_r
+
+    if stacked {
+        let row_inner_raw = cw - row_px * 2.0 - 2.0
+        let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
+        let team_w = (row_inner - 20.0 - SPACE_2 * 2.0) * 0.5
+        let bh = ctrl_h(compact)
+
+        v.row("sched-bar", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            fixed_btn(pal, mut v, "btn-gen", "自動生成", if compact { 104.0 } else { 136.0 }, compact, .Primary, false, .AutoGenerate)
+            fixed_btn(pal, mut v, "btn-rebuild", "枠を再作成", if compact { 104.0 } else { 136.0 }, compact, .Secondary, false, .RebuildSlots)
+            if lock_cnt > 0 {
+                v.text_box("sched-sum", summary_txt, .Fill, .Hug, summary_st)
+            }
+        }
+
+        v.col("sched-rounds", ui.Box { gap: if compact { SPACE_4 } else { SPACE_6 } }) { mut v =>
+            if total_rounds >= 1 {
+                for r in 1..=total_rounds {
+                    let r_base = (r.to_u64() - 1) * rooms
+                    let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+                    let r_len = if r_end > r_base { r_end - r_base } else { 0 }
+                    let r_hard: u64 = 0
+                    for m in r_base..r_end {
+                        if match_violation_code(s, m) != 0 { r_hard += 1 }
+                    }
+
+                    v.col("rcard${r}", ui.Box { style: card }) { mut v =>
+                        v.row("rhdr${r}", ui.Box { gap: SPACE_2, style: rhdr_norm, align: .Center }) { mut v =>
+                            v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 76.0 }, .Hug, round_hdr_st)
+                            v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 56.0 }, .Hug, rcnt_st)
+                            if r_hard > 0 {
+                                status_pill(mut v, "rw${r}", "✕ 要確認 ${r_hard}件", 104.0, 24.0, pal.danger.text, pal.danger.bg, pal.danger.border)
+                            }
+                            v.space()
+                        }
+
+                        for m in r_base..r_end {
+                            slate_divider(pal, mut v, "sd${m}")
+                            let r_num = match_round(s, m)
+                            let rm_num = match_room(s, m)
+                            let hard_code = match_violation_code(s, m)
+                            let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
+                            let mark = if hard_code != 0 {
+                                "✕ ${violation_label(hard_code)}"
+                            } else if soft_code != 0 {
+                                "⚠ ${violation_label(soft_code)}"
+                            } else {
+                                "✓ OK"
+                            }
+                            let (m_fg, m_bg, m_bd) = if hard_code != 0 {
+                                (pal.danger.text, pal.danger.bg, pal.danger.border)
+                            } else if soft_code != 0 {
+                                (pal.warn.text, pal.warn.bg, pal.warn.border)
+                            } else {
+                                (pal.ok.text, pal.ok.bg, pal.ok.border)
+                            }
+                            let is_lk = s.locked[m]
+                            let rk_st = if is_lk { slot_lock_st } else { slot_st }
+                            let lock_lbl = if is_lk { "✓ 固定中" } else { "固定" }
+                            let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
+                            let row_st = match_row_style(pal, mut v, compact, hard_code, soft_code, is_lk)
+
+                            let row_pk = s.picker_open && s.picker_match == m && !is_lk
+                            let af_open = row_pk && s.picker_kind == 0
+                            let ng_open = row_pk && s.picker_kind == 1
+                            let j0_open = row_pk && s.picker_kind == 2
+                            let j1_open = row_pk && s.picker_kind == 3
+                            let j2_open = row_pk && s.picker_kind == 4
+                            let j3_open = row_pk && s.picker_kind == 5
+                            let j4_open = row_pk && s.picker_kind == 6
+
+                            let af_lbl = if is_lk {
+                                "Aff ${team_nm(s, s.aff[m].to_u64())}"
+                            } else if af_open {
+                                "Aff ${team_nm(s, s.aff[m].to_u64())} ▴"
+                            } else {
+                                "Aff ${team_nm(s, s.aff[m].to_u64())} ▾"
+                            }
+                            let ng_lbl = if is_lk {
+                                "Neg ${team_nm(s, s.neg[m].to_u64())}"
+                            } else if ng_open {
+                                "Neg ${team_nm(s, s.neg[m].to_u64())} ▴"
+                            } else {
+                                "Neg ${team_nm(s, s.neg[m].to_u64())} ▾"
+                            }
+                            let af_tone: BtnTone = if af_open { .Active } else { .Aff }
+                            let ng_tone: BtnTone = if ng_open { .Active } else { .Neg }
+                            let j0_tone: BtnTone = if j0_open { .Active } else { .Judge }
+                            let j1_tone: BtnTone = if j1_open { .Active } else { .Judge }
+                            let j2_tone: BtnTone = if j2_open { .Active } else { .Judge }
+                            let j3_tone: BtnTone = if j3_open { .Active } else { .Judge }
+                            let j4_tone: BtnTone = if j4_open { .Active } else { .Judge }
+
+                            v.col("mr${m}", ui.Box { gap: SPACE_2, style: row_st }) { mut v =>
+                                v.row("mr1_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                    v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: 48.0 }, .Hug, rk_st)
+                                    status_pill(mut v, "mk${m}", mark, 76.0, 24.0, m_fg, m_bg, m_bd)
+                                    v.space()
+                                    fixed_btn_h(pal, mut v, "sw${m}", "反転", 64.0, bh, TEXT_CALLOUT, .Quiet, is_lk, .SwapSides(m))
+                                    fixed_btn_h(pal, mut v, "lk${m}", lock_lbl, 84.0, bh, TEXT_CALLOUT, lock_tone, false, .ToggleLock(m))
+                                }
+                                v.row("mr2_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                    fixed_btn(pal, mut v, "af${m}", af_lbl, team_w, compact, af_tone, is_lk, .OpenPicker(m, 0))
+                                    v.text_box("vs${m}", "vs", .Fixed { pt: 20.0 }, .Hug, muted_c)
+                                    fixed_btn(pal, mut v, "ng${m}", ng_lbl, team_w, compact, ng_tone, is_lk, .OpenPicker(m, 1))
+                                }
+                                let jn0 = judge_nm(s, s.j1[m].to_u64())
+                                let jn1 = judge_nm(s, s.j2[m].to_u64())
+                                let jn2 = judge_nm(s, s.j3[m].to_u64())
+                                let jn3 = judge_nm(s, s.j4[m].to_u64())
+                                let jn4 = judge_nm(s, s.j5[m].to_u64())
+                                if s.judges_per_match <= 1 {
+                                    v.row("mr3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                        let jl0 = if is_lk { "Judge: ${jn0}" } else if j0_open { "Judge: ${jn0} ▴" } else { "Judge: ${jn0} ▾" }
+                                        fixed_btn(pal, mut v, "j0_${m}", jl0, row_inner, compact, j0_tone, is_lk, .OpenPicker(m, 2))
+                                    }
+                                } else {
+                                    let jw3 = (row_inner - SPACE_2 * 2.0) / 3.0
+                                    v.row("mr3_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                        let jl0 = if is_lk { "J1:${jn0}" } else if j0_open { "J1:${jn0} ▴" } else { "J1:${jn0} ▾" }
+                                        let jl1 = if is_lk { "J2:${jn1}" } else if j1_open { "J2:${jn1} ▴" } else { "J2:${jn1} ▾" }
+                                        let jl2 = if is_lk { "J3:${jn2}" } else if j2_open { "J3:${jn2} ▴" } else { "J3:${jn2} ▾" }
+                                        fixed_btn(pal, mut v, "j0_${m}", jl0, jw3, compact, j0_tone, is_lk, .OpenPicker(m, 2))
+                                        fixed_btn(pal, mut v, "j1_${m}", jl1, jw3, compact, j1_tone, is_lk, .OpenPicker(m, 3))
+                                        fixed_btn(pal, mut v, "j2_${m}", jl2, jw3, compact, j2_tone, is_lk, .OpenPicker(m, 4))
+                                    }
+                                    if s.judges_per_match >= 5 {
+                                        let jw2 = (row_inner - SPACE_2) * 0.5
+                                        v.row("mr4_${m}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                            let jl3 = if is_lk { "J4: ${jn3}" } else if j3_open { "J4: ${jn3} ▴" } else { "J4: ${jn3} ▾" }
+                                            let jl4 = if is_lk { "J5: ${jn4}" } else if j4_open { "J5: ${jn4} ▴" } else { "J5: ${jn4} ▾" }
+                                            fixed_btn(pal, mut v, "j3_${m}", jl3, jw2, compact, j3_tone, is_lk, .OpenPicker(m, 5))
+                                            fixed_btn(pal, mut v, "j4_${m}", jl4, jw2, compact, j4_tone, is_lk, .OpenPicker(m, 6))
+                                        }
+                                    }
+                                }
+                            }
+                            if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
+                                draw_match_picker(s, m, compact, stacked, cw, mut v)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return ()
+    }
+
+    // Expanded / Large / Extra-large table layout (fluid column widths scaled to cw)
+    let row_inner_raw = cw - SPACE_4 * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 740.0 { 740.0 } else { row_inner_raw }
+    let slot_w: f32 = 64.0
+    let chk_w: f32 = 88.0
+    let op_w: f32 = 176.0
+    let col_gap: f32 = SPACE_3
+    let flex_w = row_inner - slot_w - chk_w - op_w - col_gap * 5.0
+    let aff_w = flex_w * 0.34
+    let neg_w = flex_w * 0.34
+    let j_total = flex_w - aff_w - neg_w
+
+    v.row("sched-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+        fixed_btn(pal, mut v, "btn-gen", "自動生成（最適化）", 196.0, false, .Primary, false, .AutoGenerate)
+        fixed_btn(pal, mut v, "btn-rebuild", "対戦枠を再作成", 156.0, false, .Secondary, false, .RebuildSlots)
+        v.space()
+        if lock_cnt > 0 {
+            v.text_box("sched-sum", summary_txt, .Fixed { pt: 140.0 }, .Hug, summary_st)
+        }
+    }
+
+    v.col("sched-rounds", ui.Box { gap: SPACE_6 }) { mut v =>
+        if total_rounds >= 1 {
+            let col_hdr_pad = v.style(ui.Style { pad: ui.Insets.xy(SPACE_4, SPACE_2), bg: .Some(pal.bg_surface) })
+            let chk_hdr_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_MEDIUM, .Center), color: .Some(pal.text_muted) })
+            for r in 1..=total_rounds {
+                let r_base = (r.to_u64() - 1) * rooms
+                let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+                let r_len = if r_end > r_base { r_end - r_base } else { 0 }
+                let r_hard: u64 = 0
+                for m in r_base..r_end {
+                    if match_violation_code(s, m) != 0 { r_hard += 1 }
+                }
+
+                v.col("rcard${r}", ui.Box { style: card }) { mut v =>
+                    v.row("rhdr${r}", ui.Box { gap: SPACE_3, style: rhdr_norm, align: .Center }) { mut v =>
+                        v.text_box("rtitle${r}", "Round ${r}", .Fixed { pt: 84.0 }, .Hug, round_hdr_st)
+                        v.text_box("rcnt${r}", "${r_len}試合", .Fixed { pt: 60.0 }, .Hug, rcnt_st)
+                        if r_hard > 0 {
+                            status_pill(mut v, "rw${r}", "✕ 要確認 ${r_hard}件", 108.0, 24.0, pal.danger.text, pal.danger.bg, pal.danger.border)
+                        }
+                        v.space()
+                    }
+                    if r == 1 {
+                        slate_divider(pal, mut v, "chd${r}")
+                        let aff_hdr_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_SEMIBOLD), color: .Some(pal.aff.hdr_text) })
+                        let neg_hdr_st = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_SEMIBOLD), color: .Some(pal.neg.hdr_text) })
+                        v.row("hdr", ui.Box { gap: col_gap, style: col_hdr_pad, align: .Center }) { mut v =>
+                            v.text_box("h-r", "枠", .Fixed { pt: slot_w }, .Hug, rcnt_st)
+                            v.text_box("h-aff", "Aff（肯定）", .Fixed { pt: aff_w }, .Hug, aff_hdr_st)
+                            v.text_box("h-neg", "Neg（否定）", .Fixed { pt: neg_w }, .Hug, neg_hdr_st)
+                            v.text_box("h-j", "ジャッジ", .Fixed { pt: j_total }, .Hug, rcnt_st)
+                            v.text_box("h-chk", "判定", .Fixed { pt: chk_w }, .Hug, chk_hdr_st)
+                            v.text_box("h-op", "操作", .Fixed { pt: op_w }, .Hug, rcnt_st)
+                        }
+                    }
+                    for m in r_base..r_end {
+                        slate_divider(pal, mut v, "sd${m}")
+                        let r_num = match_round(s, m)
+                        let rm_num = match_room(s, m)
+                        let hard_code = match_violation_code(s, m)
+                        let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
+                        let mark = if hard_code != 0 {
+                            "✕ ${violation_label(hard_code)}"
+                        } else if soft_code != 0 {
+                            "⚠ ${violation_label(soft_code)}"
+                        } else {
+                            "✓ OK"
+                        }
+                        let (m_fg, m_bg, m_bd) = if hard_code != 0 {
+                            (pal.danger.text, pal.danger.bg, pal.danger.border)
+                        } else if soft_code != 0 {
+                            (pal.warn.text, pal.warn.bg, pal.warn.border)
+                        } else {
+                            (pal.ok.text, pal.ok.bg, pal.ok.border)
+                        }
+                        let is_lk = s.locked[m]
+                        let rk_st = if is_lk { slot_lock_st } else { slot_st }
+                        let lock_lbl = if is_lk { "✓ 固定中" } else { "固定" }
+                        let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
+                        let row_st = match_row_style(pal, mut v, false, hard_code, soft_code, is_lk)
+                        let row_pk = s.picker_open && s.picker_match == m && !is_lk
+
+                        v.row("mr${m}", ui.Box { gap: col_gap, style: row_st, align: .Center }) { mut v =>
+                            v.text_box("rk${m}", "R${r_num}-${rm_num}", .Fixed { pt: slot_w }, .Hug, rk_st)
+                            dropdown_side_btn(pal, mut v, "af${m}", team_nm(s, s.aff[m].to_u64()), 0, aff_w, false, true, row_pk && s.picker_kind == 0, is_lk, .OpenPicker(m, 0))
+                            dropdown_side_btn(pal, mut v, "ng${m}", team_nm(s, s.neg[m].to_u64()), 1, neg_w, false, true, row_pk && s.picker_kind == 1, is_lk, .OpenPicker(m, 1))
+                            v.col("jbox${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1 }) { mut v =>
+                                if s.judges_per_match <= 1 {
+                                    dropdown_side_btn(pal, mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 2, j_total, false, true, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                } else {
+                                    let jw3 = (j_total - SPACE_1 * 2.0) / 3.0
+                                    v.row("jrow1_${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1, align: .Center }) { mut v =>
+                                        dropdown_side_btn(pal, mut v, "j0_${m}", judge_nm(s, s.j1[m].to_u64()), 2, jw3, false, false, row_pk && s.picker_kind == 2, is_lk, .OpenPicker(m, 2))
+                                        dropdown_side_btn(pal, mut v, "j1_${m}", judge_nm(s, s.j2[m].to_u64()), 2, jw3, false, false, row_pk && s.picker_kind == 3, is_lk, .OpenPicker(m, 3))
+                                        dropdown_side_btn(pal, mut v, "j2_${m}", judge_nm(s, s.j3[m].to_u64()), 2, jw3, false, false, row_pk && s.picker_kind == 4, is_lk, .OpenPicker(m, 4))
+                                    }
+                                    if s.judges_per_match >= 5 {
+                                        let jw2 = (j_total - SPACE_1) * 0.5
+                                        v.row("jrow2_${m}", ui.Box { w: .Fixed { pt: j_total }, gap: SPACE_1, align: .Center }) { mut v =>
+                                            dropdown_side_btn(pal, mut v, "j3_${m}", judge_nm(s, s.j4[m].to_u64()), 2, jw2, false, false, row_pk && s.picker_kind == 5, is_lk, .OpenPicker(m, 5))
+                                            dropdown_side_btn(pal, mut v, "j4_${m}", judge_nm(s, s.j5[m].to_u64()), 2, jw2, false, false, row_pk && s.picker_kind == 6, is_lk, .OpenPicker(m, 6))
+                                        }
+                                    }
+                                }
+                            }
+                            v.row("mkw${m}", ui.Box { w: .Fixed { pt: chk_w }, align: .Center }) { mut v =>
+                                v.space()
+                                status_pill(mut v, "mk${m}", mark, 80.0, 24.0, m_fg, m_bg, m_bd)
+                                v.space()
+                            }
+                            v.row("op${m}", ui.Box { w: .Fixed { pt: op_w }, gap: SPACE_2, align: .Center }) { mut v =>
+                                fixed_btn(pal, mut v, "sw${m}", "反転", 76.0, false, .Quiet, is_lk, .SwapSides(m))
+                                fixed_btn(pal, mut v, "lk${m}", lock_lbl, 92.0, false, lock_tone, false, .ToggleLock(m))
+                            }
+                        }
+                        if row_pk && (s.picker_kind <= 1 || (s.picker_kind - 2) < s.judges_per_match) {
+                            draw_match_picker(s, m, false, false, cw, mut v)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

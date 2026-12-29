@@ -1,0 +1,486 @@
+/// Tabula — Root app shell (`draw`), sample banner, roster helpers, and `on` state reducer
+namespace preview
+
+fn draw_sample_banner(pal: Palette, compact: bool, mut v: ui.View<Msg>) {
+    let banner = v.style(ui.Style {
+        radius: RADIUS_MD
+        corners: .Rounded
+        bg: .Some(pal.bg_surface)
+        border_w: 1.0
+        border: .Some(pal.border)
+        pad: ui.Insets.xy(if compact { SPACE_3 } else { SPACE_4 }, SPACE_3)
+    })
+    let tx = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_MEDIUM), color: .Some(pal.text_sec) })
+    let label = "サンプル表示中"
+    if compact {
+        v.col("sample-banner", ui.Box { gap: SPACE_2, style: banner }) { mut v =>
+            v.text_box("sample-tx", label, .Fill, .Hug, tx)
+            fixed_btn(pal, mut v, "sample-go", "自分の大会を始める", 184.0, true, .Primary, false, .StartFreshTournament)
+        }
+    } else {
+        v.row("sample-banner", ui.Box { gap: SPACE_3, align: .Center, style: banner }) { mut v =>
+            v.text_box("sample-tx", label, .Fill, .Hug, tx)
+            fixed_btn(pal, mut v, "sample-go", "自分の大会を始める", 192.0, false, .Primary, false, .StartFreshTournament)
+        }
+    }
+}
+
+// === Root View (M3 Window Size Classes + Header + 4-Tab Rail + Scrollable Body) ===
+
+pub fn draw(s: Model, mut v: ui.View<Msg>) {
+    let vw = v.width()
+    let compact = vw > 0.0 && vw < BP_MEDIUM
+    let stacked = vw > 0.0 && vw < BP_EXPANDED
+    let pad_root: f32 = if compact { SPACE_4 } else { SPACE_6 }
+    let cw = if vw > pad_root * 2.0 + 40.0 { vw - pad_root * 2.0 } else if compact { 358.0 } else { 1168.0 }
+    let ctx = make_ctx(s.is_dark, compact, stacked, cw)
+    let pal = ctx.pal
+    let d = ctx.is_dark
+
+    let root = v.style(ui.Style { bg: .Some(pal.bg_root), pad: ui.Insets.all(pad_root) })
+    let brand_st = v.style(ui.Style { font: ui.Font.sized(if compact { TEXT_TITLE_2 } else { TEXT_TITLE_1 }, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let sub_st = v.style(ui.Style { font: ui.Font.sized(if compact { TEXT_CAPTION } else { TEXT_CALLOUT }, ui.FACE_MEDIUM), color: .Some(pal.text_sec) })
+
+    let hard_cnt = count_hard_violations(s)
+    let soft_cnt = count_soft_warnings(s)
+
+    let (badge_txt, badge_fg, badge_bg, badge_bd) = if hard_cnt > 0 {
+        ("✕ 要確認 ${hard_cnt}件", pal.danger.text, pal.danger.bg, pal.danger.border)
+    } else if soft_cnt > 0 {
+        ("⚠ 注意 ${soft_cnt}件", pal.warn.text, pal.warn.bg, pal.warn.border)
+    } else {
+        ("✓ 制約 OK", pal.ok.text, pal.ok.bg, pal.ok.border)
+    }
+
+    let help_tone: BtnTone = if s.show_help { .Active } else { .Secondary }
+    let bh = ctrl_h(compact)
+
+    v.col("root", ui.Box { h: .Fill, gap: if compact { SPACE_3 } else { SPACE_4 }, style: root }) { mut v =>
+        // Header: Brand + Non-Color Health Badge + Share + Viewer/Edit Toggle + Help `?`
+        if compact {
+            let theme_lbl = if d { "☀ 明" } else { "☾ 暗" }
+            v.col("top", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.row("top-1", ui.Box { align: .Center, gap: SPACE_1 }) { mut v =>
+                    v.text_box("brand", "Tabula", .Fixed { pt: 74.0 }, .Hug, brand_st)
+                    v.space()
+                    if s.viewer_locked {
+                        status_pill(mut v, "locked-badge", "閲覧専用", 76.0, 24.0, pal.text_sec, pal.bg_pill_subtle, pal.border_control)
+                    } else {
+                        fixed_btn_h(pal, mut v, "btn-share", "共有", 52.0, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
+                        if s.viewer_mode {
+                            fixed_btn_h(pal, mut v, "btn-mode", "編集", 52.0, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
+                        } else {
+                            fixed_btn_h(pal, mut v, "btn-mode", "閲覧", 52.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleViewerMode)
+                        }
+                    }
+                    fixed_btn_h(pal, mut v, "btn-theme", theme_lbl, 56.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleTheme)
+                    fixed_btn_h(pal, mut v, "btn-help", "?", 44.0, bh, TEXT_HEADLINE, help_tone, false, .ToggleHelp)
+                }
+                v.row("top-2", ui.Box { align: .Center, gap: SPACE_2 }) { mut v =>
+                    v.text_box("sub", "ディベート対戦表", .Fill, .Hug, sub_st)
+                    if !s.viewer_locked {
+                        status_pill(mut v, "health", badge_txt, 112.0, 24.0, badge_fg, badge_bg, badge_bd)
+                    }
+                }
+            }
+        } else {
+            let theme_lbl = if d { "☀ ライト" } else { "☾ ダーク" }
+            v.row("top", ui.Box { align: .Center, gap: SPACE_2 }) { mut v =>
+                v.text_box("brand", "Tabula", .Fixed { pt: 88.0 }, .Hug, brand_st)
+                v.text_box("sub", "ディベート対戦表", .Fixed { pt: 148.0 }, .Hug, sub_st)
+                v.space()
+                if s.viewer_locked {
+                    status_pill(mut v, "locked-badge", "閲覧専用", 84.0, 28.0, pal.text_sec, pal.bg_pill_subtle, pal.border_control)
+                } else {
+                    status_pill(mut v, "health", badge_txt, 116.0, 28.0, badge_fg, badge_bg, badge_bd)
+                    fixed_btn_h(pal, mut v, "btn-share", "共有", 68.0, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
+                    if s.viewer_mode {
+                        fixed_btn_h(pal, mut v, "btn-mode", "編集に戻る", 116.0, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
+                    } else {
+                        fixed_btn_h(pal, mut v, "btn-mode", "閲覧モード", 108.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleViewerMode)
+                    }
+                }
+                fixed_btn_h(pal, mut v, "btn-theme", theme_lbl, 92.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleTheme)
+                fixed_btn_h(pal, mut v, "btn-help", "?", 36.0, bh, TEXT_HEADLINE, help_tone, false, .ToggleHelp)
+            }
+        }
+
+        // Segmented Tab Rail (8px radius, 4px pad, 4px tab gap; >=44px mobile / 36px desktop hit height)
+        let rail_st = v.style(ui.Style {
+            bg: .Some(pal.bg_rail)
+            radius: RADIUS_MD
+            corners: .Rounded
+            border_w: 1.0
+            border: .Some(pal.border)
+            pad: ui.Insets.all(SPACE_1)
+        })
+        let tab_gap: f32 = SPACE_1
+        let tab_h: f32 = bh
+        let tab_pt: f32 = if compact { TEXT_CALLOUT } else { TEXT_BODY }
+        if s.viewer_mode {
+            let w2 = (cw - SPACE_2 - 2.0 - tab_gap) * 0.5
+            v.row("tabs-view", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
+                for ti in 0..2u8 {
+                    let id = ti + 2
+                    tab_btn(pal, mut v, "vtab${id}", TAB_LABELS[id.to_u64()], w2, tab_h, tab_pt, s.tab == id, .SetTab(id))
+                }
+            }
+        } else {
+            let w4 = (cw - SPACE_2 - 2.0 - tab_gap * 3.0) * 0.25
+            v.row("tabs-edit", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
+                for ti in 0..4u8 {
+                    tab_btn(pal, mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], w4, tab_h, tab_pt, s.tab == ti, .SetTab(ti))
+                }
+            }
+        }
+
+        if s.is_sample && !s.viewer_mode {
+            draw_sample_banner(pal, compact, mut v)
+        }
+
+        // Scrollable Body (strict proximity: inner <= card pad <= inter-card <= section gap 24/32px)
+        v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: if compact { SPACE_6 } else { SPACE_8 } }) { mut v =>
+            if s.show_help {
+                draw_help_panel(pal, compact, mut v)
+            }
+            if s.viewer_mode {
+                if s.tab == 3 {
+                    draw_stats(ctx, s, mut v)
+                } else {
+                    draw_viewer_schedule(ctx, s, mut v)
+                }
+            } else if s.tab == 0 {
+                draw_master(ctx, s, mut v)
+            } else if s.tab == 1 {
+                draw_settings(ctx, s, mut v)
+            } else if s.tab == 3 {
+                draw_stats(ctx, s, mut v)
+            } else {
+                draw_schedule(ctx, s, mut v)
+            }
+            v.spacer("scroll-pad", .Fixed { pt: 1.0 }, .Fixed { pt: if compact { SPACE_4 } else { SPACE_6 } })
+        }
+    }
+}
+
+fn clamp_roster_refs(mut s: Model) {
+    let tc = s.team_count.to_u64()
+    let jc = s.judge_count.to_u64()
+    let t0 = first_active_team(s)
+    let t1 = second_active_team(s)
+    let j0 = first_active_judge(s)
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        if tc == 0 || s.aff[m].to_u64() >= tc { s.aff[m] = t0 }
+        if tc == 0 || s.neg[m].to_u64() >= tc { s.neg[m] = t1 }
+        if jc == 0 || s.j1[m].to_u64() >= jc { s.j1[m] = j0 }
+        if jc == 0 || s.j2[m].to_u64() >= jc { s.j2[m] = j0 }
+        if jc == 0 || s.j3[m].to_u64() >= jc { s.j3[m] = j0 }
+        if jc == 0 || s.j4[m].to_u64() >= jc { s.j4[m] = j0 }
+        if jc == 0 || s.j5[m].to_u64() >= jc { s.j5[m] = j0 }
+    }
+    for k in 0..s.ng_count {
+        if tc == 0 || s.ng_team[k].to_u64() >= tc {
+            s.ng_team[k] = t0
+            s.ng_active[k] = false
+        }
+        if jc == 0 || s.ng_judge[k].to_u64() >= jc {
+            s.ng_judge[k] = j0
+            s.ng_active[k] = false
+        }
+    }
+}
+
+fn rebuild_slots(mut s: Model) {
+    let active = count_active_teams(s)
+    let judges = count_active_judges(s)
+    if active < 2 || judges < 1 {
+        clear_matches(mut s)
+        return ()
+    }
+    let old_mc = s.match_count.to_u64()
+    let per = s.matches_per_team.to_u64()
+    let total_raw = (active * per) / 2
+    let total = if total_raw < 1 { 1 } else if total_raw > MAX_MATCHES { MAX_MATCHES } else { total_raw }
+    let cap = s.max_rooms.to_u64()
+    let cap_rooms = if cap < 1 { 1 } else if cap > MAX_ROOMS { MAX_ROOMS } else { cap }
+    let half = if active < 2 { 1 } else { active / 2 }
+    let rooms = if cap_rooms > half { half } else { cap_rooms }
+    let rooms_ok = if rooms < 1 { 1 } else { rooms }
+    s.match_count = total.to_u8()
+    s.rooms_per_round = rooms_ok.to_u8()
+    let t0 = first_active_team(s)
+    let t1 = second_active_team(s)
+    let j0 = first_active_judge(s)
+    for m in 0..MAX_MATCHES {
+        if m >= total {
+            s.locked[m] = false
+        } else if m >= old_mc {
+            s.locked[m] = false
+            s.aff[m] = t0
+            s.neg[m] = t1
+            s.j1[m] = j0
+            s.j2[m] = j0
+            s.j3[m] = j0
+            s.j4[m] = j0
+            s.j5[m] = j0
+        }
+    }
+    clamp_roster_refs(mut s)
+    if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+    s.picker_open = false
+    optimize(mut s)
+}
+
+pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .SetTab(t) => {
+            let next = if t > 3 { 2u8 } else { t }
+            s.tab = if s.viewer_mode && next != 2 && next != 3 { 2 } else { next }
+            s.picker_open = false
+            s.master_menu = 0
+        }
+        .ToggleViewerMode => {
+            if !s.viewer_locked {
+                s.viewer_mode = !s.viewer_mode
+                s.picker_open = false
+                s.master_menu = 0
+                if s.viewer_mode { s.tab = 2 }
+            }
+        }
+        .ToggleTheme => {
+            s.is_dark = !s.is_dark
+            queue_ui(mut s, if s.is_dark { 8u32 } else { 7u32 })
+        }
+        .ToggleHelp => s.show_help = !s.show_help
+        .OpenShare => queue_ui(mut s, 1)
+        .RequestAddTeams => queue_ui(mut s, 2)
+        .RequestAddJudges => queue_ui(mut s, 3)
+        .RequestEditTeam(idx) => {
+            if idx < s.team_count.to_u64() && idx < 100 { queue_ui(mut s, 100 + idx.to_u32()) }
+        }
+        .RequestEditJudge(idx) => {
+            if idx < s.judge_count.to_u64() && idx < 100 { queue_ui(mut s, 200 + idx.to_u32()) }
+        }
+        .RequestNewTeamAff(idx) => {
+            if idx < s.team_count.to_u64() && idx < 100 { queue_ui(mut s, 300 + idx.to_u32()) }
+        }
+        .RequestNewJudgeAff(idx) => {
+            if idx < s.judge_count.to_u64() && idx < 100 { queue_ui(mut s, 400 + idx.to_u32()) }
+        }
+        .ToggleTeamAff(idx) => toggle_master_menu(mut s, 1, idx)
+        .ToggleJudgeAff(idx) => toggle_master_menu(mut s, 2, idx)
+        .ToggleJudgeWindow(idx) => toggle_master_menu(mut s, 3, idx)
+        .PickTeamAff(idx, code) => {
+            if idx < s.team_count.to_u64() && idx < MAX_TEAMS && code.to_u64() < s.aff_count.to_u64() {
+                s.team_aff[idx] = code
+                leave_sample(mut s)
+            }
+            s.master_menu = 0
+        }
+        .PickJudgeAff(idx, code) => {
+            if idx < s.judge_count.to_u64() && idx < MAX_JUDGES && code.to_u64() < s.aff_count.to_u64() {
+                s.judge_aff[idx] = code
+                leave_sample(mut s)
+            }
+            s.master_menu = 0
+        }
+        .PickJudgeWindow(idx, preset) => {
+            if idx < s.judge_count.to_u64() {
+                apply_window_preset(mut s, idx, preset)
+                leave_sample(mut s)
+            }
+            s.master_menu = 0
+        }
+        .CloseMasterMenu => s.master_menu = 0
+        .ToggleAdvanced => s.show_advanced = !s.show_advanced
+        .SetViewerRound(r) => s.viewer_round = r
+        .CycleViewerTeam => s.viewer_team = next_viewer_team_filter(s, s.viewer_team)
+        .CycleViewerJudge => s.viewer_judge = next_viewer_judge_filter(s, s.viewer_judge)
+        .ClearViewerFilter => {
+            s.viewer_round = 0
+            s.viewer_team = 0
+            s.viewer_judge = 0
+        }
+        .AutoGenerate => {
+            s.picker_open = false
+            optimize(mut s)
+            note_schedule_edit(mut s)
+        }
+        .ResetSample => {
+            let adv = s.show_advanced
+            let help = s.show_help
+            s = Model {}
+            s.tab = 2
+            s.is_sample = true
+            s.has_generated = false
+            s.show_advanced = adv
+            s.show_help = help
+        }
+        .StartFreshTournament => queue_ui(mut s, 4)
+        .CreateScheduleFromMaster => {
+            leave_sample(mut s)
+            rebuild_slots(mut s)
+            if s.match_count > 0 { s.has_generated = true }
+            s.tab = 2
+            s.master_menu = 0
+        }
+        .ToggleLock(m) => {
+            if m < active_match_count(s) {
+                s.locked[m] = !s.locked[m]
+                note_schedule_edit(mut s)
+            }
+            if s.locked[m] && s.picker_open && s.picker_match == m {
+                s.picker_open = false
+            }
+        }
+        .SwapSides(m) => {
+            if m < active_match_count(s) && !s.locked[m] {
+                let a = s.aff[m]
+                let n = s.neg[m]
+                s.aff[m] = n
+                s.neg[m] = a
+                note_schedule_edit(mut s)
+            }
+        }
+        .OpenPicker(m, kind) => {
+            if m < active_match_count(s) && !s.locked[m] {
+                if s.picker_open && s.picker_match == m && s.picker_kind == kind {
+                    s.picker_open = false
+                } else {
+                    s.picker_open = true
+                    s.picker_match = m
+                    s.picker_kind = kind
+                }
+            }
+        }
+        .ClosePicker => {
+            s.picker_open = false
+        }
+        .PickTeam(m, side, team_idx) => {
+            if m < active_match_count(s) && !s.locked[m] && team_idx.to_u64() < s.team_count.to_u64() {
+                set_team_side(mut s, m, side, team_idx)
+                note_schedule_edit(mut s)
+            }
+            s.picker_open = false
+        }
+        .PickJudge(m, slot, judge_idx) => {
+            if m < active_match_count(s) && !s.locked[m] && judge_idx.to_u64() < s.judge_count.to_u64() {
+                set_judge(mut s, m, slot, judge_idx)
+                note_schedule_edit(mut s)
+            }
+            s.picker_open = false
+        }
+        .ToggleTeam(ti) => {
+            if ti < s.team_count.to_u64() && ti < MAX_TEAMS {
+                s.team_active[ti] = !s.team_active[ti]
+                leave_sample(mut s)
+                if !s.team_active[ti] && s.viewer_team == (ti + 1).to_u8() {
+                    s.viewer_team = 0
+                }
+            }
+        }
+        .ToggleJudge(ji) => {
+            if ji < s.judge_count.to_u64() && ji < MAX_JUDGES {
+                s.judge_active[ji] = !s.judge_active[ji]
+                leave_sample(mut s)
+                if !s.judge_active[ji] && s.viewer_judge == (ji + 1).to_u8() {
+                    s.viewer_judge = 0
+                }
+            }
+        }
+        .CycleJudgeMaxR(ji) => {
+            if ji < s.judge_count.to_u64() && ji < MAX_JUDGES {
+                let cur = s.judge_max_r[ji]
+                s.judge_max_r[ji] = if cur >= 9 { 1 } else if cur >= 4 { 9 } else { cur + 1 }
+                leave_sample(mut s)
+            }
+        }
+        .ToggleNg(k) => {
+            if k < s.ng_count { s.ng_active[k] = !s.ng_active[k] }
+        }
+        .CycleNgJudge(k) => {
+            if k < s.ng_count && s.judge_count > 0 {
+                s.ng_judge[k] = ((s.ng_judge[k].to_u64() + 1) % s.judge_count.to_u64()).to_u8()
+            }
+        }
+        .CycleNgTeam(k) => {
+            if k < s.ng_count && s.team_count > 0 {
+                s.ng_team[k] = ((s.ng_team[k].to_u64() + 1) % s.team_count.to_u64()).to_u8()
+            }
+        }
+        .AddNg => {
+            if s.ng_count < MAX_NG && s.team_count > 0 && s.judge_count > 0 {
+                let idx = s.ng_count
+                s.ng_judge[idx] = (idx % s.judge_count.to_u64()).to_u8()
+                s.ng_team[idx] = ((idx + 3) % s.team_count.to_u64()).to_u8()
+                s.ng_active[idx] = true
+                s.ng_count += 1
+            }
+        }
+        .RemoveNg(k) => {
+            if k < s.ng_count {
+                for i in k..(s.ng_count - 1) {
+                    s.ng_judge[i] = s.ng_judge[i + 1]
+                    s.ng_team[i] = s.ng_team[i + 1]
+                    s.ng_active[i] = s.ng_active[i + 1]
+                }
+                s.ng_count -= 1
+                s.ng_active[s.ng_count] = false
+            }
+        }
+        .CycleConstraint(ci) => {
+            let cur = s.constraints[ci]
+            s.constraints[ci] = if cur == 0 { 2 } else { cur - 1 }
+        }
+        .CycleHistoryMode => {
+            let cur = s.history_mode
+            s.history_mode = if cur == 0 { 2 } else { cur - 1 }
+            rebuild_history_matrix(mut s)
+        }
+        .ToggleHistorySession(idx) => {
+            if idx < s.history.len() {
+                s.history[idx].active = !s.history[idx].active
+                rebuild_history_matrix(mut s)
+            }
+        }
+        .DeleteHistorySession(idx) => {
+            if idx < s.history.len() {
+                let next: Vec<HistorySession> = []
+                for i in 0..s.history.len() {
+                    if i != idx {
+                        next.push(s.history[i].clone())
+                    }
+                }
+                s.history = next
+                rebuild_history_matrix(mut s)
+            }
+        }
+        .RequestRecordHistory => queue_ui(mut s, 6)
+        .RequestPasteHistory => queue_ui(mut s, 5)
+        .SetJudgesPerMatch(n) => {
+            s.judges_per_match = normalize_judges_per_match(n)
+            s.picker_open = false
+        }
+        .SetMatchesPerTeam(n) => {
+            s.matches_per_team = n
+            s.picker_open = false
+            if s.match_count > 0 && s.rooms_per_round == 4 {
+                let want = n.to_u64() * 4
+                if want >= 1 && want <= MAX_MATCHES { s.match_count = want.to_u8() }
+            }
+            if s.viewer_round > round_count(s) { s.viewer_round = 0 }
+        }
+        .SetMaxRooms(n) => {
+            if n >= 1 && n <= 6 { s.max_rooms = n }
+        }
+        .RebuildSlots => {
+            rebuild_slots(mut s)
+            if !s.is_sample && s.match_count > 0 { s.has_generated = true }
+        }
+        .SetSearchIters(n) => s.search_iters = n
+    }
+    move cmds
+}
+
+

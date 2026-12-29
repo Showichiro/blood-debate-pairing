@@ -1,0 +1,267 @@
+/// Tabula — Settings tab (`設定`), odd-only judge counts, history, and advanced disclosure
+namespace preview
+
+// === 設定 (Progressive Disclosure: 詳細設定を表示 で探索回数と生ペナルティ重みを開示) ===
+
+fn draw_settings(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
+    let pal = ctx.pal
+    let compact = ctx.compact
+    let stacked = ctx.stacked
+    let cw = ctx.cw
+    let sec_st = v.style(ui.Style { font: ui.Font.sized(TEXT_HEADLINE, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
+    let muted_l = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_REGULAR), color: .Some(pal.text_sec) })
+    let num_l = v.style(ui.Style { font: ui.Font.sized(TEXT_CAPTION, ui.FACE_TABULAR_MONO), color: .Some(pal.text_sec) })
+    let num_r = v.style(ui.Style { font: ui.Font.aligned(TEXT_CAPTION, ui.FACE_TABULAR_MONO, .Right), color: .Some(pal.text_sec) })
+    let card = card_style(pal, mut v)
+    let cell_st = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(pal.text_main) })
+    let row_px = if compact { SPACE_3 } else { SPACE_4 }
+    let pad = v.style(ui.Style { pad: ui.Insets.xy(row_px, SPACE_3) })
+    let row_inner_raw = cw - row_px * 2.0 - 2.0
+    let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
+    let btn3_w = (row_inner - SPACE_2 * 2.0) / 3.0
+    let btn6_w = (row_inner - SPACE_2 * 5.0) / 6.0
+    let bh = ctrl_h(compact)
+
+    v.col("set-fmt-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("set-p-title", "大会フォーマット", .Fill, .Hug, sec_st)
+        v.col("set-params", ui.Box { style: card }) { mut v =>
+            if stacked {
+                v.col("set-jp", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                    v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
+                    v.row("set-jp-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                        for ci in 0..3u8 {
+                            let cnt = ci * 2 + 1
+                            let on = s.judges_per_match == cnt
+                            let k: BtnTone = if on { .Active } else { .Secondary }
+                            fixed_btn(pal, mut v, "jp${cnt}", if on { "✓ ${cnt}人" } else { "${cnt}人" }, btn3_w, compact, k, false, .SetJudgesPerMatch(cnt))
+                        }
+                    }
+                }
+                slate_divider(pal, mut v, "sp-d1")
+                v.col("set-mp", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                    v.text_box("set-m-lbl", "ラウンド数", .Fill, .Hug, cell_st)
+                    v.row("set-mp-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                        for mc in 2..=4u8 {
+                            let on = s.matches_per_team == mc
+                            let k: BtnTone = if on { .Active } else { .Secondary }
+                            fixed_btn(pal, mut v, "mp${mc}", if on { "✓ ${mc}試合" } else { "${mc}試合" }, btn3_w, compact, k, false, .SetMatchesPerTeam(mc))
+                        }
+                    }
+                }
+                slate_divider(pal, mut v, "sp-d2")
+                v.col("set-rm", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                    v.text_box("set-r-lbl", "利用可能教室数", .Fill, .Hug, cell_st)
+                    v.row("set-rm-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                        for rm in 1..=6u8 {
+                            let on = s.max_rooms == rm
+                            let k: BtnTone = if on { .Active } else { .Secondary }
+                            fixed_btn(pal, mut v, "rm${rm}", if on { "✓${rm}" } else { "${rm}" }, btn6_w, compact, k, false, .SetMaxRooms(rm))
+                        }
+                    }
+                }
+                slate_divider(pal, mut v, "sp-d3")
+                v.row("set-rb", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    fixed_btn(pal, mut v, "btn-rebuild-set", "対戦枠を再作成", 168.0, compact, .Primary, false, .RebuildSlots)
+                }
+            } else {
+                v.row("set-jp", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-j-lbl", "1試合あたりの審判人数", .Fill, .Hug, cell_st)
+                    for ci in 0..3u8 {
+                        let cnt = ci * 2 + 1
+                        let on = s.judges_per_match == cnt
+                        let k: BtnTone = if on { .Active } else { .Secondary }
+                        fixed_btn(pal, mut v, "jp${cnt}", if on { "✓ ${cnt}人" } else { "${cnt}人" }, 92.0, false, k, false, .SetJudgesPerMatch(cnt))
+                    }
+                }
+                slate_divider(pal, mut v, "sp-d1")
+                v.row("set-mp", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-m-lbl", "ラウンド数", .Fill, .Hug, cell_st)
+                    for mc in 2..=4u8 {
+                        let on = s.matches_per_team == mc
+                        let k: BtnTone = if on { .Active } else { .Secondary }
+                        fixed_btn(pal, mut v, "mp${mc}", if on { "✓ ${mc}試合" } else { "${mc}試合" }, 92.0, false, k, false, .SetMatchesPerTeam(mc))
+                    }
+                }
+                slate_divider(pal, mut v, "sp-d2")
+                v.row("set-rm", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-r-lbl", "利用可能教室数", .Fill, .Hug, cell_st)
+                    for rm in 1..=6u8 {
+                        let on = s.max_rooms == rm
+                        let k: BtnTone = if on { .Active } else { .Secondary }
+                        fixed_btn(pal, mut v, "rm${rm}", if on { "✓ ${rm}" } else { "${rm}" }, 52.0, false, k, false, .SetMaxRooms(rm))
+                    }
+                }
+                slate_divider(pal, mut v, "sp-d3")
+                v.row("set-rb", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                    v.text_box("set-rb-lbl", "対戦枠", .Fill, .Hug, cell_st)
+                    fixed_btn(pal, mut v, "btn-rebuild-set", "対戦枠を再作成", 168.0, false, .Primary, false, .RebuildSlots)
+                }
+            }
+        }
+    }
+
+    v.col("set-con-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        v.text_box("set-c", "制約ルール", .Fill, .Hug, sec_st)
+        v.col("set-card", ui.Box { style: card }) { mut v =>
+            for ci in 0..CONSTRAINT_COUNT {
+                if ci > 0 { slate_divider(pal, mut v, "cd${ci}") }
+                let mode = s.constraints[ci]
+                let mt = constraint_mode_tone(mode)
+                if compact {
+                    if s.show_advanced {
+                        v.col("cr${ci}", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                            v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
+                            v.row("crb${ci}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                v.text_box("cp${ci}", "重み: ${CONSTRAINT_PENALTIES[ci]}", .Fill, .Hug, num_l)
+                                fixed_btn(pal, mut v, "cm${ci}", constraint_mode_label(mode), 92.0, true, mt, false, .CycleConstraint(ci))
+                            }
+                        }
+                    } else {
+                        v.row("cr${ci}", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                            v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
+                            fixed_btn(pal, mut v, "cm${ci}", constraint_mode_label(mode), 88.0, true, mt, false, .CycleConstraint(ci))
+                        }
+                    }
+                } else {
+                    v.row("cr${ci}", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                        v.text_box("cl${ci}", CONSTRAINT_LABELS[ci], .Fill, .Hug, cell_st)
+                        if s.show_advanced {
+                            v.text_box("cp${ci}", "重み ${CONSTRAINT_PENALTIES[ci]}", .Fixed { pt: 112.0 }, .Hug, num_r)
+                        }
+                        fixed_btn(pal, mut v, "cm${ci}", constraint_mode_label(mode), 104.0, false, mt, false, .CycleConstraint(ci))
+                    }
+                }
+            }
+            slate_divider(pal, mut v, "cd_hist")
+            let hmt = constraint_mode_tone(s.history_mode)
+            if compact {
+                if s.show_advanced {
+                    v.col("cr_hist", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                        v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                        v.row("crb_hist", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                            v.text_box("cp_hist", "重み: 220", .Fill, .Hug, num_l)
+                            fixed_btn(pal, mut v, "cm_hist", constraint_mode_label(s.history_mode), 92.0, true, hmt, false, .CycleHistoryMode)
+                        }
+                    }
+                } else {
+                    v.row("cr_hist", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                        v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                        fixed_btn(pal, mut v, "cm_hist", constraint_mode_label(s.history_mode), 88.0, true, hmt, false, .CycleHistoryMode)
+                    }
+                }
+            } else {
+                v.row("cr_hist", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                    v.text_box("cl_hist", "直近の練習履歴との重複回避", .Fill, .Hug, cell_st)
+                    if s.show_advanced {
+                        v.text_box("cp_hist", "重み 220", .Fixed { pt: 112.0 }, .Hug, num_r)
+                    }
+                    fixed_btn(pal, mut v, "cm_hist", constraint_mode_label(s.history_mode), 104.0, false, hmt, false, .CycleHistoryMode)
+                }
+            }
+        }
+    }
+
+    // Tournament-scoped Practice Match History (team-vs-team, up to 5 sessions)
+    v.col("set-hist-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        if compact {
+            v.col("hist-hdr", ui.Box { gap: SPACE_2 }) { mut v =>
+                v.text_box("hist-title", "練習履歴", .Fill, .Hug, sec_st)
+                v.row("hist-btns", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                    let rec_w = (cw - SPACE_2) * 0.54
+                    let pst_w = cw - SPACE_2 - rec_w
+                    fixed_btn(pal, mut v, "hist-rec", "今回の対戦を記録", rec_w, true, .Secondary, s.match_count == 0, .RequestRecordHistory)
+                    fixed_btn(pal, mut v, "hist-paste", "テキスト貼付", pst_w, true, .Secondary, false, .RequestPasteHistory)
+                }
+            }
+        } else {
+            v.row("hist-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                v.text_box("hist-title", "練習履歴", .Fill, .Hug, sec_st)
+                fixed_btn(pal, mut v, "hist-rec", "今回の対戦を記録", 160.0, false, .Secondary, s.match_count == 0, .RequestRecordHistory)
+                fixed_btn(pal, mut v, "hist-paste", "テキスト貼付", 128.0, false, .Secondary, false, .RequestPasteHistory)
+            }
+        }
+        v.col("hist-card", ui.Box { style: card }) { mut v =>
+            let hlen = s.history.len()
+            if hlen == 0 {
+                v.row("hist-empty", ui.Box { style: pad }) { mut v =>
+                    v.text_box("hist-empty-t", "履歴なし", .Fill, .Hug, muted_l)
+                }
+            } else {
+                for hi in 0..hlen {
+                    if hi > 0 { slate_divider(pal, mut v, "hd${hi}") }
+                    let h_lbl = s.history[hi].label.clone()
+                    let h_cnt = s.history[hi].pairs.len()
+                    let h_match = count_history_matched(s, hi)
+                    let h_on = s.history[hi].active
+                    let h_tone: BtnTone = if h_on { .Active } else { .Muted }
+                    let h_txt = if h_on { "✓ 反映中" } else { "OFF" }
+                    if compact {
+                        v.col("hr${hi}", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                            v.row("hr1_${hi}", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+                                v.text_box("hl${hi}", h_lbl, .Fill, .Hug, cell_st)
+                                fixed_btn_h(pal, mut v, "ht${hi}", h_txt, 84.0, bh, TEXT_CALLOUT, h_tone, false, .ToggleHistorySession(hi))
+                                fixed_btn_h(pal, mut v, "hx${hi}", "削除", 68.0, bh, TEXT_CALLOUT, .Danger, false, .DeleteHistorySession(hi))
+                            }
+                            v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fill, .Hug, num_l)
+                        }
+                    } else {
+                        v.row("hr${hi}", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                            v.text_box("hl${hi}", h_lbl, .Fill, .Hug, cell_st)
+                            v.text_box("hm${hi}", "${h_cnt}試合 · ${h_match}組該当", .Fixed { pt: 176.0 }, .Hug, num_r)
+                            fixed_btn_h(pal, mut v, "ht${hi}", h_txt, 92.0, bh, TEXT_CALLOUT, h_tone, false, .ToggleHistorySession(hi))
+                            fixed_btn_h(pal, mut v, "hx${hi}", "削除", 76.0, bh, TEXT_CALLOUT, .Danger, false, .DeleteHistorySession(hi))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Progressive Disclosure Toggle + Advanced Parameters
+    v.col("set-adv-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
+        let adv_lbl = if s.show_advanced { "詳細設定を隠す" } else { "詳細設定を表示" }
+        let adv_tone: BtnTone = if s.show_advanced { .Active } else { .Secondary }
+        v.row("set-adv-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+            fixed_btn(pal, mut v, "btn-adv", adv_lbl, 156.0, compact, adv_tone, false, .ToggleAdvanced)
+        }
+
+        if s.show_advanced {
+            v.text_box("set-adv-title", "詳細パラメータ", .Fill, .Hug, sec_st)
+            v.col("set-adv-card", ui.Box { style: card }) { mut v =>
+                if stacked {
+                    v.col("set-it", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
+                        v.text_box("set-i-lbl", "探索ループ回数", .Fill, .Hug, cell_st)
+                        v.row("set-it-b", ui.Box { gap: SPACE_2 }) { mut v =>
+                            let on1 = s.search_iters == 1000
+                            let on2 = s.search_iters == 2500
+                            let on3 = s.search_iters == 5000
+                            fixed_btn(pal, mut v, "it1000", if on1 { "✓ 1000回" } else { "1000回" }, btn3_w, compact, if on1 { .Active } else { .Secondary }, false, .SetSearchIters(1000))
+                            fixed_btn(pal, mut v, "it2500", if on2 { "✓ 2500回" } else { "2500回" }, btn3_w, compact, if on2 { .Active } else { .Secondary }, false, .SetSearchIters(2500))
+                            fixed_btn(pal, mut v, "it5000", if on3 { "✓ 5000回" } else { "5000回" }, btn3_w, compact, if on3 { .Active } else { .Secondary }, false, .SetSearchIters(5000))
+                        }
+                    }
+                    slate_divider(pal, mut v, "adv-d1")
+                    v.row("adv-diag", ui.Box { style: pad }) { mut v =>
+                        v.text_box("adv-p", "内部評価スコア: ${total_penalty(s)}  /  生成回数: ${s.gen_count}回", .Fill, .Hug, num_l)
+                    }
+                } else {
+                    v.row("set-it", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
+                        v.text_box("set-i-lbl", "探索ループ回数", .Fill, .Hug, cell_st)
+                        let on1 = s.search_iters == 1000
+                        let on2 = s.search_iters == 2500
+                        let on3 = s.search_iters == 5000
+                        fixed_btn(pal, mut v, "it1000", if on1 { "✓ 1000回" } else { "1000回" }, 104.0, false, if on1 { .Active } else { .Secondary }, false, .SetSearchIters(1000))
+                        fixed_btn(pal, mut v, "it2500", if on2 { "✓ 2500回" } else { "2500回" }, 104.0, false, if on2 { .Active } else { .Secondary }, false, .SetSearchIters(2500))
+                        fixed_btn(pal, mut v, "it5000", if on3 { "✓ 5000回" } else { "5000回" }, 104.0, false, if on3 { .Active } else { .Secondary }, false, .SetSearchIters(5000))
+                    }
+                    slate_divider(pal, mut v, "adv-d1")
+                    v.row("adv-diag", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
+                        v.text_box("adv-dl", "診断ステータス", .Fill, .Hug, muted_l)
+                        v.text_box("adv-dr", "ペナルティ合計 ${total_penalty(s)}  /  生成実行 ${s.gen_count} 回", .Fixed { pt: 360.0 }, .Hug, num_r)
+                    }
+                }
+            }
+        }
+    }
+}
+
