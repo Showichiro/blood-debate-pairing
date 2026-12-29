@@ -32,18 +32,23 @@
 
 ## 構成
 
-- **`blood/`（16モジュール・`namespace preview`）:**
+- **`blood/`（18モジュール・`namespace preview`）:**
   - 純粋コア: `constants.blood`, `model.blood`, `history.blood`, `constraints.blood`（`IssueCode` / `RuleMeta`）, `optimizer.blood`, `codec.blood`
-  - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`, `frame.blood`
-  - 単体テスト: `core_tests.blood`（`package.blood` の `tests` バッチで実行・Wasm ビルドからは除外）
+  - 抽象ホスト効果 & Web アダプタ: `host_effect.blood`（`service TabulaHost`）, `host_web.blood`（`layer TabulaHost.Web`）, `frame.blood`
+  - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`（`on_with_host`）
+  - 単体テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む・Wasm ビルドからは除外）
+- **`desktop/`（Windows ネイティブ GUI ターゲット）:** `package.blood`, `host_desktop.blood`（`layer TabulaHost.Desktop`）, `main.blood`（`ui.app.run`）
 - **`web/`（7モジュール）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `toast.js`, `modals.js`, `tabula.js` + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
-- **ビルド & テスト:** `package.blood`, `build-web.ps1`, `test.ps1`, `serve-web.mjs`
+- **ビルド & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`
 
 ## ビルド・テスト & ローカル確認
 
 ```powershell
-# Blood Wasm ビルド（docs/ に出力）
+# Blood Wasm ビルド（docs/ に出力・ゼロ Wasm imports）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-web.ps1
+
+# Windows ネイティブデスクトップビルド（dist/tabula.exe に出力）
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-desktop.ps1
 
 # 自動テスト一括実行（Node テスト + Blood ネイティブ単体テスト）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\test.ps1

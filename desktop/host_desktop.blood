@@ -1,0 +1,93 @@
+/// Tabula — Windows Native Desktop `TabulaHost` layer.
+/// Reuses the exact same `blood/` core and views as Web, swapping only the host effect backend.
+namespace preview
+
+pub struct DesktopHostLog {
+    last_action: u32 = 0
+    last_dark: bool = false
+    last_export: str = ""
+    last_state: str = ""
+}
+
+priv fn release_desktop_host_log(move buf: std.sync.Shared<std.sync.Mutex<DesktopHostLog>>) {
+    std.sync.Shared.release_mutex_with<DesktopHostLog>(
+        move buf,
+        |move _st: DesktopHostLog| {},
+    )
+}
+
+pub layer TabulaHost.Desktop(buf: std.sync.Shared<std.sync.Mutex<DesktopHostLog>>): TabulaHost {
+    fn open_modal(action: u32) {
+        std.sync.Shared.with_mutex<DesktopHostLog, ()>(buf, |mut st: DesktopHostLog| {
+            st.last_action = action
+        })
+    }
+
+    fn set_theme(is_dark: bool) {
+        std.sync.Shared.with_mutex<DesktopHostLog, ()>(buf, |mut st: DesktopHostLog| {
+            st.last_dark = is_dark
+        })
+    }
+
+    fn copy_text(text: str) {
+        std.sync.Shared.with_mutex<DesktopHostLog, ()>(buf, |mut st: DesktopHostLog| {
+            st.last_export = text.clone()
+        })
+    }
+
+    fn save_state(json: str) {
+        std.sync.Shared.with_mutex<DesktopHostLog, ()>(buf, |mut st: DesktopHostLog| {
+            st.last_state = json.clone()
+        })
+    }
+}
+
+priv fn handle_desktop_action(mut s: Model, action: u32) needs { std.sys.Fs, std.sys.Stdio } {
+    if action == 1u32 {
+        let text = format_schedule_text(s)
+        let _ = try {
+            let fd = std.sys.Fs.open("tabula-schedule.txt", std.sys.OpenHow.Truncate)?
+            defer std.sys.Fs.close_quiet(move fd)
+            std.sys.Fs.write_all(fd, text)?
+            std.sys.Stdio.write_out("Tabula: exported tabula-schedule.txt\n")?
+        } catch {
+            _ => std.sys.Stdio.eprintln("Tabula: failed to write tabula-schedule.txt")
+        }
+    } else if action == 4u32 {
+        // Desktop StartFresh resets directly to a clean editable roster on the Master tab.
+        s.is_sample = false
+        s.has_generated = false
+        s.tab = 0
+        s.history = []
+        s.hist_mat = [0i64; 576]
+        clear_matches(mut s)
+        let _ = try { std.sys.Stdio.write_out("Tabula: started fresh tournament\n")? } catch { _ => () }
+    } else if action == 7u32 || action == 8u32 {
+        let mode = if action == 8u32 { "dark" } else { "light" }
+        let _ = try {
+            let fd = std.sys.Fs.open("tabula-theme.txt", std.sys.OpenHow.Truncate)?
+            defer std.sys.Fs.close_quiet(move fd)
+            std.sys.Fs.write_all(fd, mode)?
+        } catch { _ => () }
+    }
+}
+
+pub fn on_desktop(mut s: Model, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.Fs, std.sys.Stdio } {
+    let buf: std.sync.Shared<std.sync.Mutex<DesktopHostLog>> =
+        std.sync.Shared.new_mutex<DesktopHostLog>(DesktopHostLog {})
+    defer release_desktop_host_log(move buf)
+    let out = provide { TabulaHost.Desktop(buf) } {
+        on_with_host(mut s, move msg, ui.Cmds.new<Msg>())
+    }
+    let _ = move out
+    let action = std.sync.Shared.with_mutex<DesktopHostLog, u32>(buf, |mut st: DesktopHostLog| -> u32 {
+        st.last_action
+    })
+    let dark = std.sync.Shared.with_mutex<DesktopHostLog, bool>(buf, |mut st: DesktopHostLog| -> bool {
+        st.last_dark
+    })
+    let _ = dark
+    if action != 0u32 {
+        handle_desktop_action(mut s, action)
+    }
+}

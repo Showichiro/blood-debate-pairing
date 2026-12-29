@@ -98,3 +98,80 @@ test "build_history_matrix applies recency weights and caps at 5 sessions" {
     assert mat[1] == 240
     assert mat[24] == 220
 }
+
+struct MockHostLog {
+    modal_calls: u64 = 0
+    last_modal: u32 = 0
+    theme_calls: u64 = 0
+    last_dark: bool = false
+    copy_calls: u64 = 0
+    save_calls: u64 = 0
+}
+
+priv fn release_mock_host(move buf: std.sync.Shared<std.sync.Mutex<MockHostLog>>) {
+    std.sync.Shared.release_mutex_with<MockHostLog>(move buf, |move _st: MockHostLog| {})
+}
+
+layer TabulaHost.Mock(buf: std.sync.Shared<std.sync.Mutex<MockHostLog>>): TabulaHost {
+    fn open_modal(action: u32) {
+        std.sync.Shared.with_mutex<MockHostLog, ()>(buf, |mut st: MockHostLog| {
+            st.modal_calls += 1
+            st.last_modal = action
+        })
+    }
+    fn set_theme(is_dark: bool) {
+        std.sync.Shared.with_mutex<MockHostLog, ()>(buf, |mut st: MockHostLog| {
+            st.theme_calls += 1
+            st.last_dark = is_dark
+        })
+    }
+    fn copy_text(_text: str) {
+        std.sync.Shared.with_mutex<MockHostLog, ()>(buf, |mut st: MockHostLog| {
+            st.copy_calls += 1
+        })
+    }
+    fn save_state(_json: str) {
+        std.sync.Shared.with_mutex<MockHostLog, ()>(buf, |mut st: MockHostLog| {
+            st.save_calls += 1
+        })
+    }
+}
+
+test "on_with_host invokes TabulaHost effects without DOM or filesystem" {
+    let s = Model {}
+    let buf: std.sync.Shared<std.sync.Mutex<MockHostLog>> =
+        std.sync.Shared.new_mutex<MockHostLog>(MockHostLog {})
+    defer release_mock_host(move buf)
+
+    let cmds1 = provide { TabulaHost.Mock(buf) } {
+        on_with_host(mut s, .ToggleTheme, ui.Cmds.new<Msg>())
+    }
+    let _ = move cmds1
+    assert s.is_dark == true
+
+    let cmds2 = provide { TabulaHost.Mock(buf) } {
+        on_with_host(mut s, .OpenShare, ui.Cmds.new<Msg>())
+    }
+    let _ = move cmds2
+
+    let cmds3 = provide { TabulaHost.Mock(buf) } {
+        on_with_host(mut s, .StartFreshTournament, ui.Cmds.new<Msg>())
+    }
+    let _ = move cmds3
+    assert s.is_sample == true
+
+    let log = std.sync.Shared.with_mutex<MockHostLog, MockHostLog>(buf, |mut st: MockHostLog| -> MockHostLog {
+        MockHostLog {
+            modal_calls: st.modal_calls,
+            last_modal: st.last_modal,
+            theme_calls: st.theme_calls,
+            last_dark: st.last_dark,
+            copy_calls: st.copy_calls,
+            save_calls: st.save_calls,
+        }
+    })
+    assert log.theme_calls == 1
+    assert log.last_dark == true
+    assert log.modal_calls == 2
+    assert log.last_modal == 4u32
+}

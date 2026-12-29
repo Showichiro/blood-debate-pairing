@@ -1,0 +1,53 @@
+/// Tabula — Web (Wasm zero-import) `TabulaHost` layer.
+/// Records side-effect requests in an in-memory slot polled by `web/tabula.js` via `poll_ui_action`.
+namespace preview
+
+pub struct WebHostLog {
+    pending_action: u32 = 0
+}
+
+priv fn release_web_host_log(move buf: std.sync.Shared<std.sync.Mutex<WebHostLog>>) {
+    std.sync.Shared.release_mutex_with<WebHostLog>(
+        move buf,
+        |move _st: WebHostLog| {},
+    )
+}
+
+pub layer TabulaHost.Web(buf: std.sync.Shared<std.sync.Mutex<WebHostLog>>): TabulaHost {
+    fn open_modal(action: u32) {
+        std.sync.Shared.with_mutex<WebHostLog, ()>(buf, |mut st: WebHostLog| {
+            st.pending_action = action
+        })
+    }
+
+    fn set_theme(is_dark: bool) {
+        let code: u32 = if is_dark { 8u32 } else { 7u32 }
+        std.sync.Shared.with_mutex<WebHostLog, ()>(buf, |mut st: WebHostLog| {
+            st.pending_action = code
+        })
+    }
+
+    fn copy_text(_text: str) {
+        std.sync.Shared.with_mutex<WebHostLog, ()>(buf, |mut st: WebHostLog| {
+            st.pending_action = 1u32
+        })
+    }
+
+    fn save_state(_json: str) {
+        // Web host persists automatically via debounced `export_state_json` -> localStorage.
+    }
+}
+
+pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    let buf: std.sync.Shared<std.sync.Mutex<WebHostLog>> =
+        std.sync.Shared.new_mutex<WebHostLog>(WebHostLog { pending_action: s.pending_ui_action })
+    defer release_web_host_log(move buf)
+    let out = provide { TabulaHost.Web(buf) } {
+        on_with_host(mut s, move msg, move cmds)
+    }
+    let next_action = std.sync.Shared.with_mutex<WebHostLog, u32>(buf, |mut st: WebHostLog| -> u32 {
+        st.pending_action
+    })
+    s.pending_ui_action = next_action
+    move out
+}

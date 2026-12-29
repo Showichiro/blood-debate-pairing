@@ -232,7 +232,7 @@ fn rebuild_slots(mut s: Model) {
     optimize(mut s)
 }
 
-pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> needs { TabulaHost } {
     match msg {
         .SetTab(t) => {
             let next = if t > 3 { 2u8 } else { t }
@@ -250,23 +250,23 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
         }
         .ToggleTheme => {
             s.is_dark = !s.is_dark
-            queue_ui(mut s, if s.is_dark { 8u32 } else { 7u32 })
+            TabulaHost.set_theme(s.is_dark)
         }
         .ToggleHelp => s.show_help = !s.show_help
-        .OpenShare => queue_ui(mut s, 1)
-        .RequestAddTeams => queue_ui(mut s, 2)
-        .RequestAddJudges => queue_ui(mut s, 3)
+        .OpenShare => TabulaHost.open_modal(1)
+        .RequestAddTeams => TabulaHost.open_modal(2)
+        .RequestAddJudges => TabulaHost.open_modal(3)
         .RequestEditTeam(idx) => {
-            if idx < s.team_count.to_u64() && idx < 100 { queue_ui(mut s, 100 + idx.to_u32()) }
+            if idx < s.team_count.to_u64() && idx < 100 { TabulaHost.open_modal(100 + idx.to_u32()) }
         }
         .RequestEditJudge(idx) => {
-            if idx < s.judge_count.to_u64() && idx < 100 { queue_ui(mut s, 200 + idx.to_u32()) }
+            if idx < s.judge_count.to_u64() && idx < 100 { TabulaHost.open_modal(200 + idx.to_u32()) }
         }
         .RequestNewTeamAff(idx) => {
-            if idx < s.team_count.to_u64() && idx < 100 { queue_ui(mut s, 300 + idx.to_u32()) }
+            if idx < s.team_count.to_u64() && idx < 100 { TabulaHost.open_modal(300 + idx.to_u32()) }
         }
         .RequestNewJudgeAff(idx) => {
-            if idx < s.judge_count.to_u64() && idx < 100 { queue_ui(mut s, 400 + idx.to_u32()) }
+            if idx < s.judge_count.to_u64() && idx < 100 { TabulaHost.open_modal(400 + idx.to_u32()) }
         }
         .ToggleTeamAff(idx) => toggle_master_menu(mut s, 1, idx)
         .ToggleJudgeAff(idx) => toggle_master_menu(mut s, 2, idx)
@@ -317,7 +317,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.show_advanced = adv
             s.show_help = help
         }
-        .StartFreshTournament => queue_ui(mut s, 4)
+        .StartFreshTournament => TabulaHost.open_modal(4)
         .CreateScheduleFromMaster => {
             leave_sample(mut s)
             rebuild_slots(mut s)
@@ -456,8 +456,8 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
                 rebuild_history_matrix(mut s)
             }
         }
-        .RequestRecordHistory => queue_ui(mut s, 6)
-        .RequestPasteHistory => queue_ui(mut s, 5)
+        .RequestRecordHistory => TabulaHost.open_modal(6)
+        .RequestPasteHistory => TabulaHost.open_modal(5)
         .SetJudgesPerMatch(n) => {
             s.judges_per_match = normalize_judges_per_match(n)
             s.picker_open = false

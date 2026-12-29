@@ -1,0 +1,10 @@
+/// Tabula — Platform-agnostic host side-effect algebraic effect (`service TabulaHost`).
+/// Shared across Web (Wasm zero-import), Windows Desktop (`ui.app.run`), and unit tests (mock layer).
+namespace preview
+
+pub service TabulaHost {
+    fn open_modal(action: u32)
+    fn set_theme(is_dark: bool)
+    fn copy_text(text: str)
+    fn save_state(json: str)
+}

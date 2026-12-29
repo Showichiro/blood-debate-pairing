@@ -1,0 +1,18 @@
+/// Tabula — Native Windows Desktop entrypoint (`dist/tabula.exe`).
+/// Reuses the exact same `blood/` core and views as the WebAssembly target.
+namespace preview
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host } {
+        ui.app.run(
+            "Tabula — ディベート対戦表",
+            1280.0,
+            820.0,
+            Model {},
+            draw,
+            |mut s: Model, move msg: Msg, mut cmds: ui.Cmds<Msg>| {
+                on_desktop(mut s, move msg, mut cmds)
+            },
+        )
+    }
+}
