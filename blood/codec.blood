@@ -763,10 +763,10 @@ fn indices_safe(s: Model) -> bool {
 }
 
 fn match_mark(s: Model, m: u64) -> str {
-    let hard = match_violation_code(s, m)
-    if hard != 0 { return violation_label(hard) }
-    let soft = match_soft_code(s, m)
-    if soft != 0 { return violation_label(soft) }
+    let hard = match_hard_issue(s, m)
+    if hard != .Ok { return rule_meta(hard).label }
+    let soft = match_soft_issue(s, m)
+    if soft != .Ok { return rule_meta(soft).label }
     "OK"
 }
 

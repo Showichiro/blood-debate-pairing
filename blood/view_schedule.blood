@@ -3,11 +3,11 @@ namespace preview
 
 // === Organizer Edit Mode: 対戦表 ===
 
-fn match_row_style(pal: Palette, mut v: ui.View<Msg>, compact: bool, hard_code: u8, soft_code: u8, is_locked: bool) -> ui.StyleId {
+fn match_row_style(pal: Palette, mut v: ui.View<Msg>, compact: bool, hard_issue: IssueCode, soft_issue: IssueCode, is_locked: bool) -> ui.StyleId {
     let pad = ui.Insets.xy(if compact { SPACE_3 } else { SPACE_4 }, if compact { SPACE_3 } else { SPACE_2 })
-    if hard_code != 0 {
+    if hard_issue != .Ok {
         v.style(ui.Style { pad: pad, bg: .Some(pal.row_danger) })
-    } else if soft_code != 0 {
+    } else if soft_issue != .Ok {
         v.style(ui.Style { pad: pad, bg: .Some(pal.row_warn) })
     } else if is_locked {
         v.style(ui.Style { pad: pad, bg: .Some(pal.row_locked) })
@@ -225,7 +225,7 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
                     let r_len = if r_end > r_base { r_end - r_base } else { 0 }
                     let r_hard: u64 = 0
                     for m in r_base..r_end {
-                        if match_violation_code(s, m) != 0 { r_hard += 1 }
+                        if match_hard_issue(s, m) != .Ok { r_hard += 1 }
                     }
 
                     v.col("rcard${r}", ui.Box { style: card }) { mut v =>
@@ -242,18 +242,18 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
                             slate_divider(pal, mut v, "sd${m}")
                             let r_num = match_round(s, m)
                             let rm_num = match_room(s, m)
-                            let hard_code = match_violation_code(s, m)
-                            let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
-                            let mark = if hard_code != 0 {
-                                "✕ ${violation_label(hard_code)}"
-                            } else if soft_code != 0 {
-                                "⚠ ${violation_label(soft_code)}"
+                            let hard_issue = match_hard_issue(s, m)
+                            let soft_issue: IssueCode = if hard_issue == .Ok { match_soft_issue(s, m) } else { IssueCode.Ok }
+                            let mark = if hard_issue != .Ok {
+                                "✕ ${rule_meta(hard_issue).label}"
+                            } else if soft_issue != .Ok {
+                                "⚠ ${rule_meta(soft_issue).label}"
                             } else {
                                 "✓ OK"
                             }
-                            let (m_fg, m_bg, m_bd) = if hard_code != 0 {
+                            let (m_fg, m_bg, m_bd) = if hard_issue != .Ok {
                                 (pal.danger.text, pal.danger.bg, pal.danger.border)
-                            } else if soft_code != 0 {
+                            } else if soft_issue != .Ok {
                                 (pal.warn.text, pal.warn.bg, pal.warn.border)
                             } else {
                                 (pal.ok.text, pal.ok.bg, pal.ok.border)
@@ -262,7 +262,7 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
                             let rk_st = if is_lk { slot_lock_st } else { slot_st }
                             let lock_lbl = if is_lk { "✓ 固定中" } else { "固定" }
                             let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                            let row_st = match_row_style(pal, mut v, compact, hard_code, soft_code, is_lk)
+                            let row_st = match_row_style(pal, mut v, compact, hard_issue, soft_issue, is_lk)
 
                             let row_pk = s.picker_open && s.picker_match == m && !is_lk
                             let af_open = row_pk && s.picker_kind == 0
@@ -381,7 +381,7 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
                 let r_len = if r_end > r_base { r_end - r_base } else { 0 }
                 let r_hard: u64 = 0
                 for m in r_base..r_end {
-                    if match_violation_code(s, m) != 0 { r_hard += 1 }
+                    if match_hard_issue(s, m) != .Ok { r_hard += 1 }
                 }
 
                 v.col("rcard${r}", ui.Box { style: card }) { mut v =>
@@ -410,18 +410,18 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
                         slate_divider(pal, mut v, "sd${m}")
                         let r_num = match_round(s, m)
                         let rm_num = match_room(s, m)
-                        let hard_code = match_violation_code(s, m)
-                        let soft_code = if hard_code == 0 { match_soft_code(s, m) } else { 0 }
-                        let mark = if hard_code != 0 {
-                            "✕ ${violation_label(hard_code)}"
-                        } else if soft_code != 0 {
-                            "⚠ ${violation_label(soft_code)}"
+                        let hard_issue = match_hard_issue(s, m)
+                        let soft_issue: IssueCode = if hard_issue == .Ok { match_soft_issue(s, m) } else { IssueCode.Ok }
+                        let mark = if hard_issue != .Ok {
+                            "✕ ${rule_meta(hard_issue).label}"
+                        } else if soft_issue != .Ok {
+                            "⚠ ${rule_meta(soft_issue).label}"
                         } else {
                             "✓ OK"
                         }
-                        let (m_fg, m_bg, m_bd) = if hard_code != 0 {
+                        let (m_fg, m_bg, m_bd) = if hard_issue != .Ok {
                             (pal.danger.text, pal.danger.bg, pal.danger.border)
-                        } else if soft_code != 0 {
+                        } else if soft_issue != .Ok {
                             (pal.warn.text, pal.warn.bg, pal.warn.border)
                         } else {
                             (pal.ok.text, pal.ok.bg, pal.ok.border)
@@ -430,7 +430,7 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
                         let rk_st = if is_lk { slot_lock_st } else { slot_st }
                         let lock_lbl = if is_lk { "✓ 固定中" } else { "固定" }
                         let lock_tone: BtnTone = if is_lk { .Active } else { .Quiet }
-                        let row_st = match_row_style(pal, mut v, false, hard_code, soft_code, is_lk)
+                        let row_st = match_row_style(pal, mut v, false, hard_issue, soft_issue, is_lk)
                         let row_pk = s.picker_open && s.picker_match == m && !is_lk
 
                         v.row("mr${m}", ui.Box { gap: col_gap, style: row_st, align: .Center }) { mut v =>

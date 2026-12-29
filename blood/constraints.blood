@@ -36,32 +36,6 @@ fn rule_meta(code: IssueCode) -> RuleMeta {
     }
 }
 
-fn issue_to_u8(code: IssueCode) -> u8 {
-    match code {
-        .Ok => 0
-        .Duplicate => 1
-        .OutOfRound => 2
-        .NgPair => 3
-        .SameAffiliation => 4
-        .Rematch => 5
-        .SameSideJudge => 6
-        .Inactive => 7
-        .HistoryRepeat => 8
-    }
-}
-
-fn u8_to_issue(code: u8) -> IssueCode {
-    if code == 1 { .Duplicate }
-    else if code == 2 { .OutOfRound }
-    else if code == 3 { .NgPair }
-    else if code == 4 { .SameAffiliation }
-    else if code == 5 { .Rematch }
-    else if code == 6 { .SameSideJudge }
-    else if code == 7 { .Inactive }
-    else if code == 8 { .HistoryRepeat }
-    else { .Ok }
-}
-
 fn has_inactive_participant(s: Model, m: u64) -> bool {
     let a = s.aff[m]
     let n = s.neg[m]
@@ -195,18 +169,6 @@ fn match_hard_issue(s: Model, m: u64) -> IssueCode {
 
 fn match_soft_issue(s: Model, m: u64) -> IssueCode {
     eval_match_issue(s, m, 1)
-}
-
-fn match_violation_code(s: Model, m: u64) -> u8 {
-    issue_to_u8(match_hard_issue(s, m))
-}
-
-fn match_soft_code(s: Model, m: u64) -> u8 {
-    issue_to_u8(match_soft_issue(s, m))
-}
-
-fn violation_label(code: u8) -> str {
-    rule_meta(u8_to_issue(code)).label
 }
 
 fn match_penalty(s: Model, m: u64) -> i64 {
@@ -344,7 +306,7 @@ fn count_hard_violations(s: Model) -> u64 {
     let c: u64 = 0
     let mc = active_match_count(s)
     for m in 0..mc {
-        if match_violation_code(s, m) != 0 { c += 1 }
+        if match_hard_issue(s, m) != .Ok { c += 1 }
     }
     c
 }
@@ -354,7 +316,7 @@ fn count_soft_warnings(s: Model) -> u64 {
     let c: u64 = 0
     let mc = active_match_count(s)
     for m in 0..mc {
-        if match_violation_code(s, m) == 0 && match_soft_code(s, m) != 0 {
+        if match_hard_issue(s, m) == .Ok && match_soft_issue(s, m) != .Ok {
             c += 1
         }
     }

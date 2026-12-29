@@ -373,13 +373,6 @@ fn judge_used_elsewhere_in_round(s: Model, m: u64, slot: u8, ji: u8) -> bool {
     false
 }
 
-fn compact_team_aff_short(aff_code: u8) -> str {
-    if aff_code == 1 { "A所属" }
-    else if aff_code == 2 { "B所属" }
-    else if aff_code == 3 { "C所属" }
-    else { "—" }
-}
-
 /// セグメントタブレール内のタブボタン（4px 角R・選択中は #24242D + #7A7A88 border + #F4F4F5）
 fn tab_btn(pal: Palette, mut v: ui.View<Msg>, key: str, label: str, w: f32, h: f32, font_pt: f32, active: bool, move msg: Msg) {
     let id = v.scope_id().child(key)
