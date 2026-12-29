@@ -1831,7 +1831,6 @@ $html = @"
     <div class="mm-back"></div>
     <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="st-title">
       <h2 id="st-title">自分の大会を始める</h2>
-      <p class="mm-help">チーム名とジャッジ名を1行に1つずつ入力（貼り付けも可）。所属や参加Rは次のマスタ画面で選べます。</p>
       <label for="st-teams">チーム名（1行に1つ）</label>
       <textarea id="st-teams" spellcheck="false" placeholder="チームA&#10;チームB&#10;チームC&#10;チームD"></textarea>
       <label for="st-judges">ジャッジ名（1行に1つ）</label>
@@ -1907,7 +1906,6 @@ $html = @"
     <div class="mm-back"></div>
     <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="hi-title">
       <h2 id="hi-title">テキストから履歴を追加</h2>
-      <p class="mm-help">Tabulaの出力・チームA vs チームB・タブ/カンマ区切りの対戦行からチーム対戦履歴を抽出します。</p>
       <label for="hi-label">ラベル（任意）</label>
       <input id="hi-label" type="text" placeholder="例: 12/20 練習会" autocomplete="off">
       <label for="hi-text">対戦テキスト</label>

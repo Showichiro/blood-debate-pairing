@@ -2267,7 +2267,7 @@ fn draw_viewer_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: 
         let empty_pad = v.style(ui.Style { pad: ui.Insets.all(SPACE_4) })
         v.col("vf-empty-c", ui.Box { style: card }) { mut v =>
             v.row("vf-empty-r", ui.Box { style: empty_pad }) { mut v =>
-                v.text_box("vf-empty-t", "条件に一致する試合がありません（「解除」で全試合を表示）", .Fill, .Hug, muted_st)
+                v.text_box("vf-empty-t", "条件に一致する試合がありません", .Fill, .Hug, muted_st)
             }
         }
     }
@@ -2479,14 +2479,8 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
     let rooms = rooms_of(s)
     let total_rounds = round_count(s)
     let lock_cnt = count_locked(s)
-    let summary_txt = if lock_cnt > 0 {
-        "固定 ${lock_cnt}枠"
-    } else if compact {
-        "${total_rounds}R×${rooms}室·全${mc}試合"
-    } else {
-        "${total_rounds}R×${rooms}室 · 全${mc}試合"
-    }
-    let summary_st = if lock_cnt > 0 { lock_r } else { muted_r }
+    let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "" }
+    let summary_st = lock_r
 
     if stacked {
         let row_inner_raw = cw - row_px * 2.0 - 2.0
@@ -2494,13 +2488,12 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
         let team_w = (row_inner - 20.0 - SPACE_2 * 2.0) * 0.5
         let bh = ctrl_h(compact)
 
-        v.col("sched-top", ui.Box { gap: SPACE_2 }) { mut v =>
-            v.row("sched-bar", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
-                fixed_btn(d, mut v, "btn-gen", "自動生成", if compact { 104.0 } else { 136.0 }, compact, .Primary, false, .AutoGenerate)
-                fixed_btn(d, mut v, "btn-rebuild", "枠を再作成", if compact { 104.0 } else { 136.0 }, compact, .Secondary, false, .RebuildSlots)
+        v.row("sched-bar", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
+            fixed_btn(d, mut v, "btn-gen", "自動生成", if compact { 104.0 } else { 136.0 }, compact, .Primary, false, .AutoGenerate)
+            fixed_btn(d, mut v, "btn-rebuild", "枠を再作成", if compact { 104.0 } else { 136.0 }, compact, .Secondary, false, .RebuildSlots)
+            if lock_cnt > 0 {
                 v.text_box("sched-sum", summary_txt, .Fill, .Hug, summary_st)
             }
-            v.text_box("sched-hint", "枠をタップしてプルダウン選択 · 固定枠は自動生成で維持", .Fill, .Hug, muted_st)
         }
 
         v.col("sched-rounds", ui.Box { gap: if compact { SPACE_4 } else { SPACE_6 } }) { mut v =>
@@ -2648,14 +2641,13 @@ fn draw_schedule(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
     let neg_w = flex_w * 0.34
     let j_total = flex_w - aff_w - neg_w
 
-    v.col("sched-top", ui.Box { gap: SPACE_2 }) { mut v =>
-        v.row("sched-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
-            fixed_btn(d, mut v, "btn-gen", "自動生成（最適化）", 196.0, false, .Primary, false, .AutoGenerate)
-            fixed_btn(d, mut v, "btn-rebuild", "対戦枠を再作成", 156.0, false, .Secondary, false, .RebuildSlots)
-            v.space()
-            v.text_box("sched-sum", summary_txt, .Fixed { pt: 200.0 }, .Hug, summary_st)
+    v.row("sched-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
+        fixed_btn(d, mut v, "btn-gen", "自動生成（最適化）", 196.0, false, .Primary, false, .AutoGenerate)
+        fixed_btn(d, mut v, "btn-rebuild", "対戦枠を再作成", 156.0, false, .Secondary, false, .RebuildSlots)
+        v.space()
+        if lock_cnt > 0 {
+            v.text_box("sched-sum", summary_txt, .Fixed { pt: 140.0 }, .Hug, summary_st)
         }
-        v.text_box("sched-hint", "各試合の Aff / Neg / ジャッジをクリックしてプルダウンから選択できます（固定中の枠は自動生成でも維持されます）", .Fill, .Hug, muted_st)
     }
 
     v.col("sched-rounds", ui.Box { gap: SPACE_6 }) { mut v =>
@@ -2797,7 +2789,7 @@ fn draw_stats(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<Ms
     let neg_num_st = v.style(ui.Style { font: ui.Font.aligned(TEXT_CALLOUT, ui.FACE_TABULAR_MONO, .Center), color: .Some(c_neg_hdr_text(d)) })
 
     v.col("st-t-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
-        v.text_box("st-t-title", "チーム別集計（試合数・Aff / Neg バランス）", .Fill, .Hug, sec_st)
+        v.text_box("st-t-title", "チーム別集計", .Fill, .Hug, sec_st)
         v.col("st-teams", ui.Box { style: card }) { mut v =>
             let shown_t: u64 = 0
             for ti in 0..s.team_count.to_u64() {
@@ -3084,7 +3076,7 @@ fn draw_master(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<M
         v.col("ms-teams", ui.Box { style: card }) { mut v =>
             if s.team_count == 0 {
                 v.row("mt-empty", ui.Box { style: row_pad }) { mut v =>
-                    v.text_box("mt-empty-t", "チームがまだ登録されていません — 「＋ チーム追加」から名前をまとめて入力できます", .Fill, .Hug, muted)
+                    v.text_box("mt-empty-t", "チーム未登録", .Fill, .Hug, muted)
                 }
             }
             for ti in 0..s.team_count.to_u64() {
@@ -3126,7 +3118,7 @@ fn draw_master(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<M
         v.col("ms-judges", ui.Box { style: card }) { mut v =>
             if s.judge_count == 0 {
                 v.row("mj-empty", ui.Box { style: row_pad }) { mut v =>
-                    v.text_box("mj-empty-t", "ジャッジがまだ登録されていません — 「＋ ジャッジ追加」から名前をまとめて入力できます", .Fill, .Hug, muted)
+                    v.text_box("mj-empty-t", "ジャッジ未登録", .Fill, .Hug, muted)
                 }
             }
             for ji in 0..s.judge_count.to_u64() {
@@ -3178,13 +3170,13 @@ fn draw_master(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<M
 
     v.col("ms-ng-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
         v.row("ms-ng-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
-            v.text_box("ms-ng-h", if compact { "固有 NG ルール" } else { "固有 NG ルール（ジャッジ × チームをクリック変更）" }, .Fill, .Hug, sec_st)
+            v.text_box("ms-ng-h", "固有 NG ルール", .Fill, .Hug, sec_st)
             fixed_btn(d, mut v, "ng-add", "＋ NG追加", 128.0, compact, .Secondary, s.ng_count >= MAX_NG || s.team_count == 0 || s.judge_count == 0, .AddNg)
         }
         v.col("ms-ng-card", ui.Box { style: card }) { mut v =>
             if s.ng_count == 0 {
                 v.row("ng-empty-r", ui.Box { style: row_pad }) { mut v =>
-                    v.text_box("ng-empty", "NG ルールなし（「＋ NG追加」で追加）", .Fill, .Hug, muted)
+                    v.text_box("ng-empty", "NG ルールなし", .Fill, .Hug, muted)
                 }
             } else {
                 for k in 0..s.ng_count {
@@ -3221,17 +3213,7 @@ fn draw_master(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View<M
     }
 
     if !s.is_sample && !s.has_generated && roster_can_schedule(s) {
-        let cta = v.style(ui.Style {
-            radius: RADIUS_MD
-            corners: .Rounded
-            bg: .Some(c_bg_surface(d))
-            border_w: 1.0
-            border: .Some(c_border(d))
-            pad: ui.Insets.all(SPACE_4)
-        })
-        let cta_tx = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_REGULAR), color: .Some(c_text_sec(d)) })
-        v.col("ms-cta", ui.Box { gap: SPACE_3, style: cta }) { mut v =>
-            v.text_box("ms-cta-t", "チームとジャッジが揃いました。対戦表を作成できます。", .Fill, .Hug, cta_tx)
+        v.row("ms-cta", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
             fixed_btn(d, mut v, "ms-cta-b", "対戦表を作成する →", 220.0, compact, .Primary, false, .CreateScheduleFromMaster)
         }
     }
@@ -3272,7 +3254,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                 }
                 slate_divider(d, mut v, "sp-d1")
                 v.col("set-mp", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
-                    v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fill, .Hug, cell_st)
+                    v.text_box("set-m-lbl", "ラウンド数", .Fill, .Hug, cell_st)
                     v.row("set-mp-b", ui.Box { gap: SPACE_2 }) { mut v =>
                         for mc in 2..=4u8 {
                             let on = s.matches_per_team == mc
@@ -3283,7 +3265,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                 }
                 slate_divider(d, mut v, "sp-d2")
                 v.col("set-rm", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
-                    v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fill, .Hug, cell_st)
+                    v.text_box("set-r-lbl", "利用可能教室数", .Fill, .Hug, cell_st)
                     v.row("set-rm-b", ui.Box { gap: SPACE_2 }) { mut v =>
                         for rm in 1..=6u8 {
                             let on = s.max_rooms == rm
@@ -3308,7 +3290,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                 }
                 slate_divider(d, mut v, "sp-d1")
                 v.row("set-mp", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
-                    v.text_box("set-m-lbl", "1チームあたり試合数（ラウンド数）", .Fill, .Hug, cell_st)
+                    v.text_box("set-m-lbl", "ラウンド数", .Fill, .Hug, cell_st)
                     for mc in 2..=4u8 {
                         let on = s.matches_per_team == mc
                         let k: BtnTone = if on { .Active } else { .Secondary }
@@ -3317,7 +3299,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                 }
                 slate_divider(d, mut v, "sp-d2")
                 v.row("set-rm", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
-                    v.text_box("set-r-lbl", "利用可能教室数（並行上限）", .Fill, .Hug, cell_st)
+                    v.text_box("set-r-lbl", "利用可能教室数", .Fill, .Hug, cell_st)
                     for rm in 1..=6u8 {
                         let on = s.max_rooms == rm
                         let k: BtnTone = if on { .Active } else { .Secondary }
@@ -3326,7 +3308,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                 }
                 slate_divider(d, mut v, "sp-d3")
                 v.row("set-rb", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
-                    v.text_box("set-rb-lbl", "参加数・試合数・教室数から枠を作り直します", .Fill, .Hug, cell_st)
+                    v.text_box("set-rb-lbl", "対戦枠", .Fill, .Hug, cell_st)
                     fixed_btn(d, mut v, "btn-rebuild-set", "対戦枠を再作成", 168.0, false, .Primary, false, .RebuildSlots)
                 }
             }
@@ -3334,7 +3316,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
     }
 
     v.col("set-con-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
-        v.text_box("set-c", if compact { "制約ルール（ハード / ソフト / 無視）" } else { "制約ルール（クリックで ハード / ソフト / 無視 を切替）" }, .Fill, .Hug, sec_st)
+        v.text_box("set-c", "制約ルール", .Fill, .Hug, sec_st)
         v.col("set-card", ui.Box { style: card }) { mut v =>
             for ci in 0..CONSTRAINT_COUNT {
                 if ci > 0 { slate_divider(d, mut v, "cd${ci}") }
@@ -3398,7 +3380,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
     v.col("set-hist-sec", ui.Box { gap: if compact { SPACE_2 } else { SPACE_3 } }) { mut v =>
         if compact {
             v.col("hist-hdr", ui.Box { gap: SPACE_2 }) { mut v =>
-                v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fill, .Hug, sec_st)
+                v.text_box("hist-title", "練習履歴", .Fill, .Hug, sec_st)
                 v.row("hist-btns", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
                     let rec_w = (cw - SPACE_2) * 0.54
                     let pst_w = cw - SPACE_2 - rec_w
@@ -3408,7 +3390,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
             }
         } else {
             v.row("hist-hdr", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
-                v.text_box("hist-title", "練習履歴（チーム対戦・直近5回）", .Fill, .Hug, sec_st)
+                v.text_box("hist-title", "練習履歴", .Fill, .Hug, sec_st)
                 fixed_btn(d, mut v, "hist-rec", "今回の対戦を記録", 160.0, false, .Secondary, s.match_count == 0, .RequestRecordHistory)
                 fixed_btn(d, mut v, "hist-paste", "テキスト貼付", 128.0, false, .Secondary, false, .RequestPasteHistory)
             }
@@ -3417,7 +3399,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
             let hlen = s.history.len()
             if hlen == 0 {
                 v.row("hist-empty", ui.Box { style: pad }) { mut v =>
-                    v.text_box("hist-empty-t", "履歴はまだありません（記録すると次回から直近と同じ組を避けて組みます）", .Fill, .Hug, muted_l)
+                    v.text_box("hist-empty-t", "履歴なし", .Fill, .Hug, muted_l)
                 }
             } else {
                 for hi in 0..hlen {
@@ -3456,17 +3438,14 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
         let adv_tone: BtnTone = if s.show_advanced { .Active } else { .Secondary }
         v.row("set-adv-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
             fixed_btn(d, mut v, "btn-adv", adv_lbl, 156.0, compact, adv_tone, false, .ToggleAdvanced)
-            if !compact && !s.show_advanced {
-                v.text_box("adv-hint", "探索ループ回数・内部ペナルティ重みを表示します", .Fill, .Hug, muted_l)
-            }
         }
 
         if s.show_advanced {
-            v.text_box("set-adv-title", "詳細パラメータ（探索アルゴリズム）", .Fill, .Hug, sec_st)
+            v.text_box("set-adv-title", "詳細パラメータ", .Fill, .Hug, sec_st)
             v.col("set-adv-card", ui.Box { style: card }) { mut v =>
                 if stacked {
                     v.col("set-it", ui.Box { gap: SPACE_2, style: pad }) { mut v =>
-                        v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fill, .Hug, cell_st)
+                        v.text_box("set-i-lbl", "探索ループ回数", .Fill, .Hug, cell_st)
                         v.row("set-it-b", ui.Box { gap: SPACE_2 }) { mut v =>
                             let on1 = s.search_iters == 1000
                             let on2 = s.search_iters == 2500
@@ -3482,7 +3461,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                     }
                 } else {
                     v.row("set-it", ui.Box { gap: SPACE_2, style: pad, align: .Center }) { mut v =>
-                        v.text_box("set-i-lbl", "探索ループ回数（最適化反復）", .Fill, .Hug, cell_st)
+                        v.text_box("set-i-lbl", "探索ループ回数", .Fill, .Hug, cell_st)
                         let on1 = s.search_iters == 1000
                         let on2 = s.search_iters == 2500
                         let on3 = s.search_iters == 5000
@@ -3492,7 +3471,7 @@ fn draw_settings(s: Model, compact: bool, stacked: bool, cw: f32, mut v: ui.View
                     }
                     slate_divider(d, mut v, "adv-d1")
                     v.row("adv-diag", ui.Box { gap: SPACE_3, style: pad, align: .Center }) { mut v =>
-                        v.text_box("adv-dl", "内部診断ステータス（参考値）", .Fill, .Hug, muted_l)
+                        v.text_box("adv-dl", "診断ステータス", .Fill, .Hug, muted_l)
                         v.text_box("adv-dr", "ペナルティ合計 ${total_penalty(s)}  /  生成実行 ${s.gen_count} 回", .Fixed { pt: 360.0 }, .Hug, num_r)
                     }
                 }
@@ -3511,7 +3490,7 @@ fn draw_sample_banner(d: bool, compact: bool, mut v: ui.View<Msg>) {
         pad: ui.Insets.xy(if compact { SPACE_3 } else { SPACE_4 }, SPACE_3)
     })
     let tx = v.style(ui.Style { font: ui.Font.sized(TEXT_BODY, ui.FACE_MEDIUM), color: .Some(c_text_sec(d)) })
-    let label = if compact { "サンプル表示中" } else { "サンプルデータで表示中 — 動作をお試しいただけます" }
+    let label = "サンプル表示中"
     if compact {
         v.col("sample-banner", ui.Box { gap: SPACE_2, style: banner }) { mut v =>
             v.text_box("sample-tx", label, .Fill, .Hug, tx)
