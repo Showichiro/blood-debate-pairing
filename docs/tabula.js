@@ -178,6 +178,7 @@ export function tabulaInstall(ui, send, cleanups) {
   }
 
   let toastTimer = 0
+  let undoActiveUntil = 0
   const clearToastTimer = () => {
     if (toastTimer) clearTimeout(toastTimer)
     toastTimer = 0
@@ -195,8 +196,14 @@ export function tabulaInstall(ui, send, cleanups) {
       }, durationMs)
     }
   }
-  const flash = (text) => showToast(text, '', 3500)
-  const flashUndo = (label, snapshotJson) => showToast('「' + label + '」を削除しました', snapshotJson || '', 5000)
+  const flash = (text) => {
+    undoActiveUntil = 0
+    showToast(text, '', 2800)
+  }
+  const flashUndo = (label, snapshotJson) => {
+    undoActiveUntil = Date.now() + 5000
+    showToast('「' + label + '」を削除しました', snapshotJson || '', 5000)
+  }
   cleanups.push(clearToastTimer)
 
   let saveTimer = 0
@@ -205,7 +212,9 @@ export function tabulaInstall(ui, send, cleanups) {
     if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(() => {
       saveTimer = 0
-      if (!persistNow()) flash('保存できません')
+      const ok = persistNow()
+      if (!ok) flash('保存できません')
+      else if (Date.now() >= undoActiveUntil) flash('保存済み')
     }, 400)
   }
   cleanups.push(() => {

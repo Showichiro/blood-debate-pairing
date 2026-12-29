@@ -138,10 +138,6 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
             draw_sample_banner(pal, compact, mut v)
         }
 
-        if s.toast_text != "" {
-            draw_toast_bar(ctx, s, mut v)
-        }
-
         // Scrollable Body (strict proximity: inner <= card pad <= inter-card <= section gap 24/32px)
         v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: if compact { SPACE_6 } else { SPACE_8 } }) { mut v =>
             if s.show_help {
@@ -163,6 +159,12 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 draw_schedule(ctx, s, mut v)
             }
             v.spacer("scroll-pad", .Fixed { pt: 1.0 }, .Fixed { pt: if compact { SPACE_4 } else { SPACE_6 } })
+        }
+
+        // Transient Toast / Undo bar pinned outside scroll so it stays visible while scrolled down
+        // and never shifts header, tabs, or scroll content when appearing/disappearing.
+        if s.toast_text != "" {
+            draw_toast_bar(ctx, s, mut v)
         }
     }
 }
