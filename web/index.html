@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja" prefix="og: https://ogp.me/ns#">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tabula — ディベート対戦表</title>
+<meta name="description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、ディベート対戦表の作成から配布までワンストップで完結。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tabula">
+<meta property="og:title" content="Tabula — ディベート対戦表">
+<meta property="og:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
+<meta property="og:url" content="https://showichiro.github.io/blood-debate-pairing/">
+<meta property="og:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png?v=3">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tabula — ディベート対戦表">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tabula — ディベート対戦表">
+<meta name="twitter:description" content="大会も練習会も、もっと気軽に。運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで。">
+<meta name="twitter:image" content="https://showichiro.github.io/blood-debate-pairing/ogp.png?v=3">
+<meta name="twitter:image:alt" content="Tabula — ディベート対戦表">
+<meta name="theme-color" content="#f7f7f5" id="meta-theme-color">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tabula">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<script>(function(){try{var t=localStorage.getItem('tabula_theme')==='dark'?'dark':'light';document.documentElement.dataset.theme=t;var m=document.getElementById('meta-theme-color');if(m)m.setAttribute('content',t==='dark'?'#0B0B0E':'#f7f7f5');}catch(e){document.documentElement.dataset.theme='light';}})();</script>
+<link rel="stylesheet" href="./styles.css?v={{HASH}}">
+</head>
+<body>
+<main>
+  <div id="surface" data-height="auto" role="group" aria-label="Tabula — ディベート対戦表">
+    <canvas id="back" aria-hidden="true"></canvas>
+    <canvas id="labels" aria-hidden="true"></canvas>
+    <div id="access"></div>
+  </div>
+  <input id="io-file" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+  <div id="toast" hidden role="status" aria-live="polite"><span id="toast-text"></span><button type="button" id="toast-undo" hidden>元に戻す</button></div>
+  <div id="share-sheet" hidden>
+    <div class="mm-back"></div>
+    <div class="sh-panel" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+      <h2 id="sh-title">共有・出力</h2>
+      <div id="sh-scope" role="group" aria-label="コピー範囲"></div>
+      <pre id="sh-preview"></pre>
+      <button type="button" id="sh-copy">テキストをコピー</button>
+      <div class="sh-secondary">
+        <button type="button" class="sh-quiet" id="sh-link-view">閲覧専用リンクをコピー（選手・審判向け）</button>
+        <button type="button" class="sh-quiet" id="sh-link-edit">運営引き継ぎリンクをコピー（編集可）</button>
+      </div>
+      <div class="sh-secondary">
+        <button type="button" class="sh-quiet" id="sh-record-history">今回の対戦を練習履歴に記録</button>
+        <button type="button" class="sh-quiet" id="sh-csv">CSV で書き出し</button>
+        <button type="button" class="sh-quiet" id="sh-json-save">バックアップ保存</button>
+        <button type="button" class="sh-quiet" id="sh-json-load">バックアップ復元</button>
+      </div>
+      <div class="mm-actions">
+        <button type="button" id="sh-cancel">キャンセル</button>
+      </div>
+    </div>
+  </div>
+  <div id="start-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="st-title">
+      <h2 id="st-title">自分の大会を始める</h2>
+      <label for="st-teams">チーム名（1行に1つ）</label>
+      <textarea id="st-teams" spellcheck="false" placeholder="チームA&#10;チームB&#10;チームC&#10;チームD"></textarea>
+      <label for="st-judges">ジャッジ名（1行に1つ）</label>
+      <textarea id="st-judges" spellcheck="false" placeholder="ジャッジ1&#10;ジャッジ2"></textarea>
+      <p id="st-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="st-cancel">キャンセル</button>
+        <button type="button" class="mm-cancel" id="st-empty">空のまま始める</button>
+        <button type="button" class="mm-primary" id="st-apply" disabled>このメンバーで始める</button>
+      </div>
+    </div>
+  </div>
+  <div id="add-teams" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="at-title">
+      <h2 id="at-title">チームをまとめて追加</h2>
+      <label for="at-names">チーム名（1行に1つ）</label>
+      <textarea id="at-names" spellcheck="false" placeholder="サークルA1&#10;サークルA2&#10;サークルA3"></textarea>
+      <p class="mm-help">まとめて付ける所属</p>
+      <div id="at-aff" class="chip-row"></div>
+      <input id="at-new-aff" type="text" placeholder="新しい所属名..." autocomplete="off">
+      <p id="at-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="at-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="at-apply">追加する（0件）</button>
+      </div>
+    </div>
+  </div>
+  <div id="add-judges" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="aj-title">
+      <h2 id="aj-title">ジャッジをまとめて追加</h2>
+      <label for="aj-names">ジャッジ名（1行に1つ）</label>
+      <textarea id="aj-names" spellcheck="false" placeholder="審判甲&#10;審判乙&#10;審判丙"></textarea>
+      <p class="mm-help">まとめて付ける所属</p>
+      <div id="aj-aff" class="chip-row"></div>
+      <input id="aj-new-aff" type="text" placeholder="新しい所属名..." autocomplete="off">
+      <p class="mm-help">参加可能ラウンド</p>
+      <div id="aj-round" class="chip-row"></div>
+      <p id="aj-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="aj-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="aj-apply">追加する（0件）</button>
+      </div>
+    </div>
+  </div>
+  <div id="rename-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="rn-title">
+      <h2 id="rn-title">名前を変更 / 削除</h2>
+      <label for="rn-name">名前</label>
+      <input id="rn-name" type="text" autocomplete="off">
+      <p id="rn-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-danger" id="rn-delete">削除</button>
+        <button type="button" class="mm-cancel" id="rn-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="rn-save">保存</button>
+      </div>
+    </div>
+  </div>
+  <div id="handoff-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="ho-title">
+      <h2 id="ho-title">引き継ぎデータを読み込みますか？</h2>
+      <p class="mm-help">現在この端末に保存されている大会データを上書きして、リンク先のデータを読み込みます。</p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="ho-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="ho-apply">読み込む</button>
+      </div>
+    </div>
+  </div>
+  <div id="history-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="hi-title">
+      <h2 id="hi-title">テキストから履歴を追加</h2>
+      <label for="hi-label">ラベル（任意）</label>
+      <input id="hi-label" type="text" placeholder="例: 12/20 練習会" autocomplete="off">
+      <label for="hi-text">対戦テキスト</label>
+      <textarea id="hi-text" spellcheck="false" placeholder="Room 1: チームA (Aff) vs チームB (Neg) | Judge: J1&#10;チームC vs チームD"></textarea>
+      <p id="hi-note" class="mm-note">抽出できた対戦: 0試合</p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="hi-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="hi-apply" disabled>履歴に追加（0試合）</button>
+      </div>
+    </div>
+  </div>
+  <div id="aff-modal" hidden>
+    <div class="mm-back"></div>
+    <div class="mm-panel" role="dialog" aria-modal="true" aria-labelledby="na-title">
+      <h2 id="na-title">新しい所属を追加</h2>
+      <label for="na-name">所属名</label>
+      <input id="na-name" type="text" placeholder="例: サークルD" autocomplete="off">
+      <p id="na-note" class="mm-note"></p>
+      <div class="mm-actions">
+        <button type="button" class="mm-cancel" id="na-cancel">キャンセル</button>
+        <button type="button" class="mm-primary" id="na-save">保存</button>
+      </div>
+    </div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+</main>
+<script type="module" src="host.js?v={{HASH}}"></script>
+</body>
+</html>
