@@ -426,7 +426,7 @@ const html = `<!doctype html>
     <div class="brand">Tabula</div>
     <div class="sub">ディベート対戦表</div>
     <div class="tagline">作成から配布まで、ワンストップで。</div>
-    <div class="url">showichiro.github.io/blood-debate-pairing</div>
+    <div class="url">tabula.showichiro.dev</div>
   </div>
 </div>
 <script>

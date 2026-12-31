@@ -1,4 +1,4 @@
-name: CI / Deploy Pages
+name: CI / Deploy
 
 on:
   push:
@@ -9,11 +9,9 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: cloudflare-deploy
   cancel-in-progress: false
 
 env:
@@ -80,24 +78,41 @@ jobs:
         shell: pwsh
         run: ./test.ps1
 
-      - name: Configure GitHub Pages
+      - name: Upload built site artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/configure-pages@v6.0.0
-
-      - name: Upload Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v5.0.1
+        uses: actions/upload-artifact@v7.0.1
         with:
+          name: site-docs
           path: docs
+          retention-days: 1
 
   deploy:
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Download built site artifact
+        uses: actions/download-artifact@v7.0.0
+        with:
+          name: site-docs
+          path: docs
+
+      - name: Deploy to Cloudflare Workers
+        shell: bash
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN is not set; skipping Cloudflare Workers deployment."
+            exit 0
+          fi
+          npx --yes cf@latest deploy

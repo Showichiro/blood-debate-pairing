@@ -272,7 +272,7 @@ const ogpHtml = `<!doctype html>
       </div>
       <div class="headline">大会も練習会も、<br>もっと気軽に。</div>
       <div class="subtitle">運営のノウハウをアルゴリズム化。<br>作成から配布まで、ワンストップで。</div>
-      <div class="url">showichiro.github.io/blood-debate-pairing</div>
+      <div class="url">tabula.showichiro.dev</div>
     </div>
 
     <div class="right">

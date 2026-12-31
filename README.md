@@ -3,8 +3,8 @@
 **「大会も練習会も、もっと気軽に。」**  
 ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.28（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
 
-- **ライブ公開（GitHub Pages）:** https://showichiro.github.io/blood-debate-pairing/
-- **Cloudflare Workers 対応:** `wrangler.jsonc`（Static Assets `./docs`）を同梱（`npx wrangler login` → `npx wrangler deploy` で即デプロイ可能）
+- **ライブ公開（Cloudflare Workers）:** https://tabula.showichiro.dev/
+- **Cloudflare Workers 設定:** `wrangler.jsonc`（Static Assets `./docs` / カスタムドメイン `tabula.showichiro.dev`）を同梱（`npx cf@latest deploy` でデプロイ可能）
 - **要件定義 & フェーズ計画:** [REQUIREMENTS.md](REQUIREMENTS.md)
 
 ## 30秒紹介動画
@@ -63,12 +63,13 @@ stateDiagram-v2
 </details>
 - **`desktop/`（Windows ネイティブ GUI ターゲット）:** `package.blood`, `host_desktop.blood`（`layer TabulaHost.Desktop`）, `main.blood`（`ui.app.run`）
 - **`mcp/`（純 Blood stdio MCP サーバー・`pkg/mcp`）:** `package.blood`, `main.blood`（`generate_pairing` / `export_poster_svg` / `validate_pairing`）
-- **`web/`（7モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `sw.js`, `public/`（favicon / PWA / OGP / `.nojekyll`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
+- **`web/`（7モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `sw.js`, `public/`（favicon / PWA / OGP / `_headers`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
 - **ビルド・CI/CD & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`, `.github/workflows/ci-deploy.yml`
 
-## CI/CD（GitHub Actions → GitHub Pages）
+## CI/CD（GitHub Actions → Cloudflare Workers）
 
-- `main` ブランチへの push / PR で GitHub Actions（`.github/workflows/ci-deploy.yml`）が Blood Wasm ビルド（`build-web.ps1`）と自動テスト（`test.ps1`: Node + Blood ネイティブ単体テスト）を実行し、`main` への push 時は生成された `docs/` を GitHub Pages へ自動デプロイします。
+- `main` ブランチへの push / PR で GitHub Actions（`.github/workflows/ci-deploy.yml`）が Blood Wasm ビルド（`build-web.ps1`）と自動テスト（`test.ps1`: Node + Blood ネイティブ単体テスト）を実行します。
+- `main` への push 時、`CLOUDFLARE_API_TOKEN` シークレットが設定されていれば生成された `docs/` を Cloudflare Workers（`https://tabula.showichiro.dev/`）へ `npx cf@latest deploy` で自動デプロイします（未設定時は案内を出してスキップします）。
 - `docs/` はビルド生成物のため `.gitignore` 対象です。静的ブランドアセットは `web/public/` に配置してください。
 
 ## ビルド・テスト & ローカル確認
@@ -94,6 +95,6 @@ node .\serve-web.mjs
 ## Cloudflare Workers へのデプロイ
 
 ```powershell
-npx wrangler login
-npx wrangler deploy
+npx cf@latest login
+npx cf@latest deploy
 ```
