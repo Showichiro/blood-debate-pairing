@@ -25,7 +25,51 @@ fn draw_sample_banner(pal: Palette, compact: bool, mut v: ui.View<Msg>) {
     }
 }
 
-// === Root View (M3 Window Size Classes + Header + 4-Tab Rail + Scrollable Body) ===
+fn more_menu_item(pal: Palette, mut v: ui.View<Msg>, key: str, label: str, h: f32, move msg: Msg) {
+    let id = v.scope_id().child(key)
+    let st = v.style(ui.Style {
+        font: ui.Font.sized(TEXT_BODY, ui.FACE_MEDIUM)
+        bg: .Some(ui.Color.clear())
+        hover_bg: .Some(pal.bg_hover)
+        pressed_bg: .Some(pal.bg_pressed)
+        color: .Some(pal.text_main)
+        radius: RADIUS_SM
+        pad: ui.Insets.xy(SPACE_3, SPACE_1)
+        focus_for: id
+    })
+    v.button_box(key, label, .Fill, .Fixed { pt: h }, st, move msg)
+}
+
+fn draw_more_menu(pal: Palette, compact: bool, s: Model, mut v: ui.View<Msg>) {
+    let card = v.style(ui.Style {
+        radius: RADIUS_MD
+        corners: .Rounded
+        bg: .Some(pal.bg_surface)
+        border_w: 1.0
+        border: .Some(pal.border_control)
+        pad: ui.Insets.all(SPACE_1)
+    })
+    let ih = ctrl_h(compact)
+    let theme_lbl = if s.is_dark { "ライトテーマに切替" } else { "ダークテーマに切替" }
+    v.col("more-menu", ui.Box { gap: SPACE_1, style: card }) { mut v =>
+        if s.viewer_locked {
+            more_menu_item(pal, mut v, "mm-theme", theme_lbl, ih, .ToggleTheme)
+            more_menu_item(pal, mut v, "mm-help", "使い方・ヘルプ", ih, .ToggleHelp)
+        } else if s.viewer_mode {
+            more_menu_item(pal, mut v, "mm-share", "共有", ih, .OpenShare)
+            more_menu_item(pal, mut v, "mm-theme", theme_lbl, ih, .ToggleTheme)
+            more_menu_item(pal, mut v, "mm-help", "使い方・ヘルプ", ih, .ToggleHelp)
+        } else {
+            more_menu_item(pal, mut v, "mm-viewer", "閲覧モードに切替", ih, .ToggleViewerMode)
+            more_menu_item(pal, mut v, "mm-theme", theme_lbl, ih, .ToggleTheme)
+            more_menu_item(pal, mut v, "mm-help", "使い方・ヘルプ", ih, .ToggleHelp)
+            slate_divider(pal, mut v, "mm-div")
+            more_menu_item(pal, mut v, "mm-rebuild", "対戦枠を再作成", ih, .RebuildSlots)
+        }
+    }
+}
+
+// === Root View (1-row minimal header + scroll-away chrome + pinned bottom toast) ===
 
 pub fn draw(s: Model, mut v: ui.View<Msg>) {
     let vw = v.width()
@@ -35,111 +79,67 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
     let cw = if vw > pad_root * 2.0 + 40.0 { vw - pad_root * 2.0 } else if compact { 358.0 } else { 1168.0 }
     let ctx = make_ctx(s.is_dark, compact, stacked, cw)
     let pal = ctx.pal
-    let d = ctx.is_dark
 
-    let root = v.style(ui.Style { bg: .Some(pal.bg_root), pad: ui.Insets.all(pad_root) })
+    let root = v.style(ui.Style { bg: .Some(pal.bg_root), pad: ui.Insets.xy(pad_root, if compact { SPACE_3 } else { SPACE_4 }) })
     let brand_st = v.style(ui.Style { font: ui.Font.sized(if compact { TEXT_TITLE_2 } else { TEXT_TITLE_1 }, ui.FACE_SEMIBOLD), color: .Some(pal.text_main) })
-    let sub_st = v.style(ui.Style { font: ui.Font.sized(if compact { TEXT_CAPTION } else { TEXT_CALLOUT }, ui.FACE_MEDIUM), color: .Some(pal.text_sec) })
 
-    let hard_cnt = count_hard_violations(s)
-    let soft_cnt = count_soft_warnings(s)
-
-    let (badge_txt, badge_fg, badge_bg, badge_bd) = if hard_cnt > 0 {
-        ("✕ 要確認 ${hard_cnt}件", pal.danger.text, pal.danger.bg, pal.danger.border)
-    } else if soft_cnt > 0 {
-        ("⚠ 注意 ${soft_cnt}件", pal.warn.text, pal.warn.bg, pal.warn.border)
-    } else {
-        ("✓ 制約 OK", pal.ok.text, pal.ok.bg, pal.ok.border)
-    }
-
-    let help_tone: BtnTone = if s.show_help { .Active } else { .Secondary }
     let bh = ctrl_h(compact)
+    let more_tone: BtnTone = if s.more_menu_open { .Active } else { .Secondary }
 
-    v.col("root", ui.Box { h: .Fill, gap: if compact { SPACE_3 } else { SPACE_4 }, style: root }) { mut v =>
-        // Header: Brand + Non-Color Health Badge + Share + Viewer/Edit Toggle + Help `?`
-        if compact {
-            let theme_lbl = if d { "☀ 明" } else { "☾ 暗" }
-            v.col("top", ui.Box { gap: SPACE_2 }) { mut v =>
-                v.row("top-1", ui.Box { align: .Center, gap: SPACE_1 }) { mut v =>
-                    v.text_box("brand", "Tabula", .Fixed { pt: 74.0 }, .Hug, brand_st)
-                    v.space()
-                    if s.viewer_locked {
-                        status_pill(mut v, "locked-badge", "閲覧専用", 76.0, 24.0, pal.text_sec, pal.bg_pill_subtle, pal.border_control)
-                    } else {
-                        fixed_btn_h(pal, mut v, "btn-share", "共有", 52.0, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
-                        if s.viewer_mode {
-                            fixed_btn_h(pal, mut v, "btn-mode", "編集", 52.0, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
-                        } else {
-                            fixed_btn_h(pal, mut v, "btn-mode", "閲覧", 52.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleViewerMode)
-                        }
-                    }
-                    fixed_btn_h(pal, mut v, "btn-theme", theme_lbl, 56.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleTheme)
-                    fixed_btn_h(pal, mut v, "btn-help", "?", 44.0, bh, TEXT_HEADLINE, help_tone, false, .ToggleHelp)
-                }
-                v.row("top-2", ui.Box { align: .Center, gap: SPACE_2 }) { mut v =>
-                    v.text_box("sub", "ディベート対戦表", .Fill, .Hug, sub_st)
-                    if !s.viewer_locked {
-                        status_pill(mut v, "health", badge_txt, 112.0, 24.0, badge_fg, badge_bg, badge_bd)
-                    }
-                }
-            }
-        } else {
-            let theme_lbl = if d { "☀ ライト" } else { "☾ ダーク" }
+    v.col("root", ui.Box { h: .Fill, gap: if compact { SPACE_2 } else { SPACE_3 }, style: root }) { mut v =>
+        // Scroll-away chrome + active tab content so scrolling maximizes schedule space on Mobile & Desktop
+        v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: if compact { SPACE_3 } else { SPACE_4 } }) { mut v =>
+            // Minimal 1-row Header: Brand (left) + single primary action / locked pill + `···` overflow (right)
             v.row("top", ui.Box { align: .Center, gap: SPACE_2 }) { mut v =>
-                v.text_box("brand", "Tabula", .Fixed { pt: 88.0 }, .Hug, brand_st)
-                v.text_box("sub", "ディベート対戦表", .Fixed { pt: 148.0 }, .Hug, sub_st)
+                v.text_box("brand", "Tabula", .Fixed { pt: if compact { 82.0 } else { 96.0 } }, .Hug, brand_st)
                 v.space()
                 if s.viewer_locked {
-                    status_pill(mut v, "locked-badge", "閲覧専用", 84.0, 28.0, pal.text_sec, pal.bg_pill_subtle, pal.border_control)
+                    status_pill(mut v, "locked-badge", "閲覧専用", if compact { 76.0 } else { 84.0 }, if compact { 28.0 } else { 28.0 }, pal.text_sec, pal.bg_pill_subtle, pal.border_control)
+                } else if s.viewer_mode {
+                    fixed_btn_h(pal, mut v, "btn-mode", "編集", if compact { 60.0 } else { 72.0 }, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
                 } else {
-                    status_pill(mut v, "health", badge_txt, 116.0, 28.0, badge_fg, badge_bg, badge_bd)
-                    fixed_btn_h(pal, mut v, "btn-share", "共有", 68.0, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
-                    if s.viewer_mode {
-                        fixed_btn_h(pal, mut v, "btn-mode", "編集に戻る", 116.0, bh, TEXT_CALLOUT, .Primary, false, .ToggleViewerMode)
-                    } else {
-                        fixed_btn_h(pal, mut v, "btn-mode", "閲覧モード", 108.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleViewerMode)
+                    fixed_btn_h(pal, mut v, "btn-share", "共有", if compact { 60.0 } else { 72.0 }, bh, TEXT_CALLOUT, .Secondary, false, .OpenShare)
+                }
+                fixed_btn_h(pal, mut v, "btn-more", "···", if compact { 44.0 } else { 36.0 }, bh, TEXT_HEADLINE, more_tone, false, .ToggleMoreMenu)
+            }
+
+            if s.more_menu_open {
+                draw_more_menu(pal, compact, s, mut v)
+            }
+
+            // Segmented Tab Rail (8px radius, 4px pad, 4px tab gap; >=44px mobile / 36px desktop hit height)
+            let rail_st = v.style(ui.Style {
+                bg: .Some(pal.bg_rail)
+                radius: RADIUS_MD
+                corners: .Rounded
+                border_w: 1.0
+                border: .Some(pal.border)
+                pad: ui.Insets.all(SPACE_1)
+            })
+            let tab_gap: f32 = SPACE_1
+            let tab_h: f32 = bh
+            let tab_pt: f32 = if compact { TEXT_CALLOUT } else { TEXT_BODY }
+            if s.viewer_mode {
+                let w2 = (cw - SPACE_2 - 2.0 - tab_gap) * 0.5
+                v.row("tabs-view", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
+                    for ti in 0..2u8 {
+                        let id = ti + 2
+                        tab_btn(pal, mut v, "vtab${id}", TAB_LABELS[id.to_u64()], w2, tab_h, tab_pt, s.tab == id, .SetTab(id))
                     }
                 }
-                fixed_btn_h(pal, mut v, "btn-theme", theme_lbl, 92.0, bh, TEXT_CALLOUT, .Secondary, false, .ToggleTheme)
-                fixed_btn_h(pal, mut v, "btn-help", "?", 36.0, bh, TEXT_HEADLINE, help_tone, false, .ToggleHelp)
-            }
-        }
-
-        // Segmented Tab Rail (8px radius, 4px pad, 4px tab gap; >=44px mobile / 36px desktop hit height)
-        let rail_st = v.style(ui.Style {
-            bg: .Some(pal.bg_rail)
-            radius: RADIUS_MD
-            corners: .Rounded
-            border_w: 1.0
-            border: .Some(pal.border)
-            pad: ui.Insets.all(SPACE_1)
-        })
-        let tab_gap: f32 = SPACE_1
-        let tab_h: f32 = bh
-        let tab_pt: f32 = if compact { TEXT_CALLOUT } else { TEXT_BODY }
-        if s.viewer_mode {
-            let w2 = (cw - SPACE_2 - 2.0 - tab_gap) * 0.5
-            v.row("tabs-view", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
-                for ti in 0..2u8 {
-                    let id = ti + 2
-                    tab_btn(pal, mut v, "vtab${id}", TAB_LABELS[id.to_u64()], w2, tab_h, tab_pt, s.tab == id, .SetTab(id))
+            } else {
+                let w4 = (cw - SPACE_2 - 2.0 - tab_gap * 3.0) * 0.25
+                v.row("tabs-edit", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
+                    for ti in 0..4u8 {
+                        tab_btn(pal, mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], w4, tab_h, tab_pt, s.tab == ti, .SetTab(ti))
+                    }
                 }
             }
-        } else {
-            let w4 = (cw - SPACE_2 - 2.0 - tab_gap * 3.0) * 0.25
-            v.row("tabs-edit", ui.Box { gap: tab_gap, style: rail_st }) { mut v =>
-                for ti in 0..4u8 {
-                    tab_btn(pal, mut v, "tab${ti}", TAB_LABELS[ti.to_u64()], w4, tab_h, tab_pt, s.tab == ti, .SetTab(ti))
-                }
+
+            if s.is_sample && !s.viewer_mode {
+                draw_sample_banner(pal, compact, mut v)
             }
-        }
 
-        if s.is_sample && !s.viewer_mode {
-            draw_sample_banner(pal, compact, mut v)
-        }
-
-        // Scrollable Body (strict proximity: inner <= card pad <= inter-card <= section gap 24/32px)
-        v.scroll("body-scroll", ui.Box { w: .Fill, h: .Fill, gap: if compact { SPACE_6 } else { SPACE_8 } }) { mut v =>
             if s.show_help {
                 draw_help_panel(pal, compact, mut v)
             }
@@ -243,14 +243,12 @@ pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.
         .SetTab(t) => {
             let next = if t > 3 { 2u8 } else { t }
             s.tab = if s.viewer_mode && next != 2 && next != 3 { 2 } else { next }
-            s.picker_open = false
-            s.master_menu = 0
+            close_inline_menus(mut s)
         }
         .ToggleViewerMode => {
+            close_inline_menus(mut s)
             if !s.viewer_locked {
                 s.viewer_mode = !s.viewer_mode
-                s.picker_open = false
-                s.master_menu = 0
                 if s.viewer_mode { s.tab = 2 }
             }
         }
@@ -259,7 +257,15 @@ pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.
             s.is_dark = !s.is_dark
             TabulaHost.set_theme(s.is_dark)
         }
-        .ToggleHelp => s.show_help = !s.show_help
+        .ToggleHelp => {
+            close_inline_menus(mut s)
+            s.show_help = !s.show_help
+        }
+        .ToggleMoreMenu => {
+            s.more_menu_open = !s.more_menu_open
+            s.picker_open = false
+            s.master_menu = 0
+        }
         .OpenShare => {
             close_inline_menus(mut s)
             TabulaHost.open_modal(1)
@@ -532,6 +538,7 @@ pub fn on_with_host(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.
             if n >= 1 && n <= 6 { s.max_rooms = n }
         }
         .RebuildSlots => {
+            close_inline_menus(mut s)
             rebuild_slots(mut s)
             if !s.is_sample && s.match_count > 0 { s.has_generated = true }
         }

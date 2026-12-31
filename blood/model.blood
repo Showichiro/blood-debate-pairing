@@ -55,6 +55,7 @@ pub enum Msg {
     PickJudgeAff(u64, u8),
     PickJudgeWindow(u64, u8),
     CloseMasterMenu,
+    ToggleMoreMenu,
     DismissToast,
     UndoToast,
 }
@@ -71,6 +72,7 @@ pub struct Model {
     is_dark: bool = false
     show_help: bool = false
     show_advanced: bool = false
+    more_menu_open: bool = false
     // Host poll. 0 none, 1 share, 2 add teams, 3 add judges, 4 start fresh modal,
     // 100+i team edit, 200+i judge edit, 300+i new team aff, 400+i new judge aff.
     pending_ui_action: u32 = 0
@@ -236,6 +238,7 @@ fn roster_has_duplicate(s: Model) -> bool {
 fn close_inline_menus(mut s: Model) {
     s.picker_open = false
     s.master_menu = 0
+    s.more_menu_open = false
 }
 
 fn leave_sample(mut s: Model) {

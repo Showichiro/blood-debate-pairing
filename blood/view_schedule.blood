@@ -203,6 +203,16 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
     let summary_txt = if lock_cnt > 0 { "固定 ${lock_cnt}枠" } else { "" }
     let summary_st = lock_r
 
+    let hard_cnt = count_hard_violations(s)
+    let soft_cnt = count_soft_warnings(s)
+    let (badge_txt, badge_fg, badge_bg, badge_bd) = if hard_cnt > 0 {
+        ("✕ 要確認 ${hard_cnt}件", pal.danger.text, pal.danger.bg, pal.danger.border)
+    } else if soft_cnt > 0 {
+        ("⚠ 注意 ${soft_cnt}件", pal.warn.text, pal.warn.bg, pal.warn.border)
+    } else {
+        ("✓ 制約 OK", pal.ok.text, pal.ok.bg, pal.ok.border)
+    }
+
     if stacked {
         let row_inner_raw = cw - row_px * 2.0 - 2.0
         let row_inner = if row_inner_raw < 260.0 { 260.0 } else { row_inner_raw }
@@ -210,11 +220,12 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
         let bh = ctrl_h(compact)
 
         v.row("sched-bar", ui.Box { gap: SPACE_2, align: .Center }) { mut v =>
-            fixed_btn(pal, mut v, "btn-gen", "自動生成", if compact { 104.0 } else { 136.0 }, compact, .Primary, false, .AutoGenerate)
-            fixed_btn(pal, mut v, "btn-rebuild", "枠を再作成", if compact { 104.0 } else { 136.0 }, compact, .Secondary, false, .RebuildSlots)
+            fixed_btn(pal, mut v, "btn-gen", "自動生成", if compact { 108.0 } else { 136.0 }, compact, .Primary, false, .AutoGenerate)
+            v.space()
             if lock_cnt > 0 {
-                v.text_box("sched-sum", summary_txt, .Fill, .Hug, summary_st)
+                v.text_box("sched-sum", summary_txt, .Fixed { pt: 64.0 }, .Hug, summary_st)
             }
+            status_pill(mut v, "health", badge_txt, 114.0, 28.0, badge_fg, badge_bg, badge_bd)
         }
 
         v.col("sched-rounds", ui.Box { gap: if compact { SPACE_4 } else { SPACE_6 } }) { mut v =>
@@ -364,11 +375,11 @@ fn draw_schedule(ctx: UiCtx, s: Model, mut v: ui.View<Msg>) {
 
     v.row("sched-bar", ui.Box { gap: SPACE_3, align: .Center }) { mut v =>
         fixed_btn(pal, mut v, "btn-gen", "自動生成（最適化）", 196.0, false, .Primary, false, .AutoGenerate)
-        fixed_btn(pal, mut v, "btn-rebuild", "対戦枠を再作成", 156.0, false, .Secondary, false, .RebuildSlots)
         v.space()
         if lock_cnt > 0 {
-            v.text_box("sched-sum", summary_txt, .Fixed { pt: 140.0 }, .Hug, summary_st)
+            v.text_box("sched-sum", summary_txt, .Fixed { pt: 100.0 }, .Hug, summary_st)
         }
+        status_pill(mut v, "health", badge_txt, 118.0, 28.0, badge_fg, badge_bg, badge_bd)
     }
 
     v.col("sched-rounds", ui.Box { gap: SPACE_6 }) { mut v =>
