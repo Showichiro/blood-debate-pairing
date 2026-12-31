@@ -420,23 +420,30 @@ canvas, #access, #access-overlay, :is(#access, #access-overlay) button { positio
     height: auto !important;
     background: #ffffff !important;
   }
-  #print-sheet .print-page {
+  #print-sheet .print-header {
     break-inside: avoid;
     page-break-inside: avoid;
-    margin-bottom: 8mm;
+    break-after: avoid;
+    page-break-after: avoid;
+    margin-bottom: 4mm;
   }
-  #print-sheet .print-page:last-child {
+  #print-sheet .print-round {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 5mm;
+  }
+  #print-sheet .print-round:last-child {
     margin-bottom: 0;
   }
-  #print-sheet .print-page.page-break {
-    break-after: page;
-    page-break-after: always;
+  #print-sheet .print-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-top: 2mm;
   }
   #print-sheet svg {
     display: block;
     width: 100%;
     height: auto;
-    max-height: 272mm;
   }
 }
 

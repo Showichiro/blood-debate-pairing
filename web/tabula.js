@@ -778,31 +778,55 @@ export function tabulaInstall(ui, send, cleanups) {
   const populatePrintSheet = (roundNum) => {
     if (!printSheet) return false
     printSheet.replaceChildren()
-    const appendPage = (svgText, pageBreak) => {
-      if (!svgText) return false
+    const makeSvgWrap = (className, vbY, vbH, defsHtml, bodyHtml) => {
       const wrap = document.createElement('div')
-      wrap.className = pageBreak ? 'print-page page-break' : 'print-page'
-      // Strip optional XML declaration so inline SVG parses cleanly in HTML5
-      wrap.innerHTML = svgText.replace(/^\s*<\?xml[^>]*\?>\s*/, '')
+      wrap.className = className
+      wrap.innerHTML =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="${vbH}" viewBox="0 ${vbY} 1200 ${vbH}" preserveAspectRatio="xMidYMin meet">` +
+        defsHtml +
+        bodyHtml +
+        `</svg>`
+      printSheet.appendChild(wrap)
+    }
+    const rawSvg = readSvgForRound(roundNum >= 1 ? roundNum : 0)
+    if (!rawSvg) return false
+    const cleanSvg = rawSvg.replace(/^\s*<\?xml[^>]*\?>\s*/, '')
+    // Single-round print: emit the complete single-round poster directly
+    if (roundNum >= 1) {
+      const wrap = document.createElement('div')
+      wrap.className = 'print-round'
+      wrap.innerHTML = cleanSvg
       printSheet.appendChild(wrap)
       return true
     }
-    if (roundNum >= 1) {
-      return appendPage(readSvgForRound(roundNum), false)
+    // Multi-round print (全R): split into shared header + per-round cards (no repeated headers, no forced page breaks)
+    const doc = new DOMParser().parseFromString(cleanSvg, 'image/svg+xml')
+    const rootSvg = doc.querySelector('svg')
+    const defsEl = rootSvg ? rootSvg.querySelector('defs') : null
+    const defsHtml = defsEl ? defsEl.outerHTML : ''
+    const headerEl = rootSvg ? rootSvg.querySelector('[data-print-part="header"]') : null
+    const roundEls = rootSvg ? [...rootSvg.querySelectorAll('[data-print-part="round"]')] : []
+    const footerEl = rootSvg ? rootSvg.querySelector('[data-print-part="footer"]') : null
+    if (!headerEl || roundEls.length === 0) {
+      const wrap = document.createElement('div')
+      wrap.className = 'print-round'
+      wrap.innerHTML = cleanSvg
+      printSheet.appendChild(wrap)
+      return true
     }
-    const rounds = roundCountFromState()
-    if (rounds <= 1) {
-      return appendPage(readSvgForRound(0), false)
+    const hdrH = Number(headerEl.getAttribute('data-h')) || 136
+    makeSvgWrap('print-header', 0, hdrH, defsHtml, headerEl.outerHTML)
+    for (const rEl of roundEls) {
+      const ry = Number(rEl.getAttribute('data-y')) || 0
+      const rh = Number(rEl.getAttribute('data-h')) || 200
+      makeSvgWrap('print-round', ry - 2, rh + 4, defsHtml, rEl.outerHTML)
     }
-    const st = readState()
-    const perRound = Math.max(1, Number(st && st.rooms_per_round) || 4)
-    const needsBreak = perRound >= 4
-    let ok = false
-    for (let r = 1; r <= rounds; r++) {
-      const added = appendPage(readSvgForRound(r), needsBreak && r < rounds)
-      if (added) ok = true
+    if (footerEl) {
+      const fy = Number(footerEl.getAttribute('data-y')) || 0
+      const fh = Number(footerEl.getAttribute('data-h')) || 46
+      makeSvgWrap('print-footer', fy, fh, defsHtml, footerEl.outerHTML)
     }
-    return ok
+    return true
   }
   const onBeforePrint = () => {
     if (printSheet && !printSheet.children.length) {
