@@ -1,7 +1,7 @@
 # Tabula — ディベート対戦表
 
 **「大会も練習会も、もっと気軽に。」**  
-ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.23（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
+ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.28（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
 
 - **ライブ公開（GitHub Pages）:** https://showichiro.github.io/blood-debate-pairing/
 - **Cloudflare Workers 対応:** `wrangler.jsonc`（Static Assets `./docs`）を同梱（`npx wrangler login` → `npx wrangler deploy` で即デプロイ可能）

@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BLOOD_VERSION: "0.0.23"
-  BLOOD_REPO_SHA: "410cc3c1af0932a24b1c459c78ec245103f4893b"
+  BLOOD_VERSION: "0.0.28"
+  BLOOD_REPO_SHA: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
 
 jobs:
   build-and-test:
