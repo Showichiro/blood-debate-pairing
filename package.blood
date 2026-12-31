@@ -17,6 +17,8 @@ Package {
         "import_state_json",
         "export_schedule_text",
         "export_schedule_csv",
+        "export_schedule_svg",
+        "export_schedule_svg_round",
         "set_viewer_mode",
         "export_master_tsv",
         "import_master_data",

@@ -1,0 +1,195 @@
+/// Tabula — Pure-Blood printable venue posting poster exporter (SVG 1.1, Warm Paper Light).
+/// Zero external deps, zero unsafe, zero Wasm imports. Strictly XML-escapes all user text.
+namespace preview
+
+fn xml_escape(raw: str) -> str {
+    let s1 = std.text.replace(raw, "&", "&amp;")
+    let s2 = std.text.replace(s1, "<", "&lt;")
+    let s3 = std.text.replace(s2, ">", "&gt;")
+    let s4 = std.text.replace(s3, "\"", "&quot;")
+    std.text.replace(s4, "'", "&apos;")
+}
+
+fn push_svg_header(mut out: str, total_w: u64, total_h: u64, scope_label: str, summary: str) {
+    std.text.push(mut out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+    std.text.push(mut out, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${total_w}\" height=\"${total_h}\" viewBox=\"0 0 ${total_w} ${total_h}\">\n")
+    std.text.push(mut out, "<defs>\n")
+    std.text.push(mut out, "  <style>\n")
+    std.text.push(mut out, "    .t-sans { font-family: \"Inter\", \"IBM Plex Sans JP\", \"Hiragino Sans\", \"Yu Gothic UI\", \"Segoe UI\", sans-serif; }\n")
+    std.text.push(mut out, "    .t-num { font-variant-numeric: tabular-nums; }\n")
+    std.text.push(mut out, "  </style>\n")
+    std.text.push(mut out, "</defs>\n")
+    // Warm Paper Light canvas background
+    std.text.push(mut out, "<rect x=\"0\" y=\"0\" width=\"${total_w}\" height=\"${total_h}\" fill=\"#F7F7F5\"/>\n")
+    // Option A Pairing Matrix "T" brand mark (scaled cleanly at 48, 44 -> 56x56)
+    std.text.push(mut out, "<g transform=\"translate(48,44) scale(0.875)\">\n")
+    std.text.push(mut out, "  <rect x=\"1\" y=\"1\" width=\"62\" height=\"62\" rx=\"14\" fill=\"#09090B\" stroke=\"#27272A\" stroke-width=\"2\"/>\n")
+    std.text.push(mut out, "  <rect x=\"13\" y=\"14\" width=\"38\" height=\"8\" rx=\"2.5\" fill=\"#F4F4F5\"/>\n")
+    std.text.push(mut out, "  <rect x=\"28\" y=\"21\" width=\"8\" height=\"29\" rx=\"2.5\" fill=\"#F4F4F5\"/>\n")
+    std.text.push(mut out, "  <rect x=\"13\" y=\"27\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#52525B\"/>\n")
+    std.text.push(mut out, "  <rect x=\"41\" y=\"27\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#52525B\"/>\n")
+    std.text.push(mut out, "  <rect x=\"13\" y=\"40\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#3F3F46\"/>\n")
+    std.text.push(mut out, "  <rect x=\"41\" y=\"40\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#3F3F46\"/>\n")
+    std.text.push(mut out, "</g>\n")
+    // Title & metadata
+    std.text.push(mut out, "<text x=\"122\" y=\"72\" class=\"t-sans\" font-size=\"30\" font-weight=\"700\" fill=\"#111113\">Tabula — ディベート対戦表</text>\n")
+    let esc_sum = xml_escape(summary)
+    std.text.push(mut out, "<text x=\"122\" y=\"98\" class=\"t-sans t-num\" font-size=\"15\" font-weight=\"500\" fill=\"#52525B\">${esc_sum}</text>\n")
+    // Scope pill on top right
+    let esc_scope = xml_escape(scope_label)
+    std.text.push(mut out, "<rect x=\"980\" y=\"52\" width=\"172\" height=\"40\" rx=\"8\" fill=\"#111113\"/>\n")
+    std.text.push(mut out, "<text x=\"1066\" y=\"78\" text-anchor=\"middle\" class=\"t-sans t-num\" font-size=\"16\" font-weight=\"600\" fill=\"#FFFFFF\">${esc_scope}</text>\n")
+    std.text.push(mut out, "<line x1=\"48\" y1=\"124\" x2=\"1152\" y2=\"124\" stroke=\"#DCDCD6\" stroke-width=\"1.5\"/>\n")
+}
+
+fn push_svg_match_row(
+    mut out: str,
+    y: u64,
+    row_h: u64,
+    room: u8,
+    aff_name: str,
+    neg_name: str,
+    judge_line: str,
+    has_multi_judge: bool,
+    is_last: bool,
+) {
+    let mid_y = y + (if has_multi_judge { 32u64 } else { row_h / 2u64 })
+    let pill_y = mid_y - 20u64
+    let pill_h: u64 = 40u64
+    let text_y = mid_y + 6u64
+    let badge_y = mid_y - 12u64
+
+    // Room label
+    std.text.push(mut out, "<text x=\"72\" y=\"${text_y}\" class=\"t-sans t-num\" font-size=\"16\" font-weight=\"600\" fill=\"#52525B\">Room ${room}</text>\n")
+
+    // Aff pill + badge
+    let esc_aff = xml_escape(aff_name)
+    std.text.push(mut out, "<rect x=\"164\" y=\"${pill_y}\" width=\"316\" height=\"${pill_h}\" rx=\"8\" fill=\"#EFF6FF\" stroke=\"#BFDBFE\" stroke-width=\"1\"/>\n")
+    std.text.push(mut out, "<rect x=\"176\" y=\"${badge_y}\" width=\"44\" height=\"24\" rx=\"4\" fill=\"#1D4ED8\"/>\n")
+    std.text.push(mut out, "<text x=\"198\" y=\"${badge_y + 17}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"12\" font-weight=\"700\" fill=\"#FFFFFF\">Aff</text>\n")
+    std.text.push(mut out, "<text x=\"232\" y=\"${text_y}\" class=\"t-sans\" font-size=\"16\" font-weight=\"600\" fill=\"#1E3A8A\">${esc_aff}</text>\n")
+
+    // vs separator
+    std.text.push(mut out, "<text x=\"506\" y=\"${text_y}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"14\" font-weight=\"500\" fill=\"#63636E\">vs</text>\n")
+
+    // Neg pill + badge
+    let esc_neg = xml_escape(neg_name)
+    std.text.push(mut out, "<rect x=\"532\" y=\"${pill_y}\" width=\"316\" height=\"${pill_h}\" rx=\"8\" fill=\"#FFF7ED\" stroke=\"#FED7AA\" stroke-width=\"1\"/>\n")
+    std.text.push(mut out, "<rect x=\"544\" y=\"${badge_y}\" width=\"44\" height=\"24\" rx=\"4\" fill=\"#C2410C\"/>\n")
+    std.text.push(mut out, "<text x=\"566\" y=\"${badge_y + 17}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"12\" font-weight=\"700\" fill=\"#FFFFFF\">Neg</text>\n")
+    std.text.push(mut out, "<text x=\"600\" y=\"${text_y}\" class=\"t-sans\" font-size=\"16\" font-weight=\"600\" fill=\"#7C2D12\">${esc_neg}</text>\n")
+
+    // Judge(s)
+    let esc_j = xml_escape(judge_line)
+    if has_multi_judge {
+        std.text.push(mut out, "<text x=\"872\" y=\"${mid_y + 5}\" class=\"t-sans\" font-size=\"13\" font-weight=\"500\" fill=\"#52525B\">Judge:</text>\n")
+        std.text.push(mut out, "<text x=\"872\" y=\"${mid_y + 28}\" class=\"t-sans\" font-size=\"14\" font-weight=\"500\" fill=\"#111113\">${esc_j}</text>\n")
+    } else {
+        std.text.push(mut out, "<text x=\"872\" y=\"${text_y}\" class=\"t-sans\" font-size=\"15\" font-weight=\"500\" fill=\"#52525B\">Judge: ${esc_j}</text>\n")
+    }
+
+    if !is_last {
+        let sep_y = y + row_h
+        std.text.push(mut out, "<line x1=\"48\" y1=\"${sep_y}\" x2=\"1152\" y2=\"${sep_y}\" stroke=\"#ECECE7\" stroke-width=\"1\"/>\n")
+    }
+}
+
+pub fn format_schedule_svg(s: Model, round_filter: u8) -> str {
+    let total_w: u64 = 1200u64
+    let rooms = rooms_of(s)
+    let mc = active_match_count(s)
+    let rounds = round_count(s)
+    let multi_j = normalize_judges_per_match(s.judges_per_match) > 1u8
+    let row_h: u64 = if multi_j { 84u64 } else { 66u64 }
+    let card_hdr_h: u64 = 52u64
+    let card_gap: u64 = 28u64
+
+    // First pass: measure total height and match count in selected scope
+    let content_h: u64 = 0u64
+    let shown_matches: u64 = 0u64
+    let shown_rounds: u64 = 0u64
+    if rounds >= 1u8 {
+        for r in 1..=rounds {
+            if round_filter != 0u8 && r != round_filter { continue }
+            let r_base = (r.to_u64() - 1u64) * rooms
+            if r_base >= mc { continue }
+            let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+            let r_len = r_end - r_base
+            if shown_rounds > 0u64 { content_h += card_gap }
+            content_h += card_hdr_h + r_len * row_h
+            shown_matches += r_len
+            shown_rounds += 1u64
+        }
+    }
+    if shown_rounds == 0u64 {
+        content_h = 120u64
+    }
+
+    let top_y: u64 = 152u64
+    let footer_h: u64 = 72u64
+    let total_h = top_y + content_h + footer_h
+
+    let scope_label = if round_filter == 0u8 { "全ラウンド" } else { "Round ${round_filter}" }
+    let esc_scope = xml_escape(scope_label)
+    let tc = count_active_teams(s)
+    let jc = count_active_judges(s)
+    let summary = "${tc}チーム · ${jc}ジャッジ · ${shown_matches}試合"
+
+    let out = std.text.with_capacity(4096)
+    push_svg_header(mut out, total_w, total_h, scope_label, summary)
+
+    if shown_rounds == 0u64 {
+        std.text.push(mut out, "<rect x=\"48\" y=\"${top_y}\" width=\"1104\" height=\"120\" rx=\"12\" fill=\"#FFFFFF\" stroke=\"#DCDCD6\" stroke-width=\"1.2\"/>\n")
+        std.text.push(mut out, "<text x=\"600\" y=\"${top_y + 66}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"18\" font-weight=\"500\" fill=\"#52525B\">表示する対戦がありません</text>\n")
+    } else {
+        let cur_y = top_y
+        for r in 1..=rounds {
+            if round_filter != 0u8 && r != round_filter { continue }
+            let r_base = (r.to_u64() - 1u64) * rooms
+            if r_base >= mc { continue }
+            let r_end = if r_base + rooms > mc { mc } else { r_base + rooms }
+            let r_len = r_end - r_base
+            let card_h = card_hdr_h + r_len * row_h
+
+            // Round card container
+            std.text.push(mut out, "<rect x=\"48\" y=\"${cur_y}\" width=\"1104\" height=\"${card_h}\" rx=\"12\" fill=\"#FFFFFF\" stroke=\"#DCDCD6\" stroke-width=\"1.2\"/>\n")
+            // Card header bar (rounded top via inner clip-free overlay rect + bottom line)
+            std.text.push(mut out, "<path d=\"M60,${cur_y} H1140 A12,12 0 0 1 1152,${cur_y + 12} V${cur_y + card_hdr_h} H48 V${cur_y + 12} A12,12 0 0 1 60,${cur_y} Z\" fill=\"#FAFAF8\"/>\n")
+            std.text.push(mut out, "<line x1=\"48\" y1=\"${cur_y + card_hdr_h}\" x2=\"1152\" y2=\"${cur_y + card_hdr_h}\" stroke=\"#DCDCD6\" stroke-width=\"1\"/>\n")
+            std.text.push(mut out, "<text x=\"72\" y=\"${cur_y + 33}\" class=\"t-sans t-num\" font-size=\"20\" font-weight=\"700\" fill=\"#111113\">Round ${r}</text>\n")
+            std.text.push(mut out, "<text x=\"176\" y=\"${cur_y + 32}\" class=\"t-sans t-num\" font-size=\"14\" font-weight=\"500\" fill=\"#63636E\">${r_len}試合</text>\n")
+
+            let row_y = cur_y + card_hdr_h
+            for m in r_base..r_end {
+                let is_last = (m + 1u64) == r_end
+                push_svg_match_row(
+                    mut out,
+                    row_y,
+                    row_h,
+                    match_room(s, m),
+                    team_name_at(s, s.aff[m]),
+                    team_name_at(s, s.neg[m]),
+                    export_judge_line(s, m),
+                    multi_j,
+                    is_last,
+                )
+                row_y += row_h
+            }
+            cur_y += card_h + card_gap
+        }
+    }
+
+    let foot_y = total_h - 28u64
+    std.text.push(mut out, "<text x=\"48\" y=\"${foot_y}\" class=\"t-sans\" font-size=\"13\" font-weight=\"500\" fill=\"#63636E\">Generated by Tabula · ディベート対戦表</text>\n")
+    std.text.push(mut out, "<text x=\"1152\" y=\"${foot_y}\" text-anchor=\"end\" class=\"t-sans t-num\" font-size=\"13\" font-weight=\"500\" fill=\"#63636E\">${esc_scope}</text>\n")
+    std.text.push(mut out, "</svg>\n")
+    out
+}
+
+pub fn export_model_schedule_svg(s: Model, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_svg(s, 0u8), mut out)
+}
+
+pub fn export_model_schedule_svg_round(s: Model, round_filter: u8, mut out: [u8]) -> u32 {
+    write_utf8(format_schedule_svg(s, round_filter), mut out)
+}

@@ -186,6 +186,22 @@ pub fn export_schedule_csv(handle: u64, mut out: [u8]) -> u32 {
     export_model_schedule_csv(s.model, mut out[0u64..len])
 }
 
+@export("export_schedule_svg")
+pub fn export_schedule_svg(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = out.len()
+    export_model_schedule_svg(s.model, mut out[0u64..len])
+}
+
+@export("export_schedule_svg_round")
+pub fn export_schedule_svg_round(handle: u64, round_filter: u8, mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let len = out.len()
+    export_model_schedule_svg_round(s.model, round_filter, mut out[0u64..len])
+}
+
 @export("set_viewer_mode")
 pub fn set_viewer_mode(handle: u64, enabled: bool) -> bool {
     let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }

@@ -218,3 +218,22 @@ test "apply_show_toast, Msg.UndoToast, and Msg.DismissToast manage transient ban
     assert s.toast_text == ""
     assert s.toast_undo_json == ""
 }
+
+test "format_schedule_svg emits valid Warm Paper Light poster SVG with XML escaping" {
+    let s = Model {}
+    s.team_names[0] = "Team A & B <1>"
+    s.judge_names[0] = "Judge \"X\""
+    let full = format_schedule_svg(s, 0u8)
+    assert std.text.contains(full, "<svg xmlns=\"http://www.w3.org/2000/svg\"")
+    assert std.text.contains(full, "</svg>")
+    assert std.text.contains(full, "Tabula — ディベート対戦表")
+    assert std.text.contains(full, "全ラウンド")
+    assert std.text.contains(full, "Aff")
+    assert std.text.contains(full, "Neg")
+    assert std.text.contains(full, "Team A &amp; B &lt;1&gt;")
+    assert !std.text.contains(full, "Team A & B <1>")
+
+    let r1 = format_schedule_svg(s, 1u8)
+    assert std.text.contains(r1, "Round 1")
+    assert !std.text.contains(r1, "Round 2")
+}

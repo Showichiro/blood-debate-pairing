@@ -155,3 +155,20 @@ test('docs/sw.js is stamped with cache version and precaches only existing files
     assert.equal(fs.existsSync(path.join(docsDir, clean)), true, `precached file missing from docs/: ${clean}`)
   }
 })
+
+test('export_schedule_svg and export_schedule_svg_round emit valid UTF-8 SVG poster', () => {
+  const { e, readStr } = createApp()
+  const svgAll = readStr(e.export_schedule_svg)
+  assert.match(svgAll, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
+  assert.match(svgAll, /<\/svg>\n?$/)
+  assert.match(svgAll, /Tabula — ディベート対戦表/)
+  assert.match(svgAll, /全ラウンド/)
+  assert.match(svgAll, /Round 1/)
+  assert.match(svgAll, /Round 2/)
+  assert.match(svgAll, /#1D4ED8/)
+  assert.match(svgAll, /#C2410C/)
+
+  const svgR1 = readStr(e.export_schedule_svg_round, 1)
+  assert.match(svgR1, /Round 1/)
+  assert.doesNotMatch(svgR1, /Round 2/)
+})

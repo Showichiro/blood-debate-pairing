@@ -306,6 +306,28 @@ $winJs = Patch-Text $winJs `
         return ''
       })
     },
+    tabulaReadSvgRound(round) {
+      const fn = round === 0 ? e.export_schedule_svg : e.export_schedule_svg_round
+      if (typeof fn !== 'function') return ''
+      const filter = Number.isInteger(round) && round >= 0 && round <= 255 ? round : 0
+      return guard(() => {
+        let need = 8192
+        for (let attempt = 0; attempt < 8; attempt++) {
+          ensurePlane(planes.input, need)
+          const cap = planes.input.cap
+          const n = (round === 0
+            ? fn(handle, planes.input.ptr, cap)
+            : fn(handle, filter, planes.input.ptr, cap)) >>> 0
+          if (n > 0 && n <= cap) {
+            return decoder.decode(new Uint8Array(e.memory.buffer, planes.input.ptr, n))
+          }
+          const grown = cap * 2
+          if (!Number.isSafeInteger(grown) || grown > 0x7fffffff) break
+          need = grown
+        }
+        return ''
+      })
+    },
     edit(now, id, command, anchor, caret, data = '', basis = undefined) {
 "@ `
     'window.js tabula io exports'
