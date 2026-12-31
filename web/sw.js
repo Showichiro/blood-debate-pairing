@@ -49,6 +49,25 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
+
+  // Runtime cache Google Fonts CSS & woff2 files so Inter + IBM Plex Sans JP work offline too
+  if (url.origin === 'https://fonts.googleapis.com' || url.origin === 'https://fonts.gstatic.com') {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((hit) => {
+          const network = fetch(req).then((res) => {
+            if (res && (res.status === 200 || res.type === 'opaque')) {
+              cache.put(req, res.clone())
+            }
+            return res
+          }).catch(() => hit)
+          return hit || network
+        }),
+      ),
+    )
+    return
+  }
+
   if (url.origin !== self.location.origin) return
 
   // Network-first for HTML navigations so updates ship fast, falling back to cached index.html offline

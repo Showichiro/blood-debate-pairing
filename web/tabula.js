@@ -170,6 +170,13 @@ const stateDirtyKey = (jsonStr) => {
 }
 
 export function tabulaInstall(ui, send, cleanups) {
+  // Repaint Blood Canvas once Inter / IBM Plex Sans JP finish loading (zero FOIT, no autosave trigger)
+  if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      try { if (ui && !ui.dead) send() } catch {}
+    }).catch(() => {})
+  }
+
   if (
     typeof navigator !== 'undefined' &&
     'serviceWorker' in navigator &&
