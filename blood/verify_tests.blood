@@ -1,0 +1,446 @@
+/// Tabula — Property-Based Testing (PBT) & Finite-State Formal Model Checking via `pkg/verify`.
+/// Test-only module (`*_tests.blood`): excluded from `docs/surface.wasm` and `dist/tabula.exe`.
+namespace preview
+
+// === A. Property-Based Tests (`verify.property` over `std.Tape` with ShortLex shrinking) ===
+
+test "PBT: normalize_judges_per_match is total, odd-only (1/3/5), and idempotent" {
+    verify.property(verify.TrialOptions {
+        name: "normalize_judges_per_match",
+        seed: 0x7AB0_1A00_0000_0001u64,
+        trials: 256u64,
+        shrink_replays: 256u64,
+    }) { mut t: std.Tape =>
+        let raw = t.uint_span(0u64, 255u64).to_u8()
+        let n = normalize_judges_per_match(raw)
+        let ok_bounds = n == 1u8 || n == 3u8 || n == 5u8
+        let ok_idem = normalize_judges_per_match(n) == n
+        ok_bounds && ok_idem
+    }
+}
+
+priv fn make_seeded_model(
+    tc: u8,
+    jc: u8,
+    per_team: u8,
+    jpm: u8,
+    seed: u64,
+) -> Model {
+    let s = Model {}
+    s.is_sample = false
+    s.has_generated = true
+    s.team_count = tc
+    s.judge_count = jc
+    s.matches_per_team = per_team
+    s.judges_per_match = normalize_judges_per_match(jpm)
+    s.max_rooms = 4u8
+    s.rooms_per_round = if (tc / 2u8) < 4u8 {
+        if tc / 2u8 < 1u8 { 1u8 } else { tc / 2u8 }
+    } else { 4u8 }
+    s.aff_count = 3u8
+    s.aff_names[0] = ""
+    s.aff_names[1] = "A"
+    s.aff_names[2] = "B"
+    s.ng_count = 0
+    s.seed = if seed == 0u64 { 123456789u64 } else { seed }
+    s.search_iters = 60u64
+    for i in 0..MAX_TEAMS {
+        let on = i < tc.to_u64()
+        s.team_active[i] = on
+        s.team_names[i] = if on { "T${i}" } else { "" }
+        s.team_aff[i] = if on { ((i % 2u64) + 1u64).to_u8() } else { 0u8 }
+    }
+    for i in 0..MAX_JUDGES {
+        let on = i < jc.to_u64()
+        s.judge_active[i] = on
+        s.judge_names[i] = if on { "J${i}" } else { "" }
+        s.judge_aff[i] = 0u8
+        s.judge_min_r[i] = 1u8
+        s.judge_max_r[i] = 9u8
+    }
+    let total_raw = (tc.to_u64() * per_team.to_u64()) / 2u64
+    let total = if total_raw < 1u64 { 1u64 } else if total_raw > MAX_MATCHES { MAX_MATCHES } else { total_raw }
+    s.match_count = total.to_u8()
+    for m in 0..MAX_MATCHES {
+        s.locked[m] = false
+        if m < total {
+            s.aff[m] = ((m * 2u64) % tc.to_u64()).to_u8()
+            s.neg[m] = ((m * 2u64 + 1u64) % tc.to_u64()).to_u8()
+            s.j1[m] = (m % jc.to_u64()).to_u8()
+            s.j2[m] = ((m + 1u64) % jc.to_u64()).to_u8()
+            s.j3[m] = ((m + 2u64) % jc.to_u64()).to_u8()
+            s.j4[m] = ((m + 3u64) % jc.to_u64()).to_u8()
+            s.j5[m] = ((m + 4u64) % jc.to_u64()).to_u8()
+        }
+    }
+    s
+}
+
+test "PBT: PersistV2 JSON round-trip preserves roster, matches, locks, and history" {
+    verify.property(verify.TrialOptions {
+        name: "persist_v2_roundtrip",
+        seed: 0x7AB0_1A00_0000_0002u64,
+        trials: 100u64,
+        shrink_replays: 128u64,
+    }) { mut t: std.Tape =>
+        let tc = t.uint_span(4u64, 10u64).to_u8()
+        let jc = t.uint_span(2u64, 6u64).to_u8()
+        let per_team = t.uint_span(2u64, 4u64).to_u8()
+        let jpm_pick = t.uint_span(0u64, 2u64)
+        let jpm: u8 = if jpm_pick == 0u64 { 1u8 } else if jpm_pick == 1u64 { 3u8 } else { 5u8 }
+        let s = make_seeded_model(tc, jc, per_team, jpm, t.draw<u64>())
+
+        let mc = active_match_count(s)
+        for m in 0..mc {
+            s.locked[m] = t.bool()
+        }
+
+        let hist_n = t.uint_span(0u64, 3u64)
+        let hist: Vec<HistorySession> = []
+        for hi in 0..hist_n {
+            let pairs: Vec<HistoryPair> = [
+                HistoryPair { aff: s.team_names[0].clone(), neg: s.team_names[1].clone() },
+            ]
+            hist.push(HistorySession { label: "S${hi}", active: t.bool(), pairs: pairs })
+        }
+        s.history = hist
+
+        let json_str = export_persist_json_str(s)
+        let restored = Model {}
+        if !apply_persist_json_str(mut restored, json_str) { return false }
+
+        if restored.team_count != s.team_count { return false }
+        if restored.judge_count != s.judge_count { return false }
+        if restored.matches_per_team != s.matches_per_team { return false }
+        if restored.judges_per_match != s.judges_per_match { return false }
+        if restored.match_count != s.match_count { return false }
+        if restored.history.len() != s.history.len() { return false }
+
+        for m in 0..mc {
+            if restored.aff[m] != s.aff[m] { return false }
+            if restored.neg[m] != s.neg[m] { return false }
+            if restored.locked[m] != s.locked[m] { return false }
+        }
+        true
+    }
+}
+
+test "PBT: optimize() preserves locked matches and keeps all indices in bounds" {
+    verify.property(verify.TrialOptions {
+        name: "optimize_invariants",
+        seed: 0x7AB0_1A00_0000_0003u64,
+        trials: 64u64,
+        shrink_replays: 128u64,
+    }) { mut t: std.Tape =>
+        let tc = t.uint_span(4u64, 8u64).to_u8()
+        let jc = t.uint_span(2u64, 6u64).to_u8()
+        let per_team = t.uint_span(1u64, 3u64).to_u8()
+        let jpm_pick = t.uint_span(0u64, 2u64)
+        let jpm: u8 = if jpm_pick == 0u64 { 1u8 } else if jpm_pick == 1u64 { 3u8 } else { 5u8 }
+        let s = make_seeded_model(tc, jc, per_team, jpm, t.draw<u64>())
+
+        let mc = active_match_count(s)
+        let snap = pair_snap(s)
+        for m in 0..mc {
+            s.locked[m] = t.bool()
+        }
+
+        optimize(mut s)
+
+        let hard_from_loop: u64 = 0u64
+        for m in 0..mc {
+            if s.aff[m].to_u64() >= tc.to_u64() { return false }
+            if s.neg[m].to_u64() >= tc.to_u64() { return false }
+            for slot in 0..jpm {
+                if judge_of(s, m, slot).to_u64() >= jc.to_u64() { return false }
+            }
+            if s.locked[m] {
+                if s.aff[m] != snap.aff[m] || s.neg[m] != snap.neg[m] { return false }
+                if s.j1[m] != snap.j1[m] || s.j2[m] != snap.j2[m] || s.j3[m] != snap.j3[m] || s.j4[m] != snap.j4[m] || s.j5[m] != snap.j5[m] {
+                    return false
+                }
+            }
+            let h = match_hard_issue(s, m)
+            let _ = match_soft_issue(s, m)
+            if h != .Ok { hard_from_loop += 1u64 }
+        }
+        hard_from_loop == count_hard_violations(s)
+    }
+}
+
+// === B. Finite-State Formal Model Checking (`verify.Model` + `Spec.try_explore` -> `Proved`) ===
+
+@derive(Eq, Ord, Hash, Copy)
+struct LifecycleState {
+    is_sample: bool,
+    has_generated: bool,
+    viewer_mode: bool,
+    viewer_locked: bool,
+    tab: u8,
+    team_count: u8,
+    locked_count: u8,
+    toast_active: bool,
+    has_undo: bool,
+}
+
+@derive(Eq, Ord, Hash, Copy)
+enum LifecycleAct {
+    StartFresh,
+    Generate,
+    ToggleViewer,
+    LockViewer,
+    ToggleLock,
+    DeleteWithUndo,
+    UndoToast,
+    DismissToast,
+    SwitchTab { tab: u8 },
+}
+
+@derive(Copy)
+struct TabulaLifecycleModel {}
+
+impl verify.Named<LifecycleAct> for TabulaLifecycleModel {
+    fn action_name(_m: Self, a: LifecycleAct) -> str {
+        match a {
+            .StartFresh => "start_fresh",
+            .Generate => "generate",
+            .ToggleViewer => "toggle_viewer",
+            .LockViewer => "lock_viewer",
+            .ToggleLock => "toggle_lock",
+            .DeleteWithUndo => "delete_with_undo",
+            .UndoToast => "undo_toast",
+            .DismissToast => "dismiss_toast",
+            .SwitchTab { tab } => "switch_tab_${tab}",
+        }
+    }
+}
+
+impl verify.Model<LifecycleState, LifecycleAct> for TabulaLifecycleModel {
+    fn init(_m: Self, mut out: Vec<LifecycleState>) {
+        // Default boot: sample pairing table open on tab 2 (対戦表)
+        out.push(LifecycleState {
+            is_sample: true,
+            has_generated: false,
+            viewer_mode: false,
+            viewer_locked: false,
+            tab: 2u8,
+            team_count: 4u8,
+            locked_count: 0u8,
+            toast_active: false,
+            has_undo: false,
+        })
+    }
+
+    fn actions(_m: Self, s: LifecycleState, mut out: Vec<LifecycleAct>) {
+        out.push(.SwitchTab { tab: 0u8 })
+        out.push(.SwitchTab { tab: 1u8 })
+        out.push(.SwitchTab { tab: 2u8 })
+        out.push(.SwitchTab { tab: 3u8 })
+        out.push(.ToggleViewer)
+        out.push(.LockViewer)
+        if !s.viewer_locked {
+            out.push(.StartFresh)
+            out.push(.Generate)
+            out.push(.ToggleLock)
+            if s.team_count > 2u8 {
+                out.push(.DeleteWithUndo)
+            }
+        }
+        if s.has_undo && s.toast_active {
+            out.push(.UndoToast)
+        }
+        if s.toast_active {
+            out.push(.DismissToast)
+        }
+    }
+
+    fn step(_m: Self, s: LifecycleState, a: LifecycleAct) -> Option<LifecycleState> {
+        match a {
+            .StartFresh => {
+                if s.viewer_locked { return .None }
+                .Some(LifecycleState {
+                    is_sample: false,
+                    has_generated: false,
+                    viewer_mode: false,
+                    viewer_locked: false,
+                    tab: 0u8,
+                    team_count: 4u8,
+                    locked_count: 0u8,
+                    toast_active: true,
+                    has_undo: false,
+                })
+            }
+            .Generate => {
+                if s.viewer_locked { return .None }
+                .Some(LifecycleState {
+                    is_sample: false,
+                    has_generated: true,
+                    viewer_mode: s.viewer_mode,
+                    viewer_locked: false,
+                    tab: 2u8,
+                    team_count: s.team_count,
+                    locked_count: s.locked_count,
+                    toast_active: true,
+                    has_undo: false,
+                })
+            }
+            .ToggleViewer => {
+                if s.viewer_locked {
+                    // Locked viewer links cannot escape into edit mode
+                    return .Some(s)
+                }
+                let next_vm = !s.viewer_mode
+                let next_tab = if next_vm { 2u8 } else { s.tab }
+                .Some(LifecycleState {
+                    is_sample: s.is_sample,
+                    has_generated: s.has_generated,
+                    viewer_mode: next_vm,
+                    viewer_locked: false,
+                    tab: next_tab,
+                    team_count: s.team_count,
+                    locked_count: s.locked_count,
+                    toast_active: s.toast_active,
+                    has_undo: s.has_undo,
+                })
+            }
+            .LockViewer => {
+                .Some(LifecycleState {
+                    is_sample: s.is_sample,
+                    has_generated: s.has_generated,
+                    viewer_mode: true,
+                    viewer_locked: true,
+                    tab: 2u8,
+                    team_count: s.team_count,
+                    locked_count: s.locked_count,
+                    toast_active: s.toast_active,
+                    has_undo: s.has_undo,
+                })
+            }
+            .ToggleLock => {
+                if s.viewer_locked { return .None }
+                let next_locked = if s.locked_count < s.team_count {
+                    s.locked_count + 1u8
+                } else {
+                    0u8
+                }
+                .Some(LifecycleState {
+                    is_sample: s.is_sample,
+                    has_generated: s.has_generated,
+                    viewer_mode: s.viewer_mode,
+                    viewer_locked: false,
+                    tab: s.tab,
+                    team_count: s.team_count,
+                    locked_count: next_locked,
+                    toast_active: s.toast_active,
+                    has_undo: s.has_undo,
+                })
+            }
+            .DeleteWithUndo => {
+                if s.viewer_locked || s.team_count <= 2u8 { return .None }
+                let next_tc = s.team_count - 1u8
+                let next_locked = if s.locked_count > next_tc { next_tc } else { s.locked_count }
+                .Some(LifecycleState {
+                    is_sample: false,
+                    has_generated: s.has_generated,
+                    viewer_mode: s.viewer_mode,
+                    viewer_locked: false,
+                    tab: s.tab,
+                    team_count: next_tc,
+                    locked_count: next_locked,
+                    toast_active: true,
+                    has_undo: true,
+                })
+            }
+            .UndoToast => {
+                if !s.has_undo || !s.toast_active { return .None }
+                let next_tc = if s.team_count < 4u8 { s.team_count + 1u8 } else { s.team_count }
+                .Some(LifecycleState {
+                    is_sample: s.is_sample,
+                    has_generated: s.has_generated,
+                    viewer_mode: s.viewer_mode,
+                    viewer_locked: s.viewer_locked,
+                    tab: s.tab,
+                    team_count: next_tc,
+                    locked_count: s.locked_count,
+                    toast_active: true,
+                    has_undo: false,
+                })
+            }
+            .DismissToast => {
+                if !s.toast_active { return .None }
+                .Some(LifecycleState {
+                    is_sample: s.is_sample,
+                    has_generated: s.has_generated,
+                    viewer_mode: s.viewer_mode,
+                    viewer_locked: s.viewer_locked,
+                    tab: s.tab,
+                    team_count: s.team_count,
+                    locked_count: s.locked_count,
+                    toast_active: false,
+                    has_undo: false,
+                })
+            }
+            .SwitchTab { tab } => {
+                let clamped = if tab > 3u8 { 2u8 } else { tab }
+                let next_tab = if s.viewer_mode && clamped != 2u8 && clamped != 3u8 { 2u8 } else { clamped }
+                .Some(LifecycleState {
+                    is_sample: s.is_sample,
+                    has_generated: s.has_generated,
+                    viewer_mode: s.viewer_mode,
+                    viewer_locked: s.viewer_locked,
+                    tab: next_tab,
+                    team_count: s.team_count,
+                    locked_count: s.locked_count,
+                    toast_active: s.toast_active,
+                    has_undo: s.has_undo,
+                })
+            }
+        }
+    }
+
+    fn check(_m: Self, s: LifecycleState, mut broken: Vec<verify.FailureId>) {
+        // Safety Invariant 1: Locked viewer link can never escape into edit mode
+        if s.viewer_locked && !s.viewer_mode {
+            broken.push(verify.FailureId.invariant("lifecycle", .Custom("viewer_locked_escaped")))
+        }
+        // Safety Invariant 2: locked_count <= team_count and tab <= 3
+        if s.locked_count > s.team_count || s.tab > 3u8 {
+            broken.push(verify.FailureId.invariant("lifecycle", .Custom("bounds_violated")))
+        }
+        // Safety Invariant 3: Undo snapshot never dangles invisibly without an active toast
+        if s.has_undo && !s.toast_active {
+            broken.push(verify.FailureId.invariant("lifecycle", .Custom("dangling_undo")))
+        }
+        // Safety Invariant 4: Sample state is never marked as a generated own-tournament
+        if s.is_sample && s.has_generated {
+            broken.push(verify.FailureId.invariant("lifecycle", .Custom("sample_leaked_generated")))
+        }
+    }
+}
+
+test "Formal model check: Tabula lifecycle invariants are exhaustively Proved" {
+    let sp = verify.spec<TabulaLifecycleModel, LifecycleState, LifecycleAct>(TabulaLifecycleModel {})
+    let explored = sp.try_explore(verify.ExploreOptions {
+        name: "tabula_lifecycle",
+        deadlock: true,
+    })
+    explored.verdict.assert_proved()
+
+    // Confirm exhaustive Graph proof stats & StartFresh post-condition on every reachable state
+    let (states, edges, depth) = match explored.verdict {
+        verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, depth, .. } } => (states, edges, depth),
+        _ => (0u64, 0u64, 0u32),
+    }
+    assert states > 0u64 && edges > 0u64 && depth > 0u32
+    let m = TabulaLifecycleModel {}
+    for i in 0..explored.space.states_len() {
+        let .Some(st) = explored.space.get_cloned(i) else { continue }
+        if !st.viewer_locked {
+            let .Some(after_fresh) = verify.Model.step(m, st, .StartFresh) else {
+                assert false
+                continue
+            }
+            assert !after_fresh.is_sample && !after_fresh.has_generated
+        }
+    }
+}
