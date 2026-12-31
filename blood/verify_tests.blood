@@ -444,3 +444,243 @@ test "Formal model check: Tabula lifecycle invariants are exhaustively Proved" {
         }
     }
 }
+
+// === C. Mutation Gate (`verify.breaks` / `verify.assert_all_break`) ===
+
+@derive(Copy)
+struct MutantLifecycleModel {
+    // 1 = viewer_locked escape, 2 = dangling undo on dismiss, 3 = Generate leaves is_sample true
+    bug: u8,
+}
+
+impl verify.Named<LifecycleAct> for MutantLifecycleModel {
+    fn action_name(_m: Self, a: LifecycleAct) -> str {
+        verify.Named.action_name(TabulaLifecycleModel {}, a)
+    }
+}
+
+impl verify.Model<LifecycleState, LifecycleAct> for MutantLifecycleModel {
+    fn init(_m: Self, mut out: Vec<LifecycleState>) {
+        verify.Model.init(TabulaLifecycleModel {}, mut out)
+    }
+
+    fn actions(_m: Self, s: LifecycleState, mut out: Vec<LifecycleAct>) {
+        verify.Model.actions(TabulaLifecycleModel {}, s, mut out)
+    }
+
+    fn step(m: Self, s: LifecycleState, a: LifecycleAct) -> Option<LifecycleState> {
+        if m.bug == 1u8 && a is .ToggleViewer && s.viewer_locked {
+            // Mutant 1: allow locked viewer link to escape into edit mode
+            return .Some(LifecycleState {
+                is_sample: s.is_sample,
+                has_generated: s.has_generated,
+                viewer_mode: false,
+                viewer_locked: true,
+                tab: s.tab,
+                team_count: s.team_count,
+                locked_count: s.locked_count,
+                toast_active: s.toast_active,
+                has_undo: s.has_undo,
+            })
+        }
+        if m.bug == 2u8 && a is .DismissToast && s.toast_active {
+            // Mutant 2: clear toast_active without clearing has_undo (dangling invisible undo)
+            return .Some(LifecycleState {
+                is_sample: s.is_sample,
+                has_generated: s.has_generated,
+                viewer_mode: s.viewer_mode,
+                viewer_locked: s.viewer_locked,
+                tab: s.tab,
+                team_count: s.team_count,
+                locked_count: s.locked_count,
+                toast_active: false,
+                has_undo: s.has_undo,
+            })
+        }
+        if m.bug == 3u8 && a is .Generate && !s.viewer_locked {
+            // Mutant 3: forget to clear is_sample when generating an own-tournament
+            return .Some(LifecycleState {
+                is_sample: s.is_sample,
+                has_generated: true,
+                viewer_mode: s.viewer_mode,
+                viewer_locked: false,
+                tab: 2u8,
+                team_count: s.team_count,
+                locked_count: s.locked_count,
+                toast_active: true,
+                has_undo: false,
+            })
+        }
+        verify.Model.step(TabulaLifecycleModel {}, s, a)
+    }
+
+    fn check(_m: Self, s: LifecycleState, mut broken: Vec<verify.FailureId>) {
+        verify.Model.check(TabulaLifecycleModel {}, s, mut broken)
+    }
+}
+
+test "Mutation gate: all 3 lifecycle mutants are caught by exact safety invariants" {
+    let m1 = verify.spec<MutantLifecycleModel, LifecycleState, LifecycleAct>(MutantLifecycleModel { bug: 1u8 })
+        .try_explore(verify.ExploreOptions { name: "mutant_viewer_escape", deadlock: true }).verdict
+    let m2 = verify.spec<MutantLifecycleModel, LifecycleState, LifecycleAct>(MutantLifecycleModel { bug: 2u8 })
+        .try_explore(verify.ExploreOptions { name: "mutant_dangling_undo", deadlock: true }).verdict
+    let m3 = verify.spec<MutantLifecycleModel, LifecycleState, LifecycleAct>(MutantLifecycleModel { bug: 3u8 })
+        .try_explore(verify.ExploreOptions { name: "mutant_sample_leak", deadlock: true }).verdict
+
+    verify.assert_all_break([
+        verify.breaks("viewer_locked_escape", m1, verify.BreakOptions {
+            op: .Some("lifecycle"),
+            kind: .Some(.Custom("viewer_locked_escaped")),
+        }),
+        verify.breaks("dangling_undo_on_dismiss", m2, verify.BreakOptions {
+            op: .Some("lifecycle"),
+            kind: .Some(.Custom("dangling_undo")),
+        }),
+        verify.breaks("sample_flag_leak_on_generate", m3, verify.BreakOptions {
+            op: .Some("lifecycle"),
+            kind: .Some(.Custom("sample_leaked_generated")),
+        }),
+    ])
+}
+
+// === D. Temporal Liveness Verification (`Spec.try_liveness` -> `Proof.Proved`) ===
+
+@derive(Eq, Ord, Hash, Copy)
+enum ToastPred { ToastActive, ToastClear }
+
+@derive(Eq, Ord, Hash, Copy)
+enum ToastLaw { Dismiss }
+
+impl verify.Temporal<LifecycleState, LifecycleAct, ToastPred, ToastLaw> for TabulaLifecycleModel {
+    fn law(_m: Self, a: LifecycleAct) -> Option<ToastLaw> {
+        match a {
+            .DismissToast => .Some(.Dismiss),
+            _ => .None,
+        }
+    }
+
+    fn law_bit(_m: Self, _law: ToastLaw) -> u8 { 0u8 }
+
+    fn holds(_m: Self, p: ToastPred, s: LifecycleState) -> bool {
+        match p {
+            .ToastActive => s.toast_active,
+            .ToastClear => !s.toast_active,
+        }
+    }
+
+    fn properties(_m: Self, mut props: Vec<verify.Property<ToastPred>>, mut fair: Vec<verify.Fairness<ToastLaw>>) {
+        // Whenever a toast/undo banner is active, under weak fairness on DismissToast it always eventually clears.
+        props.push(verify.Property.LeadsTo { trigger: .ToastActive, response: .ToastClear })
+        fair.push(verify.Fairness.Weak { law: .Dismiss })
+    }
+}
+
+test "Temporal liveness: active toast always eventually clears under weak fairness" {
+    let sp = verify.spec<TabulaLifecycleModel, LifecycleState, LifecycleAct>(TabulaLifecycleModel {})
+    let explored = sp.try_explore(verify.ExploreOptions { name: "tabula_toast_liveness", deadlock: true })
+    explored.verdict.assert_proved()
+    let live = sp.try_liveness(explored.space.clone(), verify.LivenessOptions { name: "tabula_toast_liveness" })
+    live.assert_proved()
+}
+
+// === E. Auto-Generated Mermaid `Statechart` (`Spec.render_statechart`) ===
+
+@derive(Eq, Ord, Hash, verify.Statechart, Copy)
+enum TabulaPhase {
+    @verify.Statechart(initial: true, label: "SamplePreview")
+    SamplePreview,
+    @verify.Statechart(label: "OwnSetup")
+    OwnSetup,
+    @verify.Statechart(label: "OwnGenerated")
+    OwnGenerated,
+    @verify.Statechart(label: "ViewerUnlocked")
+    ViewerUnlocked,
+    @verify.Statechart(label: "ViewerLocked")
+    ViewerLocked,
+}
+
+@derive(Eq, Ord, Hash, Copy)
+enum PhaseAct { StartFresh, Generate, ToggleViewer, LockViewer, ResetSample }
+
+@derive(Copy)
+struct TabulaPhaseModel {}
+
+impl verify.Named<PhaseAct> for TabulaPhaseModel {
+    fn action_name(_m: Self, a: PhaseAct) -> str {
+        match a {
+            .StartFresh => "start_fresh",
+            .Generate => "generate",
+            .ToggleViewer => "toggle_viewer",
+            .LockViewer => "lock_viewer",
+            .ResetSample => "reset_sample",
+        }
+    }
+}
+
+impl verify.Model<TabulaPhase, PhaseAct> for TabulaPhaseModel {
+    fn init(_m: Self, mut out: Vec<TabulaPhase>) {
+        out.push(.SamplePreview)
+    }
+
+    fn actions(_m: Self, s: TabulaPhase, mut out: Vec<PhaseAct>) {
+        match s {
+            .SamplePreview => {
+                out.push(.StartFresh)
+                out.push(.ToggleViewer)
+                out.push(.LockViewer)
+            }
+            .OwnSetup => {
+                out.push(.Generate)
+                out.push(.ResetSample)
+            }
+            .OwnGenerated => {
+                out.push(.StartFresh)
+                out.push(.ToggleViewer)
+                out.push(.LockViewer)
+                out.push(.ResetSample)
+            }
+            .ViewerUnlocked => {
+                out.push(.ToggleViewer)
+                out.push(.LockViewer)
+            }
+            .ViewerLocked => {
+                out.push(.LockViewer)
+            }
+        }
+    }
+
+    fn step(_m: Self, s: TabulaPhase, a: PhaseAct) -> Option<TabulaPhase> {
+        match (s, a) {
+            (.SamplePreview, .StartFresh) => .Some(.OwnSetup),
+            (.SamplePreview, .ToggleViewer) => .Some(.ViewerUnlocked),
+            (.SamplePreview, .LockViewer) => .Some(.ViewerLocked),
+            (.OwnSetup, .Generate) => .Some(.OwnGenerated),
+            (.OwnSetup, .ResetSample) => .Some(.SamplePreview),
+            (.OwnGenerated, .StartFresh) => .Some(.OwnSetup),
+            (.OwnGenerated, .ToggleViewer) => .Some(.ViewerUnlocked),
+            (.OwnGenerated, .LockViewer) => .Some(.ViewerLocked),
+            (.OwnGenerated, .ResetSample) => .Some(.SamplePreview),
+            (.ViewerUnlocked, .ToggleViewer) => .Some(.OwnGenerated),
+            (.ViewerUnlocked, .LockViewer) => .Some(.ViewerLocked),
+            (.ViewerLocked, .LockViewer) => .Some(.ViewerLocked),
+            _ => .None,
+        }
+    }
+
+    fn check(_m: Self, _s: TabulaPhase, mut _broken: Vec<verify.FailureId>) {}
+}
+
+test "Statechart: TabulaPhase renders proved stateDiagram-v2 with zero unreachable phases" {
+    let sp = verify.spec<TabulaPhaseModel, TabulaPhase, PhaseAct>(TabulaPhaseModel {})
+    let explored = sp.try_explore(verify.ExploreOptions { name: "tabula_phases", deadlock: true })
+    explored.verdict.assert_proved()
+    let mermaid = verify.Spec.render_statechart(TabulaPhaseModel {}, "tabula_phases", explored)
+    assert std.text.contains(mermaid, "stateDiagram-v2")
+    assert std.text.contains(mermaid, "PROVED")
+    assert std.text.contains(mermaid, "SamplePreview")
+    assert std.text.contains(mermaid, "OwnSetup")
+    assert std.text.contains(mermaid, "OwnGenerated")
+    assert std.text.contains(mermaid, "ViewerUnlocked")
+    assert std.text.contains(mermaid, "ViewerLocked")
+    assert !std.text.contains(mermaid, "unreachable")
+}

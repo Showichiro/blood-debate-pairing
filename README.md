@@ -37,7 +37,30 @@
   - 純粋コア: `constants.blood`, `model.blood`, `history.blood`, `constraints.blood`（`IssueCode` / `RuleMeta`）, `optimizer.blood`, `codec.blood`
   - 抽象ホスト効果 & Web アダプタ: `host_effect.blood`（`service TabulaHost`）, `host_web.blood`（`layer TabulaHost.Web`）, `frame.blood`
   - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`（`on_with_host`）
-  - 単体・検証テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む）, `verify_tests.blood`（`pkg/verify` による PBT プロパティテスト + 有限状態モデル検査 `Proved`・Wasm ビルドからは除外）
+  - 単体・検証テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む）, `verify_tests.blood`（`pkg/verify` による PBT プロパティテスト・有限状態モデル検査 `Proved`・ミューテーション検査 `verify.breaks`・時相活性 `Spec.liveness`・`Statechart` Mermaid 生成・Wasm ビルドからは除外）
+
+<details>
+<summary>形式検証済みライフサイクル状態遷移図（<code>pkg/verify</code> <code>Statechart</code> · <code>PROVED</code>）</summary>
+
+```mermaid
+stateDiagram-v2
+    %% verdict: PROVED tabula_phases (5 states, 12 edges, depth 2)
+    [*] --> SamplePreview
+    SamplePreview --> OwnSetup : start_fresh
+    SamplePreview --> ViewerUnlocked : toggle_viewer
+    SamplePreview --> ViewerLocked : lock_viewer
+    OwnSetup --> OwnGenerated : generate
+    OwnSetup --> SamplePreview : reset_sample
+    OwnGenerated --> OwnSetup : start_fresh
+    OwnGenerated --> ViewerUnlocked : toggle_viewer
+    OwnGenerated --> ViewerLocked : lock_viewer
+    OwnGenerated --> SamplePreview : reset_sample
+    ViewerUnlocked --> OwnGenerated : toggle_viewer
+    ViewerUnlocked --> ViewerLocked : lock_viewer
+    ViewerLocked --> ViewerLocked : lock_viewer
+```
+
+</details>
 - **`desktop/`（Windows ネイティブ GUI ターゲット）:** `package.blood`, `host_desktop.blood`（`layer TabulaHost.Desktop`）, `main.blood`（`ui.app.run`）
 - **`web/`（7モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `sw.js`, `public/`（favicon / PWA / OGP / `.nojekyll`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
 - **ビルド・CI/CD & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`, `.github/workflows/ci-deploy.yml`
