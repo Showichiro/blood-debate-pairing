@@ -768,54 +768,72 @@ export function tabulaInstall(ui, send, cleanups) {
   }
 
   // Share & export buttons
-  const readSvg = () => {
+  const printSheet = $('print-sheet')
+  const readSvgForRound = (roundNum) => {
     try {
-      if (typeof ui.tabulaReadSvgRound === 'function') return ui.tabulaReadSvgRound(shareRound) || ''
+      if (typeof ui.tabulaReadSvgRound === 'function') return ui.tabulaReadSvgRound(roundNum) || ''
     } catch {}
     return ''
   }
-  const printPosterSvg = (svgText) => {
-    if (!svgText) { setShareError('出力に失敗しました'); return }
-    const html = '<!doctype html><html lang="ja"><head><meta charset="utf-8">' +
-      '<title>Tabula — 掲示用対戦表</title>' +
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">' +
-      '<style>@page{size:A4;margin:10mm}html,body{margin:0;padding:0;background:#F7F7F5}svg{display:block;width:100%;height:auto;max-width:1200px;margin:0 auto}</style>' +
-      '</head><body>' + svgText + '</body></html>'
-    const frame = document.createElement('iframe')
-    frame.style.position = 'fixed'
-    frame.style.right = '0'
-    frame.style.bottom = '0'
-    frame.style.width = '0'
-    frame.style.height = '0'
-    frame.style.border = '0'
-    frame.setAttribute('aria-hidden', 'true')
-    document.body.appendChild(frame)
-    const cleanup = () => { setTimeout(() => { try { frame.remove() } catch {} }, 1500) }
-    try {
-      const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document)
-      if (!doc) throw new Error('no iframe doc')
-      doc.open()
-      doc.write(html)
-      doc.close()
-      setShareError('')
-      modals.close('share')
-      const win = frame.contentWindow
-      const firePrint = () => {
-        try { win.focus(); win.print() } catch {}
-        cleanup()
-      }
-      if (doc.fonts && doc.fonts.ready) {
-        Promise.race([doc.fonts.ready, new Promise((r) => setTimeout(r, 800))]).then(firePrint)
-      } else {
-        setTimeout(firePrint, 200)
-      }
-    } catch {
-      cleanup()
-      setShareError('印刷プレビューを開けませんでした')
+  const populatePrintSheet = (roundNum) => {
+    if (!printSheet) return false
+    printSheet.replaceChildren()
+    const appendPage = (svgText, pageBreak) => {
+      if (!svgText) return false
+      const wrap = document.createElement('div')
+      wrap.className = pageBreak ? 'print-page page-break' : 'print-page'
+      // Strip optional XML declaration so inline SVG parses cleanly in HTML5
+      wrap.innerHTML = svgText.replace(/^\s*<\?xml[^>]*\?>\s*/, '')
+      printSheet.appendChild(wrap)
+      return true
+    }
+    if (roundNum >= 1) {
+      return appendPage(readSvgForRound(roundNum), false)
+    }
+    const rounds = roundCountFromState()
+    if (rounds <= 1) {
+      return appendPage(readSvgForRound(0), false)
+    }
+    const st = readState()
+    const perRound = Math.max(1, Number(st && st.rooms_per_round) || 4)
+    const needsBreak = perRound >= 4
+    let ok = false
+    for (let r = 1; r <= rounds; r++) {
+      const added = appendPage(readSvgForRound(r), needsBreak && r < rounds)
+      if (added) ok = true
+    }
+    return ok
+  }
+  const onBeforePrint = () => {
+    if (printSheet && !printSheet.children.length) {
+      populatePrintSheet(0)
+    }
+  }
+  window.addEventListener('beforeprint', onBeforePrint)
+  cleanups.push(() => window.removeEventListener('beforeprint', onBeforePrint))
+
+  const printPoster = () => {
+    setShareError('')
+    modals.close('share')
+    if (!populatePrintSheet(shareRound)) {
+      flash('印刷用データの生成に失敗しました')
+      return
+    }
+    const trigger = () => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          try { window.print() } catch { flash('印刷プレビューを開けませんでした') }
+        })
+      })
+    }
+    if (document.fonts && document.fonts.ready) {
+      Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 600))]).then(trigger)
+    } else {
+      trigger()
     }
   }
   on('sh-svg', () => {
-    const svg = readSvg()
+    const svg = readSvgForRound(shareRound)
     const fname = shareRound > 0 ? ('tabula-r' + shareRound + '.svg') : 'tabula-schedule.svg'
     if (download(fname, svg, 'image/svg+xml;charset=utf-8', false)) {
       setShareError('')
@@ -825,7 +843,7 @@ export function tabulaInstall(ui, send, cleanups) {
       setShareError('出力に失敗しました')
     }
   })
-  on('sh-print', () => printPosterSvg(readSvg()))
+  on('sh-print', printPoster)
   on('sh-csv', () => {
     if (download('tabula-schedule.csv', readOrNull('export_schedule_csv'), 'text/csv;charset=utf-8', true)) {
       setShareError('')

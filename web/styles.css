@@ -397,6 +397,49 @@ canvas, #access, #access-overlay, :is(#access, #access-overlay) button { positio
   main { width: min(100%, 1280px) }
 }
 
+/* Dedicated printable venue poster sheet (hidden on screen, sole root in @media print) */
+#print-sheet { display: none }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body > :not(#print-sheet) {
+    display: none !important;
+  }
+  #print-sheet {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+  }
+  #print-sheet .print-page {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 8mm;
+  }
+  #print-sheet .print-page:last-child {
+    margin-bottom: 0;
+  }
+  #print-sheet .print-page.page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+  #print-sheet svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 272mm;
+  }
+}
+
 /* Motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
