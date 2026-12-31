@@ -1,0 +1,9 @@
+Package {
+    name: "tabula_mcp"
+    src: "."
+    caps: [.Stdio]
+    deps: [
+        Dep { name: "mcp", source: .Path { path: "../mcp" } },
+        Dep { name: "mcp.stdio", source: .Path { path: "../mcp/stdio" }, caps: [.Stdio] },
+    ]
+}

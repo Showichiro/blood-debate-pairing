@@ -62,6 +62,7 @@ stateDiagram-v2
 
 </details>
 - **`desktop/`（Windows ネイティブ GUI ターゲット）:** `package.blood`, `host_desktop.blood`（`layer TabulaHost.Desktop`）, `main.blood`（`ui.app.run`）
+- **`mcp/`（純 Blood stdio MCP サーバー・`pkg/mcp`）:** `package.blood`, `main.blood`（`generate_pairing` / `export_poster_svg` / `validate_pairing`）
 - **`web/`（7モジュール + `public/` 静的アセット）:** `index.html`, `styles.css`, `codec.js`, `theme.js`, `modals.js`, `tabula.js`, `sw.js`, `public/`（favicon / PWA / OGP / `.nojekyll`） + 単体テスト（`codec.test.mjs`, `wasm.test.mjs`）
 - **ビルド・CI/CD & テスト:** `package.blood`, `build-web.ps1`, `build-desktop.ps1`, `test.ps1`, `serve-web.mjs`, `.github/workflows/ci-deploy.yml`
 
@@ -78,6 +79,9 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-web.ps1
 
 # Windows ネイティブデスクトップビルド（dist/tabula.exe に出力）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-desktop.ps1
+
+# 純 Blood stdio MCP サーバービルド（dist/tabula-mcp.exe に出力）
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-mcp.ps1
 
 # 自動テスト一括実行（Node テスト + Blood ネイティブ単体テスト）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\test.ps1
