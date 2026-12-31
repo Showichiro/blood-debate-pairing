@@ -108,6 +108,9 @@ jobs:
           name: site-docs
           path: docs
 
+      - name: Install Cloudflare CLI (cf)
+        run: npm ci
+
       - name: Deploy to Cloudflare Workers
         shell: bash
         run: |
@@ -115,4 +118,4 @@ jobs:
             echo "::notice::CLOUDFLARE_API_TOKEN is not set; skipping Cloudflare Workers deployment."
             exit 0
           fi
-          npx --yes cf@latest deploy
+          npx cf deploy docs

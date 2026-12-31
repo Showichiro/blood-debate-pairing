@@ -4,7 +4,7 @@
 ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.28（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
 
 - **ライブ公開（Cloudflare Workers）:** https://tabula.showichiro.dev/
-- **Cloudflare Workers 設定:** `wrangler.jsonc`（Static Assets `./docs` / カスタムドメイン `tabula.showichiro.dev`）を同梱（`npx cf@latest deploy` でデプロイ可能）
+- **Cloudflare Workers 設定:** `cloudflare.config.ts`（`cf` 1.4 ネイティブ設定・Static Assets `./docs` / カスタムドメイン `tabula.showichiro.dev`）を同梱（`npm run deploy` / `npx cf deploy docs` でデプロイ可能）
 - **要件定義 & フェーズ計画:** [REQUIREMENTS.md](REQUIREMENTS.md)
 
 ## 30秒紹介動画
@@ -69,7 +69,7 @@ stateDiagram-v2
 ## CI/CD（GitHub Actions → Cloudflare Workers）
 
 - `main` ブランチへの push / PR で GitHub Actions（`.github/workflows/ci-deploy.yml`）が Blood Wasm ビルド（`build-web.ps1`）と自動テスト（`test.ps1`: Node + Blood ネイティブ単体テスト）を実行します。
-- `main` への push 時、`CLOUDFLARE_API_TOKEN` シークレットが設定されていれば生成された `docs/` を Cloudflare Workers（`https://tabula.showichiro.dev/`）へ `npx cf@latest deploy` で自動デプロイします（未設定時は案内を出してスキップします）。
+- `main` への push 時、`CLOUDFLARE_API_TOKEN` シークレットが設定されていれば生成された `docs/` を Cloudflare Workers（`https://tabula.showichiro.dev/`）へ `npx cf deploy docs` で自動デプロイします（未設定時は案内を出してスキップします）。
 - `docs/` はビルド生成物のため `.gitignore` 対象です。静的ブランドアセットは `web/public/` に配置してください。
 
 ## ビルド・テスト & ローカル確認
@@ -95,6 +95,7 @@ node .\serve-web.mjs
 ## Cloudflare Workers へのデプロイ
 
 ```powershell
-npx cf@latest login
-npx cf@latest deploy
+npm ci
+npx cf login
+npm run deploy
 ```

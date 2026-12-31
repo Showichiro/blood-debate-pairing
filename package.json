@@ -1,0 +1,11 @@
+{
+  "name": "blood-debate-pairing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "cf deploy docs"
+  },
+  "devDependencies": {
+    "cf": "^1.4.0"
+  }
+}

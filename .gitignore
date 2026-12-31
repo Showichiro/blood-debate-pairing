@@ -1,7 +1,7 @@
 ﻿.blood/
+.cloudflare/
 dist/
 docs/
+node_modules/
 promo/node_modules/
-
 promo/audio.wav
-
