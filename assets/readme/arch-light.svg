@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="340" viewBox="0 0 1200 340" role="img" aria-label="Blood v0.0.29 マルチターゲットアーキテクチャ">
+  <defs>
+    <style>
+      .t-sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; }
+      .t-mono { font-family: ui-monospace, 'SF Mono', 'Menlo', 'Cascadia Mono', monospace; font-variant-numeric: tabular-nums; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="1199" height="339" rx="18" fill="#F7F7F5" stroke="#E4E4E0" stroke-width="1"/>
+
+  <!-- Top Box: Shared Pure Core -->
+  <g transform="translate(48, 28)">
+    <rect x="0" y="0" width="1104" height="92" rx="12" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1.2"/>
+    <text x="24" y="30" class="t-sans" font-size="16" font-weight="700" fill="#111113">Shared Pure Core</text>
+    <text x="172" y="30" class="t-mono" font-size="13" font-weight="500" fill="#52525B">blood/ — 18 modules · Blood v0.0.29</text>
+    <rect x="938" y="13" width="142" height="24" rx="12" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
+    <text x="1009" y="29" text-anchor="middle" class="t-mono" font-size="11" font-weight="600" fill="#047857">caps: [] · no unsafe</text>
+    
+    <rect x="24" y="48" width="166" height="28" rx="6" fill="#EFEFEA" stroke="#DCDCD6" stroke-width="1"/>
+    <text x="107" y="66.5" text-anchor="middle" class="t-mono" font-size="12" font-weight="600" fill="#111113">constraints</text>
+    <rect x="202" y="48" width="166" height="28" rx="6" fill="#EFEFEA" stroke="#DCDCD6" stroke-width="1"/>
+    <text x="285" y="66.5" text-anchor="middle" class="t-mono" font-size="12" font-weight="600" fill="#111113">optimizer</text>
+    <rect x="380" y="48" width="166" height="28" rx="6" fill="#EFEFEA" stroke="#DCDCD6" stroke-width="1"/>
+    <text x="463" y="66.5" text-anchor="middle" class="t-mono" font-size="12" font-weight="600" fill="#111113">history</text>
+    <rect x="558" y="48" width="166" height="28" rx="6" fill="#EFEFEA" stroke="#DCDCD6" stroke-width="1"/>
+    <text x="641" y="66.5" text-anchor="middle" class="t-mono" font-size="12" font-weight="600" fill="#111113">codec</text>
+    <rect x="736" y="48" width="166" height="28" rx="6" fill="#EFEFEA" stroke="#DCDCD6" stroke-width="1"/>
+    <text x="819" y="66.5" text-anchor="middle" class="t-mono" font-size="12" font-weight="600" fill="#111113">export_svg (pkg/xml)</text>
+    <rect x="914" y="48" width="166" height="28" rx="6" fill="#EFEFEA" stroke="#DCDCD6" stroke-width="1"/>
+    <text x="997" y="66.5" text-anchor="middle" class="t-mono" font-size="12" font-weight="600" fill="#111113">ui.View&lt;Msg&gt;</text>
+  </g>
+
+  <!-- Connector down to Effect Boundary -->
+  <line x1="600" y1="120" x2="600" y2="140" stroke="#A1A1AA" stroke-width="1.8"/>
+
+  <!-- Middle Bar: Algebraic Effect Boundary -->
+  <g transform="translate(48, 140)">
+    <rect x="0" y="0" width="1104" height="44" rx="10" fill="#F4F4F5" stroke="#18181B" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <text x="552" y="27" text-anchor="middle" class="t-mono" font-size="13.5" font-weight="700" fill="#111113">Algebraic Effect Boundary  —  service TabulaHost (save / toast / share / export)</text>
+  </g>
+
+  <!-- Connectors down to 4 Targets -->
+  <line x1="600" y1="184" x2="600" y2="200" stroke="#A1A1AA" stroke-width="1.8"/>
+  <line x1="174" y1="200" x2="1026" y2="200" stroke="#A1A1AA" stroke-width="1.8"/>
+  <line x1="174" y1="200" x2="174" y2="216" stroke="#A1A1AA" stroke-width="1.8"/>
+  <line x1="458" y1="200" x2="458" y2="216" stroke="#A1A1AA" stroke-width="1.8"/>
+  <line x1="742" y1="200" x2="742" y2="216" stroke="#A1A1AA" stroke-width="1.8"/>
+  <line x1="1026" y1="200" x2="1026" y2="216" stroke="#A1A1AA" stroke-width="1.8"/>
+
+  <!-- Bottom 4 Target Boxes -->
+  
+  <g transform="translate(48, 216)">
+    <rect x="0" y="0" width="258" height="98" rx="11" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
+    <rect x="14" y="14" width="68" height="20" rx="4" fill="#1D4ED8"/>
+    <text x="48" y="28" text-anchor="middle" class="t-mono" font-size="10" font-weight="700" fill="#FFFFFF">WEB PWA</text>
+    <text x="90" y="29" class="t-mono" font-size="12.5" font-weight="700" fill="#111113">TabulaHost.Web</text>
+    <text x="14" y="54" class="t-sans" font-size="12" font-weight="500" fill="#52525B">ゼロインポート Wasm</text>
+    <text x="14" y="72" class="t-sans" font-size="12" font-weight="500" fill="#52525B">Cloudflare Workers</text>
+    <text x="14" y="89" class="t-mono" font-size="11" font-weight="600" fill="#63636E">tabula.showichiro.dev</text>
+  </g>
+  <g transform="translate(330, 216)">
+    <rect x="0" y="0" width="258" height="98" rx="11" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
+    <rect x="14" y="14" width="68" height="20" rx="4" fill="#C2410C"/>
+    <text x="48" y="28" text-anchor="middle" class="t-mono" font-size="10" font-weight="700" fill="#FFFFFF">DESKTOP</text>
+    <text x="90" y="29" class="t-mono" font-size="12.5" font-weight="700" fill="#111113">TabulaHost.Desktop</text>
+    <text x="14" y="54" class="t-sans" font-size="12" font-weight="500" fill="#52525B">Windows ネイティブ GUI</text>
+    <text x="14" y="72" class="t-sans" font-size="12" font-weight="500" fill="#52525B">ui.app.run</text>
+    <text x="14" y="89" class="t-mono" font-size="11" font-weight="600" fill="#63636E">dist/tabula.exe</text>
+  </g>
+  <g transform="translate(612, 216)">
+    <rect x="0" y="0" width="258" height="98" rx="11" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
+    <rect x="14" y="14" width="68" height="20" rx="4" fill="#059669"/>
+    <text x="48" y="28" text-anchor="middle" class="t-mono" font-size="10" font-weight="700" fill="#FFFFFF">MCP</text>
+    <text x="90" y="29" class="t-mono" font-size="12.5" font-weight="700" fill="#111113">pkg/mcp (stdio)</text>
+    <text x="14" y="54" class="t-sans" font-size="12" font-weight="500" fill="#52525B">JSON-RPC ツール提供</text>
+    <text x="14" y="72" class="t-sans" font-size="12" font-weight="500" fill="#52525B">generate / validate / SVG</text>
+    <text x="14" y="89" class="t-mono" font-size="11" font-weight="600" fill="#63636E">dist/tabula-mcp.exe</text>
+  </g>
+  <g transform="translate(894, 216)">
+    <rect x="0" y="0" width="258" height="98" rx="11" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
+    <rect x="14" y="14" width="68" height="20" rx="4" fill="#52525B"/>
+    <text x="48" y="28" text-anchor="middle" class="t-mono" font-size="10" font-weight="700" fill="#FFFFFF">VERIFY</text>
+    <text x="90" y="29" class="t-mono" font-size="12.5" font-weight="700" fill="#111113">TabulaHost.Mock</text>
+    <text x="14" y="54" class="t-sans" font-size="12" font-weight="500" fill="#52525B">pkg/verify + pkg/xml</text>
+    <text x="14" y="72" class="t-sans" font-size="12" font-weight="500" fill="#52525B">PBT · Formal · Mutation</text>
+    <text x="14" y="89" class="t-mono" font-size="11" font-weight="600" fill="#63636E">VM Fuzz (3,965 edges)</text>
+  </g>
+</svg>

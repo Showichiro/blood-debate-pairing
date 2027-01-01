@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="運営の暗黙知をアルゴリズム化し、ワンストップで配布">
+  <defs>
+    <style>
+      .t-sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; }
+      .t-mono { font-family: ui-monospace, 'SF Mono', 'Menlo', 'Cascadia Mono', monospace; font-variant-numeric: tabular-nums; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="1199" height="319" rx="18" fill="#0B0B0E" stroke="#27272A" stroke-width="1"/>
+
+  <!-- Column 1: Organizer Tacit Knowledge -->
+  <g transform="translate(36, 30)">
+    <text x="4" y="20" class="t-mono" font-size="11.5" font-weight="600" fill="#8E8E98">INPUT</text>
+    <text x="52" y="20" class="t-sans" font-size="15" font-weight="700" fill="#FAFAFA">運営の暗黙知（5項目）</text>
+    <rect x="0" y="34" width="348" height="226" rx="12" fill="#16161B" stroke="#27272A" stroke-width="1"/>
+    
+    <g transform="translate(14, 50)">
+      <rect x="0" y="0" width="320" height="32" rx="7" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <text x="12" y="20.5" class="t-mono" font-size="11" font-weight="600" fill="#8E8E98">01</text>
+      <text x="36" y="20.5" class="t-sans" font-size="13" font-weight="600" fill="#FAFAFA">同じチーム同士の再戦を回避</text>
+      <circle cx="302" cy="16" r="8" fill="#0B261E" stroke="#065F46" stroke-width="1"/>
+      <path d="M298.5 16 L301 18.5 L305.5 13.5" fill="none" stroke="#34D399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(14, 90)">
+      <rect x="0" y="0" width="320" height="32" rx="7" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <text x="12" y="20.5" class="t-mono" font-size="11" font-weight="600" fill="#8E8E98">02</text>
+      <text x="36" y="20.5" class="t-sans" font-size="13" font-weight="600" fill="#FAFAFA">同サークル（同門）対決を回避</text>
+      <circle cx="302" cy="16" r="8" fill="#0B261E" stroke="#065F46" stroke-width="1"/>
+      <path d="M298.5 16 L301 18.5 L305.5 13.5" fill="none" stroke="#34D399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(14, 130)">
+      <rect x="0" y="0" width="320" height="32" rx="7" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <text x="12" y="20.5" class="t-mono" font-size="11" font-weight="600" fill="#8E8E98">03</text>
+      <text x="36" y="20.5" class="t-sans" font-size="13" font-weight="600" fill="#FAFAFA">Aff / Neg の回数を均等に配分</text>
+      <circle cx="302" cy="16" r="8" fill="#0B261E" stroke="#065F46" stroke-width="1"/>
+      <path d="M298.5 16 L301 18.5 L305.5 13.5" fill="none" stroke="#34D399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(14, 170)">
+      <rect x="0" y="0" width="320" height="32" rx="7" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <text x="12" y="20.5" class="t-mono" font-size="11" font-weight="600" fill="#8E8E98">04</text>
+      <text x="36" y="20.5" class="t-sans" font-size="13" font-weight="600" fill="#FAFAFA">ジャッジ NG・参加R・連戦を配慮</text>
+      <circle cx="302" cy="16" r="8" fill="#0B261E" stroke="#065F46" stroke-width="1"/>
+      <path d="M298.5 16 L301 18.5 L305.5 13.5" fill="none" stroke="#34D399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(14, 210)">
+      <rect x="0" y="0" width="320" height="32" rx="7" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <text x="12" y="20.5" class="t-mono" font-size="11" font-weight="600" fill="#8E8E98">05</text>
+      <text x="36" y="20.5" class="t-sans" font-size="13" font-weight="600" fill="#FAFAFA">過去の練習試合履歴も自動で加味</text>
+      <circle cx="302" cy="16" r="8" fill="#0B261E" stroke="#065F46" stroke-width="1"/>
+      <path d="M298.5 16 L301 18.5 L305.5 13.5" fill="none" stroke="#34D399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <g transform="translate(394, 168)">
+    <line x1="0" y1="0" x2="26" y2="0" stroke="#52525B" stroke-width="2" stroke-linecap="round"/>
+    <path d="M20 -6 L28 0 L20 6" fill="none" stroke="#52525B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Column 2: Tabula Pairing Engine -->
+  <g transform="translate(432, 30)">
+    <text x="4" y="20" class="t-mono" font-size="11.5" font-weight="600" fill="#8E8E98">ENGINE</text>
+    <text x="62" y="20" class="t-sans" font-size="15" font-weight="700" fill="#FAFAFA">Tabula Pairing Engine</text>
+    <rect x="0" y="34" width="336" height="226" rx="12" fill="#16161B" stroke="#71717A" stroke-width="1.5"/>
+    <!-- Header bar -->
+    <path d="M12,34 H324 A12,12 0 0 1 336,46 V78 H0 V46 A12,12 0 0 1 12,34 Z" fill="#FAFAFA"/>
+    <text x="168" y="61" text-anchor="middle" class="t-sans" font-size="14" font-weight="700" fill="#09090B">1タップ自動生成 · リアルタイム判定</text>
+    
+    <g transform="translate(18, 94)">
+      <rect x="0" y="0" width="300" height="30" rx="7" fill="#23232B" stroke="#27272A" stroke-width="1"/>
+      <circle cx="14" cy="15" r="3.5" fill="#3B82F6"/>
+      <text x="26" y="19.5" class="t-sans" font-size="12.5" font-weight="600" fill="#FAFAFA">探索最適化 (1000 / 2500 / 5000回)</text>
+    </g>
+    <g transform="translate(18, 132)">
+      <rect x="0" y="0" width="300" height="30" rx="7" fill="#23232B" stroke="#27272A" stroke-width="1"/>
+      <circle cx="14" cy="15" r="3.5" fill="#3B82F6"/>
+      <text x="26" y="19.5" class="t-sans" font-size="12.5" font-weight="600" fill="#FAFAFA">固定（ロック）枠を 100% 維持</text>
+    </g>
+    <g transform="translate(18, 170)">
+      <rect x="0" y="0" width="300" height="30" rx="7" fill="#23232B" stroke="#27272A" stroke-width="1"/>
+      <circle cx="14" cy="15" r="3.5" fill="#3B82F6"/>
+      <text x="26" y="19.5" class="t-sans" font-size="12.5" font-weight="600" fill="#FAFAFA">奇数審判パネル (1 / 3 / 5 人)</text>
+    </g>
+    <g transform="translate(18, 208)">
+      <rect x="0" y="0" width="300" height="30" rx="7" fill="#23232B" stroke="#27272A" stroke-width="1"/>
+      <circle cx="14" cy="15" r="3.5" fill="#3B82F6"/>
+      <text x="26" y="19.5" class="t-sans" font-size="12.5" font-weight="600" fill="#FAFAFA">ゼロ依存 Wasm・端末内 0ms 実行</text>
+    </g>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <g transform="translate(778, 168)">
+    <line x1="0" y1="0" x2="26" y2="0" stroke="#52525B" stroke-width="2" stroke-linecap="round"/>
+    <path d="M20 -6 L28 0 L20 6" fill="none" stroke="#52525B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Column 3: One-Stop Distribution -->
+  <g transform="translate(816, 30)">
+    <text x="4" y="20" class="t-mono" font-size="11.5" font-weight="600" fill="#8E8E98">OUTPUT</text>
+    <text x="64" y="20" class="t-sans" font-size="15" font-weight="700" fill="#FAFAFA">ワンストップ配布</text>
+    <rect x="0" y="34" width="348" height="226" rx="12" fill="#16161B" stroke="#27272A" stroke-width="1"/>
+    
+    <g transform="translate(14, 50)">
+      <rect x="0" y="0" width="320" height="42" rx="8" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <rect x="12" y="12" width="4" height="18" rx="2" fill="#3B82F6"/>
+      <text x="26" y="18.5" class="t-sans" font-size="13" font-weight="700" fill="#FAFAFA">テキストコピー</text>
+      <text x="26" y="34" class="t-sans" font-size="11.5" font-weight="500" fill="#A1A1AA">LINE / Discord へ即貼り付け</text>
+    </g>
+    <g transform="translate(14, 100)">
+      <rect x="0" y="0" width="320" height="42" rx="8" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <rect x="12" y="12" width="4" height="18" rx="2" fill="#EA580C"/>
+      <text x="26" y="18.5" class="t-sans" font-size="13" font-weight="700" fill="#FAFAFA">閲覧専用 URL</text>
+      <text x="26" y="34" class="t-sans" font-size="11.5" font-weight="500" fill="#A1A1AA">#view= 圧縮リンクで改変防止</text>
+    </g>
+    <g transform="translate(14, 150)">
+      <rect x="0" y="0" width="320" height="42" rx="8" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <rect x="12" y="12" width="4" height="18" rx="2" fill="#3B82F6"/>
+      <text x="26" y="18.5" class="t-sans" font-size="13" font-weight="700" fill="#FAFAFA">A4 ポスター / PDF</text>
+      <text x="26" y="34" class="t-sans" font-size="11.5" font-weight="500" fill="#A1A1AA">pkg/xml 厳密 SVG 出力・印刷</text>
+    </g>
+    <g transform="translate(14, 200)">
+      <rect x="0" y="0" width="320" height="42" rx="8" fill="#1B1B22" stroke="#22222A" stroke-width="1"/>
+      <rect x="12" y="12" width="4" height="18" rx="2" fill="#EA580C"/>
+      <text x="26" y="18.5" class="t-sans" font-size="13" font-weight="700" fill="#FAFAFA">オフライン PWA</text>
+      <text x="26" y="34" class="t-sans" font-size="11.5" font-weight="500" fill="#A1A1AA">圏外の会場でも作成・閲覧 OK</text>
+    </g>
+  </g>
+</svg>
