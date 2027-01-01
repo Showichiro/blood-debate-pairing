@@ -1019,8 +1019,7 @@ test "fuzz: constraints + judge normalization + penalty invariants" (seed: u64, 
         if h != .Ok { hard_count += 1u64 }
     }
     assert hard_count == count_hard_violations(s)
-    let _ = format_schedule_text(s)
-    let _ = format_schedule_csv(s)
+    assert total_penalty(s) >= 0
 }
 
 priv fn fuzz_name(prefix: str, idx: u64, pick: u64) -> str {
