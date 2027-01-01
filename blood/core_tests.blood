@@ -219,21 +219,122 @@ test "apply_show_toast, Msg.UndoToast, and Msg.DismissToast manage transient ban
     assert s.toast_undo_json == ""
 }
 
-test "format_schedule_svg emits valid Warm Paper Light poster SVG with XML escaping" {
+fn assert_valid_svg_xml(doc: str) -> (u64, Vec<str>, Vec<str>) {
+    let sc = xml.Scanner.new()
+    sc.push(doc)
+    sc.finish()
+    let stack = Vec.new<str>()
+    let texts = Vec.new<str>()
+    let print_parts = Vec.new<str>()
+    let elem_count: u64 = 0u64
+    let saw_root = false
+    loop {
+        match (try sc.next()) {
+            .Ok(.Token { token }) => {
+                let buf = sc.buffer()
+                match token.kind {
+                    .StartTag => {
+                        let name = std.text.from_utf8_lossy(token.qualified(buf))
+                        if stack.is_empty() {
+                            assert !saw_root
+                            assert name == "svg"
+                            saw_root = true
+                        }
+                        if token.attr(buf, "data-print-part") is .Some(attr) {
+                            print_parts.push(attr.value(buf))
+                        }
+                        stack.push(name)
+                        elem_count += 1u64
+                    },
+                    .EmptyTag => {
+                        let name = std.text.from_utf8_lossy(token.qualified(buf))
+                        assert saw_root
+                        if token.attr(buf, "data-print-part") is .Some(attr) {
+                            print_parts.push(attr.value(buf))
+                        }
+                        elem_count += 1u64
+                    },
+                    .EndTag => {
+                        let name = std.text.from_utf8_lossy(token.qualified(buf))
+                        assert !stack.is_empty()
+                        let open = stack[stack.len() - 1u64].clone()
+                        stack.truncate(stack.len() - 1u64)
+                        assert open == name
+                    },
+                    .Text => {
+                        texts.push(xml.decode(token.content(buf)))
+                    },
+                    .Pi | .Comment | .Cdata | .Declaration => {},
+                }
+            },
+            .Ok(.Eof) => break,
+            .Ok(.NeedMore) => assert false,
+            .Err(_) => assert false,
+        }
+    }
+    assert saw_root
+    assert stack.is_empty()
+    assert elem_count > 5u64
+    (elem_count, texts, print_parts)
+}
+
+test "format_schedule_svg emits strictly valid XML 1.0 poster SVG verified by pkg/xml" {
     let s = Model {}
     s.team_names[0] = "Team A & B <1>"
-    s.judge_names[0] = "Judge \"X\""
+    s.team_names[1] = "早稲田 \"A\" > 慶應"
+    s.judge_names[0] = "Judge \"X\" & <Y>"
     let full = format_schedule_svg(s, 0u8)
-    assert std.text.contains(full, "<svg xmlns=\"http://www.w3.org/2000/svg\"")
-    assert std.text.contains(full, "</svg>")
-    assert std.text.contains(full, "Tabula — ディベート対戦表")
-    assert std.text.contains(full, "全ラウンド")
-    assert std.text.contains(full, "Aff")
-    assert std.text.contains(full, "Neg")
+    let (_, texts, parts) = assert_valid_svg_xml(full)
+
+    let has_title = false
+    let has_scope = false
+    let has_aff = false
+    let has_neg = false
+    let has_team0 = false
+    let has_team1 = false
+    let has_judge0 = false
+    for t in texts {
+        if t == "Tabula — ディベート対戦表" { has_title = true }
+        if t == "全ラウンド" { has_scope = true }
+        if t == "Aff" { has_aff = true }
+        if t == "Neg" { has_neg = true }
+        if t == "Team A & B <1>" { has_team0 = true }
+        if t == "早稲田 \"A\" > 慶應" { has_team1 = true }
+        if std.text.contains(t, "Judge \"X\" & <Y>") { has_judge0 = true }
+    }
+    assert has_title && has_scope && has_aff && has_neg
+    assert has_team0 && has_team1 && has_judge0
     assert std.text.contains(full, "Team A &amp; B &lt;1&gt;")
     assert !std.text.contains(full, "Team A & B <1>")
 
+    let has_hdr = false
+    let has_rnd = false
+    let has_ftr = false
+    for p in parts {
+        if p == "header" { has_hdr = true }
+        if p == "round" { has_rnd = true }
+        if p == "footer" { has_ftr = true }
+    }
+    assert has_hdr && has_rnd && has_ftr
+
+    // Round-filtered SVG also parses cleanly with pkg/xml
     let r1 = format_schedule_svg(s, 1u8)
+    let (_, _, _) = assert_valid_svg_xml(r1)
     assert std.text.contains(r1, "Round 1")
     assert !std.text.contains(r1, "Round 2")
+
+    // 3-judge panel SVG parses cleanly with pkg/xml
+    let s3 = Model {}
+    s3.judges_per_match = 3u8
+    s3.team_names[0] = "チームα & β"
+    s3.judge_names[0] = "審判<1>"
+    s3.judge_names[1] = "審判&2"
+    s3.judge_names[2] = "審判\"3\""
+    let j3 = format_schedule_svg(s3, 0u8)
+    let (_, j3_texts, _) = assert_valid_svg_xml(j3)
+    let has_j3_label = false
+    for t in j3_texts {
+        if t == "Judge:" { has_j3_label = true }
+    }
+    assert has_j3_label
 }

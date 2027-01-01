@@ -20,7 +20,7 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 # Reuse staged std & pkg/ui libraries if present
 if (-not (Test-Path (Join-Path $stage 'pkg\ui\ui.blood'))) {
-    $libs = @('std', 'pkg\verify', 'pkg\abi', 'pkg\color', 'pkg\gpu', 'pkg\motion', 'pkg\ui')
+    $libs = @('std', 'pkg\verify', 'pkg\abi', 'pkg\color', 'pkg\gpu', 'pkg\motion', 'pkg\xml', 'pkg\ui')
     foreach ($lib in $libs) {
         $src = Join-Path $BloodRoot $lib
         $dst = Join-Path $stage $lib
@@ -28,7 +28,7 @@ if (-not (Test-Path (Join-Path $stage 'pkg\ui\ui.blood'))) {
         & robocopy $src $dst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "robocopy failed for $lib" }
     }
-    $workspace = 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/app", "pkg/tabula_desktop"] }' + "`n"
+    $workspace = 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/xml", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/app", "pkg/tabula_desktop"] }' + "`n"
     [System.IO.File]::WriteAllText((Join-Path $stage 'workspace.blood'), $workspace, $utf8NoBom)
 }
 

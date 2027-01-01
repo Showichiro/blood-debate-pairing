@@ -1,7 +1,7 @@
 # Tabula — ディベート対戦表
 
 **「大会も練習会も、もっと気軽に。」**  
-ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.28（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
+ディベート大会運営のノウハウをアルゴリズム化し、対戦表の作成から配布までワンストップで完結する **[Blood](https://github.com/anomalyco/blood) v0.0.29（WebAssembly / `pkg/ui/web` + WebGPU・Canvas 2D）** 製 Web アプリです。
 
 - **ライブ公開（Cloudflare Workers）:** https://tabula.showichiro.dev/
 - **Cloudflare Workers 設定:** `cloudflare.config.ts`（`cf` 1.4 ネイティブ設定・Static Assets `./docs` / カスタムドメイン `tabula.showichiro.dev`）を同梱（`npm run deploy` / `npx cf deploy docs` でデプロイ可能）
@@ -34,7 +34,7 @@
 ## 構成
 
 - **`blood/`（18モジュール・`namespace preview`）:**
-  - 純粋コア: `constants.blood`, `model.blood`, `history.blood`, `constraints.blood`（`IssueCode` / `RuleMeta`）, `optimizer.blood`, `codec.blood`
+  - 純粋コア: `constants.blood`, `model.blood`, `history.blood`, `constraints.blood`（`IssueCode` / `RuleMeta`）, `optimizer.blood`, `codec.blood`, `export_svg.blood`（`pkg/xml` のバリデート付き `xml.Writer` で厳密な XML 1.0 ポスター SVG を出力）
   - 抽象ホスト効果 & Web アダプタ: `host_effect.blood`（`service TabulaHost`）, `host_web.blood`（`layer TabulaHost.Web`）, `frame.blood`
   - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`（`on_with_host`）
   - 単体・検証テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む）, `verify_tests.blood`（`pkg/verify` による PBT プロパティテスト・有限状態モデル検査 `Proved`・ミューテーション検査 `verify.breaks`・時相活性 `Spec.liveness`・`Statechart` Mermaid 生成・Wasm ビルドからは除外）

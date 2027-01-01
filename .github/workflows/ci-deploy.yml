@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  BLOOD_VERSION: "0.0.28"
-  BLOOD_REPO_SHA: "c3b7430d145ebedb7248e0b92a86780d14c8c211"
+  BLOOD_VERSION: "0.0.29"
+  BLOOD_REPO_SHA: "e81cbcb1b714fe58b5f7105029795fb684385674"
 
 jobs:
   build-and-test:
@@ -57,7 +57,7 @@ jobs:
           git -C "${RUNNER_TEMP}/blood-repo" init
           git -C "${RUNNER_TEMP}/blood-repo" remote add origin https://github.com/anomalyco/blood.git
           git -C "${RUNNER_TEMP}/blood-repo" sparse-checkout init --cone
-          git -C "${RUNNER_TEMP}/blood-repo" sparse-checkout set std pkg/verify pkg/abi pkg/color pkg/gpu pkg/motion pkg/ui
+          git -C "${RUNNER_TEMP}/blood-repo" sparse-checkout set std pkg/verify pkg/abi pkg/color pkg/gpu pkg/motion pkg/xml pkg/ui
           git -C "${RUNNER_TEMP}/blood-repo" fetch --depth 1 origin "${BLOOD_REPO_SHA}"
           git -C "${RUNNER_TEMP}/blood-repo" checkout FETCH_HEAD
 

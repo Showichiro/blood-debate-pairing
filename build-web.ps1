@@ -66,6 +66,7 @@ if (-not (Test-Path $uiEntry)) {
         (Join-Path 'pkg' 'color'),
         (Join-Path 'pkg' 'gpu'),
         (Join-Path 'pkg' 'motion'),
+        (Join-Path 'pkg' 'xml'),
         (Join-Path 'pkg' 'ui')
     )
     foreach ($lib in $libs) {
@@ -73,7 +74,7 @@ if (-not (Test-Path $uiEntry)) {
         $dst = Join-Path $stage $lib
         Copy-DirMirror $src $dst
     }
-    $workspace = 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/preview"] }' + "`n"
+    $workspace = 'Workspace { members: ["std", "pkg/verify", "pkg/abi", "pkg/color", "pkg/gpu", "pkg/motion", "pkg/xml", "pkg/ui", "pkg/ui/tokens", "pkg/ui/authority", "pkg/ui/doc", "pkg/ui/handoff", "pkg/ui/render_plan", "pkg/ui/web", "pkg/preview"] }' + "`n"
     [System.IO.File]::WriteAllText((Join-Path $stage 'workspace.blood'), $workspace, $utf8NoBom)
 }
 

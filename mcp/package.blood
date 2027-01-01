@@ -5,5 +5,6 @@ Package {
     deps: [
         Dep { name: "mcp", source: .Path { path: "../mcp" } },
         Dep { name: "mcp.stdio", source: .Path { path: "../mcp/stdio" }, caps: [.Stdio] },
+        Dep { name: "xml", source: .Path { path: "../xml" } },
     ]
 }

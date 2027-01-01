@@ -5,6 +5,7 @@ Package {
         Dep { name: "ui", source: .Path { path: "../ui" }, allow_ffi: true },
         Dep { name: "ui.app", source: .Path { path: "../ui/app" }, allow_ffi: true },
         Dep { name: "ui.tokens", source: .Path { path: "../ui/tokens" } },
+        Dep { name: "xml", source: .Path { path: "../xml" } },
     ]
     batches: [Batch { name: "tabula_desktop", include: ["pkg/tabula_desktop/*.blood"] }]
 }

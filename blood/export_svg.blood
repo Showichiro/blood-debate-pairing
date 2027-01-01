@@ -1,51 +1,104 @@
 /// Tabula — Pure-Blood printable venue posting poster exporter (SVG 1.1, Warm Paper Light).
-/// Zero external deps, zero unsafe, zero Wasm imports. Strictly XML-escapes all user text.
+/// Uses `pkg/xml`'s validating `xml.Writer` for strictly well-formed XML 1.0 output.
+/// Zero unsafe, zero FFI, zero Wasm imports.
 namespace preview
 
-fn xml_escape(raw: str) -> str {
-    let s1 = std.text.replace(raw, "&", "&amp;")
-    let s2 = std.text.replace(s1, "<", "&lt;")
-    let s3 = std.text.replace(s2, ">", "&gt;")
-    let s4 = std.text.replace(s3, "\"", "&quot;")
-    std.text.replace(s4, "'", "&apos;")
+fn write_svg_rect(
+    mut w: xml.Writer,
+    x: str,
+    y: str,
+    width: str,
+    height: str,
+    rx: str,
+    fill: str,
+    stroke: str = "",
+    stroke_width: str = "",
+) fails { xml.Writer.Error } {
+    w.begin_element("rect")?
+    w.attr("x", x)?
+    w.attr("y", y)?
+    w.attr("width", width)?
+    w.attr("height", height)?
+    if !rx.is_empty() { w.attr("rx", rx)? }
+    w.attr("fill", fill)?
+    if !stroke.is_empty() { w.attr("stroke", stroke)? }
+    if !stroke_width.is_empty() { w.attr("stroke-width", stroke_width)? }
+    w.end_element()?
 }
 
-fn push_svg_header(mut out: str, total_w: u64, total_h: u64, scope_label: str, summary: str) {
-    std.text.push(mut out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
-    std.text.push(mut out, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"${total_w}\" height=\"${total_h}\" viewBox=\"0 0 ${total_w} ${total_h}\" preserveAspectRatio=\"xMidYMin meet\">\n")
-    std.text.push(mut out, "<defs>\n")
-    std.text.push(mut out, "  <style>\n")
-    std.text.push(mut out, "    .t-sans { font-family: \"Inter\", \"IBM Plex Sans JP\", \"Hiragino Sans\", \"Yu Gothic UI\", \"Segoe UI\", sans-serif; }\n")
-    std.text.push(mut out, "    .t-num { font-variant-numeric: tabular-nums; }\n")
-    std.text.push(mut out, "  </style>\n")
-    std.text.push(mut out, "</defs>\n")
-    // Crisp white print-friendly outer canvas background
-    std.text.push(mut out, "<rect x=\"0\" y=\"0\" width=\"${total_w}\" height=\"${total_h}\" fill=\"#FFFFFF\"/>\n")
-    std.text.push(mut out, "<g data-print-part=\"header\" data-h=\"136\">\n")
-    // Option A Pairing Matrix "T" brand mark (scaled cleanly at 48, 44 -> 56x56)
-    std.text.push(mut out, "<g transform=\"translate(48,44) scale(0.875)\">\n")
-    std.text.push(mut out, "  <rect x=\"1\" y=\"1\" width=\"62\" height=\"62\" rx=\"14\" fill=\"#09090B\" stroke=\"#27272A\" stroke-width=\"2\"/>\n")
-    std.text.push(mut out, "  <rect x=\"13\" y=\"14\" width=\"38\" height=\"8\" rx=\"2.5\" fill=\"#F4F4F5\"/>\n")
-    std.text.push(mut out, "  <rect x=\"28\" y=\"21\" width=\"8\" height=\"29\" rx=\"2.5\" fill=\"#F4F4F5\"/>\n")
-    std.text.push(mut out, "  <rect x=\"13\" y=\"27\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#52525B\"/>\n")
-    std.text.push(mut out, "  <rect x=\"41\" y=\"27\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#52525B\"/>\n")
-    std.text.push(mut out, "  <rect x=\"13\" y=\"40\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#3F3F46\"/>\n")
-    std.text.push(mut out, "  <rect x=\"41\" y=\"40\" width=\"10\" height=\"9\" rx=\"2\" fill=\"#3F3F46\"/>\n")
-    std.text.push(mut out, "</g>\n")
-    // Title & metadata
-    std.text.push(mut out, "<text x=\"122\" y=\"72\" class=\"t-sans\" font-size=\"30\" font-weight=\"700\" fill=\"#111113\">Tabula — ディベート対戦表</text>\n")
-    let esc_sum = xml_escape(summary)
-    std.text.push(mut out, "<text x=\"122\" y=\"98\" class=\"t-sans t-num\" font-size=\"15\" font-weight=\"500\" fill=\"#52525B\">${esc_sum}</text>\n")
-    // Scope pill on top right
-    let esc_scope = xml_escape(scope_label)
-    std.text.push(mut out, "<rect x=\"980\" y=\"52\" width=\"172\" height=\"40\" rx=\"8\" fill=\"#111113\"/>\n")
-    std.text.push(mut out, "<text x=\"1066\" y=\"78\" text-anchor=\"middle\" class=\"t-sans t-num\" font-size=\"16\" font-weight=\"600\" fill=\"#FFFFFF\">${esc_scope}</text>\n")
-    std.text.push(mut out, "<line x1=\"48\" y1=\"124\" x2=\"1152\" y2=\"124\" stroke=\"#DCDCD6\" stroke-width=\"1.5\"/>\n")
-    std.text.push(mut out, "</g>\n")
+fn write_svg_line(
+    mut w: xml.Writer,
+    x1: str,
+    y1: str,
+    x2: str,
+    y2: str,
+    stroke: str,
+    stroke_width: str,
+) fails { xml.Writer.Error } {
+    w.begin_element("line")?
+    w.attr("x1", x1)?
+    w.attr("y1", y1)?
+    w.attr("x2", x2)?
+    w.attr("y2", y2)?
+    w.attr("stroke", stroke)?
+    w.attr("stroke-width", stroke_width)?
+    w.end_element()?
 }
 
-fn push_svg_match_row(
-    mut out: str,
+fn write_svg_text(
+    mut w: xml.Writer,
+    x: str,
+    y: str,
+    cls: str,
+    font_size: str,
+    font_weight: str,
+    fill: str,
+    body: str,
+    anchor: str = "",
+) fails { xml.Writer.Error } {
+    w.begin_element("text")?
+    w.attr("x", x)?
+    w.attr("y", y)?
+    if !anchor.is_empty() { w.attr("text-anchor", anchor)? }
+    w.attr("class", cls)?
+    w.attr("font-size", font_size)?
+    w.attr("font-weight", font_weight)?
+    w.attr("fill", fill)?
+    w.text(body)?
+    w.end_element()?
+}
+
+fn write_svg_header(
+    mut w: xml.Writer,
+    scope_label: str,
+    summary: str,
+) fails { xml.Writer.Error } {
+    w.element("g", { mut w =>
+        w.attr("data-print-part", "header")?
+        w.attr("data-h", "136")?
+        // Option A Pairing Matrix "T" brand mark (scaled cleanly at 48, 44 -> 56x56)
+        w.element("g", { mut w =>
+            w.attr("transform", "translate(48,44) scale(0.875)")?
+            write_svg_rect(mut w, "1", "1", "62", "62", "14", "#09090B", "#27272A", "2")?
+            write_svg_rect(mut w, "13", "14", "38", "8", "2.5", "#F4F4F5")?
+            write_svg_rect(mut w, "28", "21", "8", "29", "2.5", "#F4F4F5")?
+            write_svg_rect(mut w, "13", "27", "10", "9", "2", "#52525B")?
+            write_svg_rect(mut w, "41", "27", "10", "9", "2", "#52525B")?
+            write_svg_rect(mut w, "13", "40", "10", "9", "2", "#3F3F46")?
+            write_svg_rect(mut w, "41", "40", "10", "9", "2", "#3F3F46")?
+        })?
+        // Title & metadata
+        write_svg_text(mut w, "122", "72", "t-sans", "30", "700", "#111113", "Tabula — ディベート対戦表")?
+        write_svg_text(mut w, "122", "98", "t-sans t-num", "15", "500", "#52525B", summary)?
+        // Scope pill on top right
+        write_svg_rect(mut w, "980", "52", "172", "40", "8", "#111113")?
+        write_svg_text(mut w, "1066", "78", "t-sans t-num", "16", "600", "#FFFFFF", scope_label, "middle")?
+        write_svg_line(mut w, "48", "124", "1152", "124", "#DCDCD6", "1.5")?
+    })?
+}
+
+fn write_svg_match_row(
+    mut w: xml.Writer,
     y: u64,
     row_h: u64,
     room: u8,
@@ -54,7 +107,7 @@ fn push_svg_match_row(
     judge_line: str,
     has_multi_judge: bool,
     is_last: bool,
-) {
+) fails { xml.Writer.Error } {
     let mid_y = y + (if has_multi_judge { 32u64 } else { row_h / 2u64 })
     let pill_y = mid_y - 20u64
     let pill_h: u64 = 40u64
@@ -62,41 +115,38 @@ fn push_svg_match_row(
     let badge_y = mid_y - 12u64
 
     // Room label
-    std.text.push(mut out, "<text x=\"72\" y=\"${text_y}\" class=\"t-sans t-num\" font-size=\"16\" font-weight=\"600\" fill=\"#52525B\">Room ${room}</text>\n")
+    write_svg_text(mut w, "72", "${text_y}", "t-sans t-num", "16", "600", "#52525B", "Room ${room}")?
 
     // Aff pill + badge
-    let esc_aff = xml_escape(aff_name)
-    std.text.push(mut out, "<rect x=\"164\" y=\"${pill_y}\" width=\"316\" height=\"${pill_h}\" rx=\"8\" fill=\"#EFF6FF\" stroke=\"#BFDBFE\" stroke-width=\"1\"/>\n")
-    std.text.push(mut out, "<rect x=\"176\" y=\"${badge_y}\" width=\"44\" height=\"24\" rx=\"4\" fill=\"#1D4ED8\"/>\n")
-    std.text.push(mut out, "<text x=\"198\" y=\"${badge_y + 17}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"12\" font-weight=\"700\" fill=\"#FFFFFF\">Aff</text>\n")
-    std.text.push(mut out, "<text x=\"232\" y=\"${text_y}\" class=\"t-sans\" font-size=\"16\" font-weight=\"600\" fill=\"#1E3A8A\">${esc_aff}</text>\n")
+    write_svg_rect(mut w, "164", "${pill_y}", "316", "${pill_h}", "8", "#EFF6FF", "#BFDBFE", "1")?
+    write_svg_rect(mut w, "176", "${badge_y}", "44", "24", "4", "#1D4ED8")?
+    write_svg_text(mut w, "198", "${badge_y + 17}", "t-sans", "12", "700", "#FFFFFF", "Aff", "middle")?
+    write_svg_text(mut w, "232", "${text_y}", "t-sans", "16", "600", "#1E3A8A", aff_name)?
 
     // vs separator
-    std.text.push(mut out, "<text x=\"506\" y=\"${text_y}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"14\" font-weight=\"500\" fill=\"#63636E\">vs</text>\n")
+    write_svg_text(mut w, "506", "${text_y}", "t-sans", "14", "500", "#63636E", "vs", "middle")?
 
     // Neg pill + badge
-    let esc_neg = xml_escape(neg_name)
-    std.text.push(mut out, "<rect x=\"532\" y=\"${pill_y}\" width=\"316\" height=\"${pill_h}\" rx=\"8\" fill=\"#FFF7ED\" stroke=\"#FED7AA\" stroke-width=\"1\"/>\n")
-    std.text.push(mut out, "<rect x=\"544\" y=\"${badge_y}\" width=\"44\" height=\"24\" rx=\"4\" fill=\"#C2410C\"/>\n")
-    std.text.push(mut out, "<text x=\"566\" y=\"${badge_y + 17}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"12\" font-weight=\"700\" fill=\"#FFFFFF\">Neg</text>\n")
-    std.text.push(mut out, "<text x=\"600\" y=\"${text_y}\" class=\"t-sans\" font-size=\"16\" font-weight=\"600\" fill=\"#7C2D12\">${esc_neg}</text>\n")
+    write_svg_rect(mut w, "532", "${pill_y}", "316", "${pill_h}", "8", "#FFF7ED", "#FED7AA", "1")?
+    write_svg_rect(mut w, "544", "${badge_y}", "44", "24", "4", "#C2410C")?
+    write_svg_text(mut w, "566", "${badge_y + 17}", "t-sans", "12", "700", "#FFFFFF", "Neg", "middle")?
+    write_svg_text(mut w, "600", "${text_y}", "t-sans", "16", "600", "#7C2D12", neg_name)?
 
     // Judge(s)
-    let esc_j = xml_escape(judge_line)
     if has_multi_judge {
-        std.text.push(mut out, "<text x=\"872\" y=\"${mid_y + 5}\" class=\"t-sans\" font-size=\"13\" font-weight=\"500\" fill=\"#52525B\">Judge:</text>\n")
-        std.text.push(mut out, "<text x=\"872\" y=\"${mid_y + 28}\" class=\"t-sans\" font-size=\"14\" font-weight=\"500\" fill=\"#111113\">${esc_j}</text>\n")
+        write_svg_text(mut w, "872", "${mid_y + 5}", "t-sans", "13", "500", "#52525B", "Judge:")?
+        write_svg_text(mut w, "872", "${mid_y + 28}", "t-sans", "14", "500", "#111113", judge_line)?
     } else {
-        std.text.push(mut out, "<text x=\"872\" y=\"${text_y}\" class=\"t-sans\" font-size=\"15\" font-weight=\"500\" fill=\"#52525B\">Judge: ${esc_j}</text>\n")
+        write_svg_text(mut w, "872", "${text_y}", "t-sans", "15", "500", "#52525B", "Judge: ${judge_line}")?
     }
 
     if !is_last {
         let sep_y = y + row_h
-        std.text.push(mut out, "<line x1=\"48\" y1=\"${sep_y}\" x2=\"1152\" y2=\"${sep_y}\" stroke=\"#ECECE7\" stroke-width=\"1\"/>\n")
+        write_svg_line(mut w, "48", "${sep_y}", "1152", "${sep_y}", "#ECECE7", "1")?
     }
 }
 
-pub fn format_schedule_svg(s: Model, round_filter: u8) -> str {
+fn build_schedule_svg(s: Model, round_filter: u8) -> str fails { xml.Writer.Error } {
     let total_w: u64 = 1200u64
     let rooms = rooms_of(s)
     let mc = active_match_count(s)
@@ -132,17 +182,33 @@ pub fn format_schedule_svg(s: Model, round_filter: u8) -> str {
     let total_h = top_y + content_h + footer_h
 
     let scope_label = if round_filter == 0u8 { "全ラウンド" } else { "Round ${round_filter}" }
-    let esc_scope = xml_escape(scope_label)
     let tc = count_active_teams(s)
     let jc = count_active_judges(s)
     let summary = "${tc}チーム · ${jc}ジャッジ · ${shown_matches}試合"
 
-    let out = std.text.with_capacity(4096)
-    push_svg_header(mut out, total_w, total_h, scope_label, summary)
+    let w = xml.Writer.with_capacity(4096, xml.Writer.Options { indent: .Spaces(2) })
+    w.declaration()?
+    w.begin_element("svg")?
+    w.attr("xmlns", "http://www.w3.org/2000/svg")?
+    w.attr("width", "${total_w}")?
+    w.attr("height", "${total_h}")?
+    w.attr("viewBox", "0 0 ${total_w} ${total_h}")?
+    w.attr("preserveAspectRatio", "xMidYMin meet")?
+
+    w.element("defs", { mut w =>
+        w.text_element(
+            "style",
+            ".t-sans { font-family: \"Inter\", \"IBM Plex Sans JP\", \"Hiragino Sans\", \"Yu Gothic UI\", \"Segoe UI\", sans-serif; } .t-num { font-variant-numeric: tabular-nums; }",
+        )?
+    })?
+
+    // Crisp white print-friendly outer canvas background
+    write_svg_rect(mut w, "0", "0", "${total_w}", "${total_h}", "", "#FFFFFF")?
+    write_svg_header(mut w, scope_label, summary)?
 
     if shown_rounds == 0u64 {
-        std.text.push(mut out, "<rect x=\"48\" y=\"${top_y}\" width=\"1104\" height=\"120\" rx=\"12\" fill=\"#FFFFFF\" stroke=\"#DCDCD6\" stroke-width=\"1.2\"/>\n")
-        std.text.push(mut out, "<text x=\"600\" y=\"${top_y + 66}\" text-anchor=\"middle\" class=\"t-sans\" font-size=\"18\" font-weight=\"500\" fill=\"#52525B\">表示する対戦がありません</text>\n")
+        write_svg_rect(mut w, "48", "${top_y}", "1104", "120", "12", "#FFFFFF", "#DCDCD6", "1.2")?
+        write_svg_text(mut w, "600", "${top_y + 66}", "t-sans", "18", "500", "#52525B", "表示する対戦がありません", "middle")?
     } else {
         let cur_y = top_y
         for r in 1..=rounds {
@@ -154,43 +220,60 @@ pub fn format_schedule_svg(s: Model, round_filter: u8) -> str {
             let card_h = card_hdr_h + r_len * row_h
 
             // Round card container
-            std.text.push(mut out, "<g data-print-part=\"round\" data-y=\"${cur_y}\" data-h=\"${card_h}\">\n")
-            std.text.push(mut out, "<rect x=\"48\" y=\"${cur_y}\" width=\"1104\" height=\"${card_h}\" rx=\"12\" fill=\"#FFFFFF\" stroke=\"#D4D4D8\" stroke-width=\"1.2\"/>\n")
-            // Card header bar (rounded top via inner clip-free overlay rect + bottom line)
-            std.text.push(mut out, "<path d=\"M60,${cur_y} H1140 A12,12 0 0 1 1152,${cur_y + 12} V${cur_y + card_hdr_h} H48 V${cur_y + 12} A12,12 0 0 1 60,${cur_y} Z\" fill=\"#FAFAF8\"/>\n")
-            std.text.push(mut out, "<line x1=\"48\" y1=\"${cur_y + card_hdr_h}\" x2=\"1152\" y2=\"${cur_y + card_hdr_h}\" stroke=\"#D4D4D8\" stroke-width=\"1\"/>\n")
-            std.text.push(mut out, "<text x=\"72\" y=\"${cur_y + 33}\" class=\"t-sans t-num\" font-size=\"20\" font-weight=\"700\" fill=\"#111113\">Round ${r}</text>\n")
-            std.text.push(mut out, "<text x=\"176\" y=\"${cur_y + 32}\" class=\"t-sans t-num\" font-size=\"14\" font-weight=\"500\" fill=\"#63636E\">${r_len}試合</text>\n")
+            w.element("g", { mut w =>
+                w.attr("data-print-part", "round")?
+                w.attr("data-y", "${cur_y}")?
+                w.attr("data-h", "${card_h}")?
+                write_svg_rect(mut w, "48", "${cur_y}", "1104", "${card_h}", "12", "#FFFFFF", "#D4D4D8", "1.2")?
+                // Card header bar (rounded top via inner clip-free overlay path + bottom line)
+                w.begin_element("path")?
+                w.attr("d", "M60,${cur_y} H1140 A12,12 0 0 1 1152,${cur_y + 12} V${cur_y + card_hdr_h} H48 V${cur_y + 12} A12,12 0 0 1 60,${cur_y} Z")?
+                w.attr("fill", "#FAFAF8")?
+                w.end_element()?
+                write_svg_line(mut w, "48", "${cur_y + card_hdr_h}", "1152", "${cur_y + card_hdr_h}", "#D4D4D8", "1")?
+                write_svg_text(mut w, "72", "${cur_y + 33}", "t-sans t-num", "20", "700", "#111113", "Round ${r}")?
+                write_svg_text(mut w, "176", "${cur_y + 32}", "t-sans t-num", "14", "500", "#63636E", "${r_len}試合")?
 
-            let row_y = cur_y + card_hdr_h
-            for m in r_base..r_end {
-                let is_last = (m + 1u64) == r_end
-                push_svg_match_row(
-                    mut out,
-                    row_y,
-                    row_h,
-                    match_room(s, m),
-                    team_name_at(s, s.aff[m]),
-                    team_name_at(s, s.neg[m]),
-                    export_judge_line(s, m),
-                    multi_j,
-                    is_last,
-                )
-                row_y += row_h
-            }
-            std.text.push(mut out, "</g>\n")
+                let row_y = cur_y + card_hdr_h
+                for m in r_base..r_end {
+                    let is_last = (m + 1u64) == r_end
+                    write_svg_match_row(
+                        mut w,
+                        row_y,
+                        row_h,
+                        match_room(s, m),
+                        team_name_at(s, s.aff[m]),
+                        team_name_at(s, s.neg[m]),
+                        export_judge_line(s, m),
+                        multi_j,
+                        is_last,
+                    )?
+                    row_y += row_h
+                }
+            })?
             cur_y += card_h + card_gap
         }
     }
 
     let foot_y = total_h - 28u64
     let foot_top = foot_y - 26u64
-    std.text.push(mut out, "<g data-print-part=\"footer\" data-y=\"${foot_top}\" data-h=\"46\">\n")
-    std.text.push(mut out, "<text x=\"48\" y=\"${foot_y}\" class=\"t-sans\" font-size=\"13\" font-weight=\"500\" fill=\"#63636E\">Generated by Tabula · ディベート対戦表</text>\n")
-    std.text.push(mut out, "<text x=\"1152\" y=\"${foot_y}\" text-anchor=\"end\" class=\"t-sans t-num\" font-size=\"13\" font-weight=\"500\" fill=\"#63636E\">${esc_scope}</text>\n")
-    std.text.push(mut out, "</g>\n")
-    std.text.push(mut out, "</svg>\n")
-    out
+    w.element("g", { mut w =>
+        w.attr("data-print-part", "footer")?
+        w.attr("data-y", "${foot_top}")?
+        w.attr("data-h", "46")?
+        write_svg_text(mut w, "48", "${foot_y}", "t-sans", "13", "500", "#63636E", "Generated by Tabula · ディベート対戦表")?
+        write_svg_text(mut w, "1152", "${foot_y}", "t-sans t-num", "13", "500", "#63636E", scope_label, "end")?
+    })?
+
+    w.end_element()?
+    w.finish()?
+}
+
+pub fn format_schedule_svg(s: Model, round_filter: u8) -> str {
+    match (try build_schedule_svg(s, round_filter)) {
+        .Ok(doc) => doc,
+        .Err(_) => "",
+    }
 }
 
 pub fn export_model_schedule_svg(s: Model, mut out: [u8]) -> u32 {

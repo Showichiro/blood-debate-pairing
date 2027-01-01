@@ -48,12 +48,13 @@ if (-not (Test-Path $mcpEntry)) {
     $libs = @(
         'std',
         (Join-Path 'pkg' 'jsonrpc'),
-        (Join-Path 'pkg' 'mcp')
+        (Join-Path 'pkg' 'mcp'),
+        (Join-Path 'pkg' 'xml')
     )
     foreach ($lib in $libs) {
         Copy-DirMirror (Join-Path $BloodRoot $lib) (Join-Path $stage $lib)
     }
-    $workspace = 'Workspace { members: ["std", "pkg/jsonrpc", "pkg/mcp", "pkg/mcp/stdio", "pkg/tabula_mcp"] }' + "`n"
+    $workspace = 'Workspace { members: ["std", "pkg/jsonrpc", "pkg/mcp", "pkg/mcp/stdio", "pkg/xml", "pkg/tabula_mcp"] }' + "`n"
     [System.IO.File]::WriteAllText((Join-Path $stage 'workspace.blood'), $workspace, $utf8NoBom)
 }
 
