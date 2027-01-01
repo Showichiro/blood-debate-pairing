@@ -42,7 +42,7 @@ try {
     Pop-Location
 }
 
-Write-Host '=== 2/2: Blood native unit tests (blood/core_tests.blood) ==='
+Write-Host '=== 2/3: Blood native unit tests (core + PBT + model check + mutation gate) ==='
 $stage = Join-Path (Join-Path $BloodRoot '.blood') 'ui-preview-win'
 $previewDir = Join-Path (Join-Path $stage 'pkg') 'preview'
 New-Item -ItemType Directory -Force -Path $previewDir | Out-Null
@@ -55,6 +55,10 @@ Push-Location $stage
 try {
     & $bloodExe --db db test preview
     if ($LASTEXITCODE -ne 0) { throw "Blood unit tests failed (exit $LASTEXITCODE)" }
+
+    Write-Host '=== 3/3: Blood VM fuzzing (fuzz: targets, 30 candidates) ==='
+    & $bloodExe --db db test preview -k "fuzz:" --fuzz 30
+    if ($LASTEXITCODE -ne 0) { throw "Blood fuzzing failed (exit $LASTEXITCODE)" }
 } finally {
     Pop-Location
 }

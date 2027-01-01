@@ -684,3 +684,383 @@ test "Statechart: TabulaPhase renders proved stateDiagram-v2 with zero unreachab
     assert std.text.contains(mermaid, "ViewerLocked")
     assert !std.text.contains(mermaid, "unreachable")
 }
+
+// === F. Domain / Constraint / Optimizer Mutation Gate (`verify.assert_all_break`) ===
+
+@derive(Eq, Ord, Hash, Copy)
+struct DomainCheckState {
+    step_idx: u8,
+    same_aff_missed: bool,
+    rematch_missed: bool,
+    dup_missed: bool,
+    even_judge_allowed: bool,
+    locked_row_mutated: bool,
+}
+
+@derive(Eq, Ord, Hash, Copy)
+enum DomainCheckAct {
+    CheckSameAff,
+    CheckRematch,
+    CheckRoundDup,
+    CheckJudgeNorm,
+    CheckLockedRow,
+}
+
+@derive(Copy)
+struct DomainMutantModel {
+    // 0 = clean baseline (must be Proved)
+    // 1 = skip_same_affiliation
+    // 2 = skip_rematch
+    // 3 = skip_round_duplicate
+    // 4 = allow_even_judges
+    // 5 = break_locked_row
+    bug: u8,
+}
+
+priv fn make_domain_eval_issue(s: Model, m: u64, target_mode: u8, bug: u8) -> IssueCode {
+    if target_mode == 2 && has_inactive_participant(s, m) { return .Inactive }
+    if bug != 3u8 && s.constraints[0] == target_mode && has_round_duplicate(s, m) { return .Duplicate }
+    if s.constraints[0] == target_mode && has_out_of_round_judge(s, m) { return .OutOfRound }
+    if s.constraints[5] == target_mode && has_ng_conflict(s, m) { return .NgPair }
+    if bug != 1u8 && s.constraints[1] == target_mode && has_same_affiliation(s, m) { return .SameAffiliation }
+    if bug != 2u8 && has_rematch(s, m, target_mode) { return .Rematch }
+    if s.constraints[4] == target_mode && has_same_side_judge(s, m) { return .SameSideJudge }
+    if s.history_mode == target_mode && has_history_repeat(s, m) { return .HistoryRepeat }
+    .Ok
+}
+
+impl verify.Named<DomainCheckAct> for DomainMutantModel {
+    fn action_name(_m: Self, a: DomainCheckAct) -> str {
+        match a {
+            .CheckSameAff => "check_same_aff",
+            .CheckRematch => "check_rematch",
+            .CheckRoundDup => "check_round_dup",
+            .CheckJudgeNorm => "check_judge_norm",
+            .CheckLockedRow => "check_locked_row",
+        }
+    }
+}
+
+impl verify.Model<DomainCheckState, DomainCheckAct> for DomainMutantModel {
+    fn init(_m: Self, mut out: Vec<DomainCheckState>) {
+        out.push(DomainCheckState {
+            step_idx: 0u8,
+            same_aff_missed: false,
+            rematch_missed: false,
+            dup_missed: false,
+            even_judge_allowed: false,
+            locked_row_mutated: false,
+        })
+    }
+
+    fn actions(_m: Self, s: DomainCheckState, mut out: Vec<DomainCheckAct>) {
+        if s.step_idx == 0u8 {
+            out.push(.CheckSameAff)
+            out.push(.CheckRematch)
+            out.push(.CheckRoundDup)
+            out.push(.CheckJudgeNorm)
+            out.push(.CheckLockedRow)
+        }
+    }
+
+    fn step(m: Self, s: DomainCheckState, a: DomainCheckAct) -> Option<DomainCheckState> {
+        if s.step_idx != 0u8 { return .None }
+        let next = s
+        next.step_idx = 1u8
+        match a {
+            .CheckSameAff => {
+                let d = make_seeded_model(4u8, 2u8, 2u8, 1u8, 11u64)
+                d.constraints[0] = 0
+                d.constraints[1] = 2
+                d.constraints[2] = 0
+                d.constraints[4] = 0
+                d.constraints[5] = 0
+                d.team_aff[0] = 1u8
+                d.team_aff[1] = 1u8
+                d.aff[0] = 0u8
+                d.neg[0] = 1u8
+                let got = make_domain_eval_issue(d, 0u64, 2u8, m.bug)
+                next.same_aff_missed = got != .SameAffiliation
+            }
+            .CheckRematch => {
+                let d = make_seeded_model(4u8, 2u8, 2u8, 1u8, 22u64)
+                d.constraints[0] = 0
+                d.constraints[1] = 0
+                d.constraints[2] = 2
+                d.constraints[4] = 0
+                d.constraints[5] = 0
+                d.rooms_per_round = 2u8
+                d.match_count = 4u8
+                d.aff[0] = 0u8
+                d.neg[0] = 1u8
+                d.aff[2] = 1u8
+                d.neg[2] = 0u8
+                let got = make_domain_eval_issue(d, 2u64, 2u8, m.bug)
+                next.rematch_missed = got != .Rematch
+            }
+            .CheckRoundDup => {
+                let d = make_seeded_model(4u8, 2u8, 2u8, 1u8, 33u64)
+                d.constraints[0] = 2
+                d.constraints[1] = 0
+                d.constraints[2] = 0
+                d.constraints[4] = 0
+                d.constraints[5] = 0
+                d.rooms_per_round = 2u8
+                d.match_count = 2u8
+                d.aff[0] = 0u8
+                d.neg[0] = 1u8
+                d.aff[1] = 0u8
+                d.neg[1] = 2u8
+                let got = make_domain_eval_issue(d, 0u64, 2u8, m.bug)
+                next.dup_missed = got != .Duplicate
+            }
+            .CheckJudgeNorm => {
+                let n2 = if m.bug == 4u8 { 2u8 } else { normalize_judges_per_match(2u8) }
+                let n4 = if m.bug == 4u8 { 4u8 } else { normalize_judges_per_match(4u8) }
+                next.even_judge_allowed = (n2 % 2u8 == 0u8) || (n4 % 2u8 == 0u8)
+            }
+            .CheckLockedRow => {
+                let d = make_seeded_model(6u8, 3u8, 2u8, 1u8, 44u64)
+                d.locked[0] = true
+                let snap_a = d.aff[0]
+                let snap_n = d.neg[0]
+                let snap_j = d.j1[0]
+                optimize(mut d)
+                if m.bug == 5u8 {
+                    d.aff[0] = if snap_a == 0u8 { 1u8 } else { 0u8 }
+                }
+                next.locked_row_mutated = d.aff[0] != snap_a || d.neg[0] != snap_n || d.j1[0] != snap_j
+            }
+        }
+        .Some(next)
+    }
+
+    fn check(_m: Self, s: DomainCheckState, mut broken: Vec<verify.FailureId>) {
+        if s.same_aff_missed {
+            broken.push(verify.FailureId.invariant("domain", .Custom("same_affiliation_missed")))
+        }
+        if s.rematch_missed {
+            broken.push(verify.FailureId.invariant("domain", .Custom("rematch_missed")))
+        }
+        if s.dup_missed {
+            broken.push(verify.FailureId.invariant("domain", .Custom("round_duplicate_missed")))
+        }
+        if s.even_judge_allowed {
+            broken.push(verify.FailureId.invariant("domain", .Custom("even_judge_allowed")))
+        }
+        if s.locked_row_mutated {
+            broken.push(verify.FailureId.invariant("domain", .Custom("locked_row_mutated")))
+        }
+    }
+}
+
+test "Mutation gate: all 5 domain mutants are caught by exact domain invariants" {
+    let base = verify.spec<DomainMutantModel, DomainCheckState, DomainCheckAct>(DomainMutantModel { bug: 0u8 })
+        .try_explore(verify.ExploreOptions { name: "domain_baseline", deadlock: false }).verdict
+    base.assert_proved()
+
+    let m1 = verify.spec<DomainMutantModel, DomainCheckState, DomainCheckAct>(DomainMutantModel { bug: 1u8 })
+        .try_explore(verify.ExploreOptions { name: "skip_same_affiliation", deadlock: false }).verdict
+    let m2 = verify.spec<DomainMutantModel, DomainCheckState, DomainCheckAct>(DomainMutantModel { bug: 2u8 })
+        .try_explore(verify.ExploreOptions { name: "skip_rematch", deadlock: false }).verdict
+    let m3 = verify.spec<DomainMutantModel, DomainCheckState, DomainCheckAct>(DomainMutantModel { bug: 3u8 })
+        .try_explore(verify.ExploreOptions { name: "skip_round_duplicate", deadlock: false }).verdict
+    let m4 = verify.spec<DomainMutantModel, DomainCheckState, DomainCheckAct>(DomainMutantModel { bug: 4u8 })
+        .try_explore(verify.ExploreOptions { name: "allow_even_judges", deadlock: false }).verdict
+    let m5 = verify.spec<DomainMutantModel, DomainCheckState, DomainCheckAct>(DomainMutantModel { bug: 5u8 })
+        .try_explore(verify.ExploreOptions { name: "break_locked_row", deadlock: false }).verdict
+
+    verify.assert_all_break([
+        verify.breaks("skip_same_affiliation", m1, verify.BreakOptions {
+            op: .Some("domain"),
+            kind: .Some(.Custom("same_affiliation_missed")),
+        }),
+        verify.breaks("skip_rematch", m2, verify.BreakOptions {
+            op: .Some("domain"),
+            kind: .Some(.Custom("rematch_missed")),
+        }),
+        verify.breaks("skip_round_duplicate", m3, verify.BreakOptions {
+            op: .Some("domain"),
+            kind: .Some(.Custom("round_duplicate_missed")),
+        }),
+        verify.breaks("allow_even_judges", m4, verify.BreakOptions {
+            op: .Some("domain"),
+            kind: .Some(.Custom("even_judge_allowed")),
+        }),
+        verify.breaks("break_locked_row", m5, verify.BreakOptions {
+            op: .Some("domain"),
+            kind: .Some(.Custom("locked_row_mutated")),
+        }),
+    ])
+}
+
+// === G. Fuzzing Targets (`blood test -k "fuzz:" --fuzz N`) ===
+
+priv fn fuzz_alphabet_chunk(pick: u64) -> str {
+    match pick {
+        0 => "",
+        1 => "a",
+        2 => "Team&<1>",
+        3 => "早稲田\"A\"",
+        4 => "{",
+        5 => "}",
+        6 => "[",
+        7 => "]",
+        8 => ",",
+        9 => ":",
+        10 => "\"v\":2",
+        11 => "\"judges_per_match\":",
+        12 => "\"teams\":[",
+        13 => "\"judges\":[",
+        14 => "\"aff\":[",
+        15 => "\"neg\":[",
+        16 => "\"history\":[",
+        17 => "\"label\":\"H<>&\"",
+        18 => "\"matches\":[",
+        19 => "-1",
+        20 => "0",
+        21 => "2",
+        22 => "4",
+        23 => "999",
+        24 => "null",
+        25 => "true",
+        _ => "\t\n",
+    }
+}
+
+priv fn fuzz_build_untrusted(mut t: std.Tape, max_parts: u64) -> str {
+    let n = t.uint_span(0u64, max_parts)
+    let out = std.text.with_capacity(128)
+    for _i in 0..n {
+        let p = t.uint_span(0u64, 26u64)
+        std.text.push(mut out, fuzz_alphabet_chunk(p))
+    }
+    out
+}
+
+priv fn assert_model_invariants_after_import(s: Model) {
+    assert s.judges_per_match == 1u8 || s.judges_per_match == 3u8 || s.judges_per_match == 5u8
+    assert s.history.len() <= MAX_HISTORY
+    let mc = active_match_count(s)
+    for m in 0..mc {
+        assert s.aff[m].to_u64() < MAX_TEAMS
+        assert s.neg[m].to_u64() < MAX_TEAMS
+        for slot in 0..s.judges_per_match {
+            assert judge_of(s, m, slot).to_u64() < MAX_JUDGES
+        }
+    }
+}
+
+test "fuzz: untrusted JSON/master/history import never traps" (seed: u64, mut t: std.Tape) {
+    let mode = t.uint_span(0u64, 3u64)
+    let payload = if mode == 0u64 {
+        let jpm = t.uint_span(0u64, 12u64)
+        let tc = t.uint_span(0u64, 30u64)
+        let mc = t.uint_span(0u64, 60u64)
+        "{\"v\":2,\"team_count\":${tc},\"match_count\":${mc},\"judges_per_match\":${jpm},\"aff\":[99,-1,0],\"neg\":[100,0,1],\"j1\":[50,0,1]}"
+    } else {
+        let _ = seed
+        fuzz_build_untrusted(mut t, 14u64)
+    }
+
+    let s = Model {}
+    if apply_persist_json(mut s, payload) {
+        assert_model_invariants_after_import(s)
+    }
+
+    let s2 = Model {}
+    if import_master_json(mut s2, payload) {
+        assert_model_invariants_after_import(s2)
+    }
+
+    let s3 = Model {}
+    if start_fresh_tournament_json(mut s3, payload) {
+        assert_model_invariants_after_import(s3)
+    }
+
+    let s4 = Model {}
+    if append_history_session_json(mut s4, payload) {
+        assert_model_invariants_after_import(s4)
+    }
+}
+
+priv fn fuzz_name(prefix: str, idx: u64, pick: u64) -> str {
+    match pick {
+        0 => "${prefix}${idx}",
+        1 => "${prefix}${idx} & B",
+        2 => "${prefix}<${idx}>",
+        3 => "${prefix}\"${idx}\"",
+        _ => "早稲田${prefix}${idx}",
+    }
+}
+
+test "fuzz: optimize + constraints + xml.Scanner SVG round-trip" (seed: u64, mut t: std.Tape) {
+    let tc = t.uint_span(4u64, 6u64).to_u8()
+    let jc = t.uint_span(2u64, 6u64).to_u8()
+    let per_team = t.uint_span(1u64, 2u64).to_u8()
+    let jpm_pick = t.uint_span(0u64, 2u64)
+    let jpm: u8 = if jpm_pick == 0u64 { 1u8 } else if jpm_pick == 1u64 { 3u8 } else { 5u8 }
+    let s = make_seeded_model(tc, jc, per_team, jpm, seed ^ t.draw<u64>())
+    s.search_iters = 6u64
+
+    // Randomize affiliations, names (with XML special chars + Japanese), NG rules, history
+    for i in 0..tc.to_u64() {
+        s.team_aff[i] = t.uint_span(0u64, 2u64).to_u8()
+        s.team_names[i] = fuzz_name("T", i, t.uint_span(0u64, 4u64))
+    }
+    for j in 0..jc.to_u64() {
+        s.judge_aff[j] = t.uint_span(0u64, 2u64).to_u8()
+        s.judge_names[j] = fuzz_name("J", j, t.uint_span(0u64, 4u64))
+        let min_r = t.uint_span(1u64, 2u64).to_u8()
+        let max_r = t.uint_span(min_r.to_u64(), 4u64).to_u8()
+        s.judge_min_r[j] = min_r
+        s.judge_max_r[j] = max_r
+    }
+
+    let ng_n = t.uint_span(0u64, 3u64)
+    s.ng_count = ng_n
+    for ni in 0..ng_n {
+        s.ng_judge[ni] = t.uint_span(0u64, jc.to_u64() - 1u64).to_u8()
+        s.ng_team[ni] = t.uint_span(0u64, tc.to_u64() - 1u64).to_u8()
+        s.ng_active[ni] = true
+    }
+
+    let hist_n = t.uint_span(0u64, 2u64)
+    let hist: Vec<HistorySession> = []
+    for hi in 0..hist_n {
+        let pairs: Vec<HistoryPair> = [
+            HistoryPair { aff: s.team_names[0].clone(), neg: s.team_names[1].clone() },
+        ]
+        hist.push(HistorySession { label: "H${hi}", active: t.bool(), pairs: pairs })
+    }
+    s.history = hist
+
+    let mc = active_match_count(s)
+    let snap = pair_snap(s)
+    for m in 0..mc {
+        s.locked[m] = t.bool()
+    }
+
+    optimize(mut s)
+
+    let hard_from_eval: u64 = 0u64
+    for m in 0..mc {
+        assert s.aff[m].to_u64() < tc.to_u64()
+        assert s.neg[m].to_u64() < tc.to_u64()
+        for slot in 0..s.judges_per_match {
+            assert judge_of(s, m, slot).to_u64() < jc.to_u64()
+        }
+        if s.locked[m] {
+            assert s.aff[m] == snap.aff[m] && s.neg[m] == snap.neg[m]
+            assert s.j1[m] == snap.j1[m] && s.j2[m] == snap.j2[m] && s.j3[m] == snap.j3[m] && s.j4[m] == snap.j4[m] && s.j5[m] == snap.j5[m]
+        }
+        let h = eval_match_issue(s, m, 2u8)
+        let _ = eval_match_issue(s, m, 1u8)
+        if h != .Ok { hard_from_eval += 1u64 }
+    }
+    assert hard_from_eval == count_hard_violations(s)
+
+    let svg = format_schedule_svg(s, 0u8)
+    assert svg.len() > 0u64
+    let (_, _, _) = assert_valid_svg_xml(svg)
+}

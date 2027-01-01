@@ -37,7 +37,7 @@
   - 純粋コア: `constants.blood`, `model.blood`, `history.blood`, `constraints.blood`（`IssueCode` / `RuleMeta`）, `optimizer.blood`, `codec.blood`, `export_svg.blood`（`pkg/xml` のバリデート付き `xml.Writer` で厳密な XML 1.0 ポスター SVG を出力）
   - 抽象ホスト効果 & Web アダプタ: `host_effect.blood`（`service TabulaHost`）, `host_web.blood`（`layer TabulaHost.Web`）, `frame.blood`
   - テーマ & UI: `theme.blood`（`Palette` / `UiCtx`）, `ui_components.blood`, `view_{help,viewer,schedule,stats,master,settings}.blood`, `app.blood`（`on_with_host`）
-  - 単体・検証テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ含む）, `verify_tests.blood`（`pkg/verify` による PBT プロパティテスト・有限状態モデル検査 `Proved`・ミューテーション検査 `verify.breaks`・時相活性 `Spec.liveness`・`Statechart` Mermaid 生成・Wasm ビルドからは除外）
+  - 単体・検証テスト: `core_tests.blood`（`TabulaHost.Mock` モックハンドラ・`pkg/xml` `xml.Scanner` による SVG 厳密検証含む）, `verify_tests.blood`（`pkg/verify` による PBT・有限状態モデル検査 `Proved`・ライフサイクル3件+ドメイン5件のミューテーション検査 `verify.breaks`・時相活性 `Spec.liveness`・`Statechart` Mermaid 生成・`blood test --fuzz` ファジング・Wasm ビルドからは除外）
 
 <details>
 <summary>形式検証済みライフサイクル状態遷移図（<code>pkg/verify</code> <code>Statechart</code> · <code>PROVED</code>）</summary>
