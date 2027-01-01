@@ -100,8 +100,13 @@ try {
   await page.getByRole('button', { name: '対戦表を自動生成する', exact: true }).click({ force: true });
   await page.waitForTimeout(900);
 
-  // Wait for any toast like 保存済み to fade out so schedule screenshot is ultra clean
-  await page.waitForTimeout(1800);
+  // Wait for any toast like 保存済み to fade out or dismiss it so schedule screenshot is ultra clean
+  await page.waitForTimeout(800);
+  const dismissBtn = page.getByRole('button', { name: '×' });
+  if (await dismissBtn.count() > 0) {
+    await dismissBtn.first().click({ force: true }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
 
   const schedInfo = await page.evaluate(() => {
     const btns = [...document.querySelectorAll('#access button')].map(b => b.getAttribute('aria-label') || b.textContent || '');

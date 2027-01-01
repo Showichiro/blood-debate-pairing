@@ -57,7 +57,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Blood unit tests failed (exit $LASTEXITCODE)" }
 
     Write-Host '=== 3/3: Blood VM fuzzing (fuzz: targets, 30 candidates) ==='
-    & $bloodExe --db db test preview -k "fuzz:" --fuzz 30
+    & $bloodExe --db db test preview -k "fuzz:" --fuzz 30 --engine vm
     if ($LASTEXITCODE -ne 0) { throw "Blood fuzzing failed (exit $LASTEXITCODE)" }
 } finally {
     Pop-Location

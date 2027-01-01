@@ -951,37 +951,76 @@ priv fn assert_model_invariants_after_import(s: Model) {
     }
 }
 
-test "fuzz: untrusted JSON/master/history import never traps" (seed: u64, mut t: std.Tape) {
-    let mode = t.uint_span(0u64, 3u64)
-    let payload = if mode == 0u64 {
-        let jpm = t.uint_span(0u64, 12u64)
-        let tc = t.uint_span(0u64, 30u64)
-        let mc = t.uint_span(0u64, 60u64)
-        "{\"v\":2,\"team_count\":${tc},\"match_count\":${mc},\"judges_per_match\":${jpm},\"aff\":[99,-1,0],\"neg\":[100,0,1],\"j1\":[50,0,1]}"
-    } else {
-        let _ = seed
-        fuzz_build_untrusted(mut t, 14u64)
-    }
+// Note: `std.json.decode_bytes` is classified as HostEffectful on blood-0.0.29 linux-x86_64,
+// so untrusted JSON/master/history import runs via `verify.property` (64 shrinking trials)
+// instead of VM-only `--fuzz`.
+test "PBT: untrusted JSON/master/history import never traps" {
+    verify.property(verify.TrialOptions {
+        name: "untrusted_import_never_traps",
+        seed: 0x7AB0_1A00_0000_0004u64,
+        trials: 64u64,
+        shrink_replays: 64u64,
+    }) { mut t: std.Tape =>
+        let mode = t.uint_span(0u64, 3u64)
+        let payload = if mode == 0u64 {
+            let jpm = t.uint_span(0u64, 12u64)
+            let tc = t.uint_span(0u64, 30u64)
+            let mc = t.uint_span(0u64, 60u64)
+            "{\"v\":2,\"team_count\":${tc},\"match_count\":${mc},\"judges_per_match\":${jpm},\"aff\":[99,-1,0],\"neg\":[100,0,1],\"j1\":[50,0,1]}"
+        } else {
+            fuzz_build_untrusted(mut t, 14u64)
+        }
 
-    let s = Model {}
-    if apply_persist_json(mut s, payload) {
-        assert_model_invariants_after_import(s)
-    }
+        let s = Model {}
+        if apply_persist_json(mut s, payload) {
+            assert_model_invariants_after_import(s)
+        }
 
-    let s2 = Model {}
-    if import_master_json(mut s2, payload) {
-        assert_model_invariants_after_import(s2)
-    }
+        let s2 = Model {}
+        if import_master_json(mut s2, payload) {
+            assert_model_invariants_after_import(s2)
+        }
 
-    let s3 = Model {}
-    if start_fresh_tournament_json(mut s3, payload) {
-        assert_model_invariants_after_import(s3)
-    }
+        let s3 = Model {}
+        if start_fresh_tournament_json(mut s3, payload) {
+            assert_model_invariants_after_import(s3)
+        }
 
-    let s4 = Model {}
-    if append_history_session_json(mut s4, payload) {
-        assert_model_invariants_after_import(s4)
+        let s4 = Model {}
+        if append_history_session_json(mut s4, payload) {
+            assert_model_invariants_after_import(s4)
+        }
+        true
     }
+}
+
+test "fuzz: constraints + judge normalization + penalty invariants" (seed: u64, mut t: std.Tape) {
+    let raw_jpm = t.uint_span(0u64, 255u64).to_u8()
+    let norm = normalize_judges_per_match(raw_jpm)
+    assert norm == 1u8 || norm == 3u8 || norm == 5u8
+    assert normalize_judges_per_match(norm) == norm
+
+    let tc = t.uint_span(4u64, 6u64).to_u8()
+    let jc = t.uint_span(2u64, 6u64).to_u8()
+    let per_team = t.uint_span(1u64, 2u64).to_u8()
+    let s = make_seeded_model(tc, jc, per_team, norm, seed ^ t.draw<u64>())
+
+    let mc = active_match_count(s)
+    let hard_count: u64 = 0u64
+    for m in 0..mc {
+        s.aff[m] = t.uint_span(0u64, tc.to_u64() - 1u64).to_u8()
+        s.neg[m] = t.uint_span(0u64, tc.to_u64() - 1u64).to_u8()
+        s.j1[m] = t.uint_span(0u64, jc.to_u64() - 1u64).to_u8()
+    }
+    for m in 0..mc {
+        let h = eval_match_issue(s, m, 2u8)
+        let _ = eval_match_issue(s, m, 1u8)
+        let _ = match_penalty(s, m)
+        if h != .Ok { hard_count += 1u64 }
+    }
+    assert hard_count == count_hard_violations(s)
+    let _ = format_schedule_text(s)
+    let _ = format_schedule_csv(s)
 }
 
 priv fn fuzz_name(prefix: str, idx: u64, pick: u64) -> str {

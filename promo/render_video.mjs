@@ -39,18 +39,18 @@ const brandIconSvg = `
   <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
 </svg>`;
 
-// Exact measured Warm Paper Light crop geometry in 390x844 CSS coordinates:
+// Exact measured Warm Paper Light crop geometry in 390x844 CSS coordinates (1-row header decluttered UI):
 // - tacit: 880 x 1180 (centered at x=100, y=392)
-// - v01 (start modal):       y=16..574  (h=558) @ W=880 (S=2.25641) => 880 x 1259
-// - v02 (own schedule):      y=0..840   (h=840) @ W=660 (S=1.69231) => 660 x 1422
-// - v03 (own share sheet):   y=16..482  (h=466) @ W=880 (S=2.25641) => 880 x 1052
-// - v04 (own locked viewer): y=0..666   (h=666) @ W=800 (S=2.05128) => 800 x 1366 (ALL 3 R1 rooms, clean stop before Round 2)
+// - v01 (start modal):       y=16..498  (h=482) @ W=880 (S=2.25641) => 880 x 1088
+// - v02 (own schedule):      y=0..748   (h=748) @ W=680 (S=1.74359) => 680 x 1304
+// - v03 (own share sheet):   y=16..572  (h=556) @ W=880 (S=2.25641) => 880 x 1255 (includes SVG & PDF export)
+// - v04 (own locked viewer): y=0..630   (h=630) @ W=800 (S=2.05128) => 800 x 1292 (ALL 3 R1 rooms, clean stop before Round 2)
 const SHOTS = {
   tacit: { w: 880, h: 1180, top: 392 },
-  v01:   { w: 880, h: Math.round(558 * (880 / 390)), top: 392, origY: 16 },
-  v02:   { w: 660, h: Math.round(840 * (660 / 390)), top: 372, origY: 0 },
-  v03:   { w: 880, h: Math.round(466 * (880 / 390)), top: 392, origY: 16 },
-  v04:   { w: 800, h: Math.round(666 * (800 / 390)), top: 386, origY: 0 },
+  v01:   { w: 880, h: Math.round(482 * (880 / 390)), top: 392, origY: 16 },
+  v02:   { w: 680, h: Math.round(748 * (680 / 390)), top: 378, origY: 0 },
+  v03:   { w: 880, h: Math.round(556 * (880 / 390)), top: 392, origY: 16 },
+  v04:   { w: 800, h: Math.round(630 * (800 / 390)), top: 386, origY: 0 },
 };
 
 const S_V01 = SHOTS.v01.w / 390;
@@ -412,11 +412,11 @@ const html = `<!doctype html>
       <div class="shot-layer" id="l04"><img class="shot-img" id="i04" src="${imgs.v04}" style="width:${SHOTS.v04.w}px; height:${(844 * S_V04).toFixed(2)}px;"></div>
 
       <div id="snap-flash"></div>
-      <!-- Measured pixel centers from recapture_v3.mjs -->
-      <div class="tap-ripple-light" id="rip-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
-      <div class="tap-dot-light" id="dot-start" style="left:${(271.41 * S_V01).toFixed(1)}px; top:${((533.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
-      <div class="tap-ripple-dark" id="rip-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
-      <div class="tap-dot-dark" id="dot-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((448.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
+      <!-- Measured pixel centers from recapture_v3.mjs (1-row header decluttered UI) -->
+      <div class="tap-ripple-light" id="rip-start" style="left:${(271.70 * S_V01).toFixed(1)}px; top:${((458.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
+      <div class="tap-dot-light" id="dot-start" style="left:${(271.70 * S_V01).toFixed(1)}px; top:${((458.17 - SHOTS.v01.origY) * S_V01).toFixed(1)}px;"></div>
+      <div class="tap-ripple-dark" id="rip-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((344.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
+      <div class="tap-dot-dark" id="dot-link" style="left:${(195.0 * S_V03).toFixed(1)}px; top:${((344.0 - SHOTS.v03.origY) * S_V03).toFixed(1)}px;"></div>
       <div id="card-sheen"></div>
     </div>
   </div>
