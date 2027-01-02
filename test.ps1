@@ -33,7 +33,16 @@ if ($extraPaths.Count -gt 0) {
 }
 $env:BLOOD_STD_STORE = '0'
 
-Write-Host '=== 1/2: Node unit tests (web/codec.test.mjs + web/wasm.test.mjs) ==='
+Write-Host '=== 1/4: OKLCH palette & WCAG 2.1 AA/AAA contrast check ==='
+Push-Location $PSScriptRoot
+try {
+    & node scripts/palette.mjs --check
+    if ($LASTEXITCODE -ne 0) { throw "Palette contrast/drift check failed (exit $LASTEXITCODE)" }
+} finally {
+    Pop-Location
+}
+
+Write-Host '=== 2/4: Node unit tests (web/codec.test.mjs + web/wasm.test.mjs) ==='
 Push-Location $PSScriptRoot
 try {
     & node --test web/codec.test.mjs web/wasm.test.mjs

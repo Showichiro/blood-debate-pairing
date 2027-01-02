@@ -88,12 +88,12 @@ fn write_svg_header(
             write_svg_rect(mut w, "41", "40", "10", "9", "2", "#3F3F46")?
         })?
         // Title & metadata
-        write_svg_text(mut w, "122", "72", "t-sans", "30", "700", "#111113", "Tabula — ディベート対戦表")?
-        write_svg_text(mut w, "122", "98", "t-sans t-num", "15", "500", "#52525B", summary)?
+        write_svg_text(mut w, "122", "72", "t-sans", "30", "700", "#13110F", "Tabula — ディベート対戦表")?
+        write_svg_text(mut w, "122", "98", "t-sans t-num", "15", "500", "#4D4A44", summary)?
         // Scope pill on top right
-        write_svg_rect(mut w, "980", "52", "172", "40", "8", "#111113")?
+        write_svg_rect(mut w, "980", "52", "172", "40", "8", "#13110F")?
         write_svg_text(mut w, "1066", "78", "t-sans t-num", "16", "600", "#FFFFFF", scope_label, "middle")?
-        write_svg_line(mut w, "48", "124", "1152", "124", "#DCDCD6", "1.5")?
+        write_svg_line(mut w, "48", "124", "1152", "124", "#DCDAD5", "1.5")?
     })?
 }
 
@@ -115,34 +115,34 @@ fn write_svg_match_row(
     let badge_y = mid_y - 12u64
 
     // Room label
-    write_svg_text(mut w, "72", "${text_y}", "t-sans t-num", "16", "600", "#52525B", "Room ${room}")?
+    write_svg_text(mut w, "72", "${text_y}", "t-sans t-num", "16", "600", "#4D4A44", "Room ${room}")?
 
     // Aff pill + badge
-    write_svg_rect(mut w, "164", "${pill_y}", "316", "${pill_h}", "8", "#EFF6FF", "#BFDBFE", "1")?
-    write_svg_rect(mut w, "176", "${badge_y}", "44", "24", "4", "#1D4ED8")?
+    write_svg_rect(mut w, "164", "${pill_y}", "316", "${pill_h}", "8", "#ECF4FF", "#BED6F9", "1")?
+    write_svg_rect(mut w, "176", "${badge_y}", "44", "24", "4", "#0050BC")?
     write_svg_text(mut w, "198", "${badge_y + 17}", "t-sans", "12", "700", "#FFFFFF", "Aff", "middle")?
-    write_svg_text(mut w, "232", "${text_y}", "t-sans", "16", "600", "#1E3A8A", aff_name)?
+    write_svg_text(mut w, "232", "${text_y}", "t-sans", "16", "600", "#00357B", aff_name)?
 
     // vs separator
-    write_svg_text(mut w, "506", "${text_y}", "t-sans", "14", "500", "#63636E", "vs", "middle")?
+    write_svg_text(mut w, "506", "${text_y}", "t-sans", "14", "500", "#5E5C57", "vs", "middle")?
 
     // Neg pill + badge
-    write_svg_rect(mut w, "532", "${pill_y}", "316", "${pill_h}", "8", "#FFF7ED", "#FED7AA", "1")?
-    write_svg_rect(mut w, "544", "${badge_y}", "44", "24", "4", "#C2410C")?
+    write_svg_rect(mut w, "532", "${pill_y}", "316", "${pill_h}", "8", "#FFF2EB", "#FCCBB4", "1")?
+    write_svg_rect(mut w, "544", "${badge_y}", "44", "24", "4", "#A83E00")?
     write_svg_text(mut w, "566", "${badge_y + 17}", "t-sans", "12", "700", "#FFFFFF", "Neg", "middle")?
-    write_svg_text(mut w, "600", "${text_y}", "t-sans", "16", "600", "#7C2D12", neg_name)?
+    write_svg_text(mut w, "600", "${text_y}", "t-sans", "16", "600", "#6A2900", neg_name)?
 
     // Judge(s)
     if has_multi_judge {
-        write_svg_text(mut w, "872", "${mid_y + 5}", "t-sans", "13", "500", "#52525B", "Judge:")?
-        write_svg_text(mut w, "872", "${mid_y + 28}", "t-sans", "14", "500", "#111113", judge_line)?
+        write_svg_text(mut w, "872", "${mid_y + 5}", "t-sans", "13", "500", "#4D4A44", "Judge:")?
+        write_svg_text(mut w, "872", "${mid_y + 28}", "t-sans", "14", "500", "#13110F", judge_line)?
     } else {
-        write_svg_text(mut w, "872", "${text_y}", "t-sans", "15", "500", "#52525B", "Judge: ${judge_line}")?
+        write_svg_text(mut w, "872", "${text_y}", "t-sans", "15", "500", "#4D4A44", "Judge: ${judge_line}")?
     }
 
     if !is_last {
         let sep_y = y + row_h
-        write_svg_line(mut w, "48", "${sep_y}", "1152", "${sep_y}", "#ECECE7", "1")?
+        write_svg_line(mut w, "48", "${sep_y}", "1152", "${sep_y}", "#EBEAE6", "1")?
     }
 }
 
@@ -207,8 +207,8 @@ fn build_schedule_svg(s: Model, round_filter: u8) -> str fails { xml.Writer.Erro
     write_svg_header(mut w, scope_label, summary)?
 
     if shown_rounds == 0u64 {
-        write_svg_rect(mut w, "48", "${top_y}", "1104", "120", "12", "#FFFFFF", "#DCDCD6", "1.2")?
-        write_svg_text(mut w, "600", "${top_y + 66}", "t-sans", "18", "500", "#52525B", "表示する対戦がありません", "middle")?
+        write_svg_rect(mut w, "48", "${top_y}", "1104", "120", "12", "#FFFFFF", "#DCDAD5", "1.2")?
+        write_svg_text(mut w, "600", "${top_y + 66}", "t-sans", "18", "500", "#4D4A44", "表示する対戦がありません", "middle")?
     } else {
         let cur_y = top_y
         for r in 1..=rounds {
@@ -224,15 +224,15 @@ fn build_schedule_svg(s: Model, round_filter: u8) -> str fails { xml.Writer.Erro
                 w.attr("data-print-part", "round")?
                 w.attr("data-y", "${cur_y}")?
                 w.attr("data-h", "${card_h}")?
-                write_svg_rect(mut w, "48", "${cur_y}", "1104", "${card_h}", "12", "#FFFFFF", "#D4D4D8", "1.2")?
+                write_svg_rect(mut w, "48", "${cur_y}", "1104", "${card_h}", "12", "#FFFFFF", "#D3D0CB", "1.2")?
                 // Card header bar (rounded top via inner clip-free overlay path + bottom line)
                 w.begin_element("path")?
                 w.attr("d", "M60,${cur_y} H1140 A12,12 0 0 1 1152,${cur_y + 12} V${cur_y + card_hdr_h} H48 V${cur_y + 12} A12,12 0 0 1 60,${cur_y} Z")?
-                w.attr("fill", "#FAFAF8")?
+                w.attr("fill", "#FBFAF8")?
                 w.end_element()?
-                write_svg_line(mut w, "48", "${cur_y + card_hdr_h}", "1152", "${cur_y + card_hdr_h}", "#D4D4D8", "1")?
-                write_svg_text(mut w, "72", "${cur_y + 33}", "t-sans t-num", "20", "700", "#111113", "Round ${r}")?
-                write_svg_text(mut w, "176", "${cur_y + 32}", "t-sans t-num", "14", "500", "#63636E", "${r_len}試合")?
+                write_svg_line(mut w, "48", "${cur_y + card_hdr_h}", "1152", "${cur_y + card_hdr_h}", "#D3D0CB", "1")?
+                write_svg_text(mut w, "72", "${cur_y + 33}", "t-sans t-num", "20", "700", "#13110F", "Round ${r}")?
+                write_svg_text(mut w, "176", "${cur_y + 32}", "t-sans t-num", "14", "500", "#5E5C57", "${r_len}試合")?
 
                 let row_y = cur_y + card_hdr_h
                 for m in r_base..r_end {
@@ -261,8 +261,8 @@ fn build_schedule_svg(s: Model, round_filter: u8) -> str fails { xml.Writer.Erro
         w.attr("data-print-part", "footer")?
         w.attr("data-y", "${foot_top}")?
         w.attr("data-h", "46")?
-        write_svg_text(mut w, "48", "${foot_y}", "t-sans", "13", "500", "#63636E", "Generated by Tabula · ディベート対戦表")?
-        write_svg_text(mut w, "1152", "${foot_y}", "t-sans t-num", "13", "500", "#63636E", scope_label, "end")?
+        write_svg_text(mut w, "48", "${foot_y}", "t-sans", "13", "500", "#5E5C57", "Generated by Tabula · ディベート対戦表")?
+        write_svg_text(mut w, "1152", "${foot_y}", "t-sans t-num", "13", "500", "#5E5C57", scope_label, "end")?
     })?
 
     w.end_element()?

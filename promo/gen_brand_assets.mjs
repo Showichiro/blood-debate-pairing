@@ -9,24 +9,24 @@ const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const markRoundedSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="100%" height="100%">
   <rect x="1" y="1" width="62" height="62" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2"/>
-  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F4F4F5"/>
-  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F4F4F5"/>
-  <rect x="13" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-  <rect x="41" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
-  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
+  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
+  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
+  <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+  <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
 </svg>`;
 
 // Solid full-bleed square version for iOS Apple Touch Icon & PWA icons (no transparent outer corners)
 const markFullBleedSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="100%" height="100%">
   <rect x="0" y="0" width="64" height="64" fill="#09090B"/>
-  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F4F4F5"/>
-  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F4F4F5"/>
-  <rect x="13" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-  <rect x="41" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
-  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
+  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
+  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
+  <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+  <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
 </svg>`;
 
 const ogpHtml = `<!doctype html>
@@ -39,8 +39,8 @@ const ogpHtml = `<!doctype html>
     width: 1200px;
     height: 630px;
     overflow: hidden;
-    background: #F7F7F5;
-    color: #111113;
+    background: #F7F6F3;
+    color: #13110F;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
   }
   .canvas {
@@ -51,7 +51,7 @@ const ogpHtml = `<!doctype html>
       radial-gradient(700px 460px at 82% 45%, rgba(255, 255, 255, 0.72), transparent 72%),
       linear-gradient(to right, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
-      #F7F7F5;
+      #F7F6F3;
     background-size: 100% 100%, 60px 60px, 60px 60px, 100% 100%;
     display: flex;
     align-items: center;
@@ -86,12 +86,12 @@ const ogpHtml = `<!doctype html>
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.05;
-    color: #111113;
+    color: #13110F;
   }
   .brand-sub {
     font-size: 18px;
     font-weight: 500;
-    color: #52525B;
+    color: #4D4A44;
     line-height: 1.2;
   }
   .headline {
@@ -99,19 +99,19 @@ const ogpHtml = `<!doctype html>
     font-weight: 700;
     line-height: 1.24;
     letter-spacing: -0.025em;
-    color: #111113;
+    color: #13110F;
   }
   .subtitle {
     font-size: 21px;
     font-weight: 400;
     line-height: 1.55;
-    color: #52525B;
+    color: #4D4A44;
     max-width: 500px;
   }
   .url {
     font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
     font-size: 16px;
-    color: #52525B;
+    color: #4D4A44;
     letter-spacing: 0.01em;
     margin-top: 6px;
   }
@@ -123,7 +123,7 @@ const ogpHtml = `<!doctype html>
   }
   .card {
     background: #FFFFFF;
-    border: 1px solid #DCDCD6;
+    border: 1px solid #DCDAD5;
     border-radius: 16px;
     overflow: hidden;
     box-shadow: 0 16px 40px rgba(17, 17, 19, 0.07);
@@ -133,8 +133,8 @@ const ogpHtml = `<!doctype html>
     align-items: center;
     justify-content: space-between;
     padding: 16px 22px;
-    border-bottom: 1px solid #ECECE7;
-    background: #FAFAF8;
+    border-bottom: 1px solid #EBEAE6;
+    background: #FBFAF8;
   }
   .round-title {
     display: flex;
@@ -144,12 +144,12 @@ const ogpHtml = `<!doctype html>
   .round-name {
     font-size: 19px;
     font-weight: 700;
-    color: #111113;
+    color: #13110F;
     letter-spacing: -0.01em;
   }
   .round-meta {
     font-size: 13px;
-    color: #52525B;
+    color: #4D4A44;
     font-variant-numeric: tabular-nums;
   }
   .ok-pill {
@@ -158,9 +158,9 @@ const ogpHtml = `<!doctype html>
     gap: 6px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: #ECFDF5;
-    border: 1px solid #A7F3D0;
-    color: #047857;
+    background: #E8F9EF;
+    border: 1px solid #A9DEC0;
+    color: #005F3A;
     font-size: 14px;
     font-weight: 600;
     line-height: 1;
@@ -174,7 +174,7 @@ const ogpHtml = `<!doctype html>
     display: flex;
     flex-direction: column;
     gap: 10px;
-    border-bottom: 1px solid #ECECE7;
+    border-bottom: 1px solid #EBEAE6;
   }
   .row:last-child {
     border-bottom: 0;
@@ -188,13 +188,13 @@ const ogpHtml = `<!doctype html>
   .match-room {
     font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
     font-size: 13px;
-    color: #52525B;
+    color: #4D4A44;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .row-judge {
     font-size: 13px;
-    color: #52525B;
+    color: #4D4A44;
     font-weight: 500;
   }
   .match-teams {
@@ -214,14 +214,14 @@ const ogpHtml = `<!doctype html>
     min-width: 0;
   }
   .chip-aff {
-    background: #EFF6FF;
-    border: 1px solid #BFDBFE;
-    color: #1E3A8A;
+    background: #ECF4FF;
+    border: 1px solid #BED6F9;
+    color: #00357B;
   }
   .chip-neg {
-    background: #FFF7ED;
-    border: 1px solid #FED7AA;
-    color: #7C2D12;
+    background: #FFF2EB;
+    border: 1px solid #FCCBB4;
+    color: #6A2900;
   }
   .pill {
     display: inline-flex;
@@ -236,8 +236,8 @@ const ogpHtml = `<!doctype html>
     color: #FFFFFF;
     flex: 0 0 36px;
   }
-  .pill-aff { background: #1D4ED8; }
-  .pill-neg { background: #C2410C; }
+  .pill-aff { background: #0050BC; }
+  .pill-neg { background: #A83E00; }
   .vs {
     font-size: 12px;
     color: #71717A;
@@ -253,8 +253,8 @@ const ogpHtml = `<!doctype html>
     padding: 7px 13px;
     border-radius: 8px;
     background: #FFFFFF;
-    border: 1px solid #DCDCD6;
-    color: #3F3F46;
+    border: 1px solid #DCDAD5;
+    color: #3F3D38;
     font-size: 13px;
     font-weight: 500;
   }

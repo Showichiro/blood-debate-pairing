@@ -6,6 +6,7 @@
     "deploy": "cf deploy docs"
   },
   "devDependencies": {
-    "cf": "^1.4.0"
+    "cf": "^1.4.0",
+    "chroma-js": "^3.3.2"
   }
 }

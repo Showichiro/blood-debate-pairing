@@ -12,7 +12,7 @@ export function applyHostTheme(isDark, persist = false) {
   const mode = isDark ? 'dark' : 'light'
   document.documentElement.dataset.theme = mode
   const meta = document.getElementById('meta-theme-color') || document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', isDark ? '#0B0B0E' : '#f7f7f5')
+  if (meta) meta.setAttribute('content', isDark ? '#0C0B08' : '#F7F6F3')
   if (persist) {
     try { localStorage.setItem(THEME_KEY, mode) } catch {}
   }

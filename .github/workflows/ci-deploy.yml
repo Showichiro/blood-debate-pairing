@@ -70,6 +70,9 @@ jobs:
           echo "WASM_LD=$(command -v wasm-ld)" >> "${GITHUB_ENV}"
           "${BLOOD_EXE}" --version || true
 
+      - name: Install devDependencies (cf + chroma-js)
+        run: npm ci
+
       - name: Build Web Wasm bundle
         shell: pwsh
         run: ./build-web.ps1

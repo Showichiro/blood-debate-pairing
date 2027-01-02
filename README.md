@@ -114,6 +114,7 @@ Tabula は **[Blood](https://github.com/anomalyco/blood) v0.0.29**（WebAssembly
 
 | 検証レイヤー | ツール / モジュール | 内容・結果 |
 | --- | --- | --- |
+| **OKLCH パレット / コントラスト** | `scripts/palette.mjs --check` (`chroma-js`) | **38/38 WCAG 2.1 AA/AAA pass**（Dark `aff.tag` / `neg.tag` 改善・`theme.blood` ドリフト 0） |
 | **単体テスト (Node + Wasm)** | `web/codec.test.mjs`, `web/wasm.test.mjs` | 13/13 pass（ゼロ Wasm imports、SW precache 整合、URL 圧縮往復） |
 | **単体テスト (Blood Native)** | `blood/core_tests.blood` | `TabulaHost.Mock` による副作用検証、`xml.Scanner` による SVG 厳密検証 |
 | **プロパティテスト (PBT)** | `pkg/verify` (`verify.property`) | 420 trials（奇数審判正規化・PersistV2 往復・`optimize()` 不変条件） |
@@ -159,8 +160,11 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-desktop.ps1
 # 純 Blood stdio MCP サーバービルド（dist/tabula-mcp.exe に出力）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\build-mcp.ps1
 
-# 自動テスト一括実行（Node + Blood 単体 / 形式検証 / ミューテーション / VM ファジング）
+# 自動テスト一括実行（OKLCH WCAG 検証 + Node + Blood 単体 / 形式検証 / ミューテーション / VM ファジング）
 pwsh -NoProfile -ExecutionPolicy Bypass -File .\test.ps1
+
+# OKLCH パレット単体チェック（chroma-js / WCAG 2.1 AA・AAA + blood/theme.blood ドリフト検出）
+node .\scripts\palette.mjs --check
 
 # ローカルサーバー起動（http://127.0.0.1:4174/）
 node .\serve-web.mjs

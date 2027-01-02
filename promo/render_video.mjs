@@ -31,12 +31,12 @@ const imgs = {
 const brandIconSvg = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="96" height="96">
   <rect x="1" y="1" width="62" height="62" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2"/>
-  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F4F4F5"/>
-  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F4F4F5"/>
-  <rect x="13" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-  <rect x="41" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
-  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
+  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
+  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
+  <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+  <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
 </svg>`;
 
 // Exact measured Warm Paper Light crop geometry in 390x844 CSS coordinates (1-row header decluttered UI):
@@ -68,8 +68,8 @@ const html = `<!doctype html>
     width: 1080px;
     height: 1920px;
     overflow: hidden;
-    background: #F7F7F5;
-    color: #111113;
+    background: #F7F6F3;
+    color: #13110F;
     font-family: "Yu Gothic UI", "Meiryo", "Segoe UI", system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
@@ -82,7 +82,7 @@ const html = `<!doctype html>
       radial-gradient(ellipse 980px 680px at 50% 8%, rgba(255,255,255,0.75), rgba(247,247,245,0) 72%),
       linear-gradient(to right, rgba(17,17,19,0.032) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(17,17,19,0.032) 1px, transparent 1px),
-      #F7F7F5;
+      #F7F6F3;
     background-size: 100% 100%, 72px 72px, 72px 72px, 100% 100%;
   }
   #emerald-glow {
@@ -107,7 +107,7 @@ const html = `<!doctype html>
     font-size: 26px;
     font-weight: 700;
     letter-spacing: 0.44em;
-    color: #52525B;
+    color: #4D4A44;
     margin-bottom: 36px;
     padding-left: 0.44em;
   }
@@ -116,7 +116,7 @@ const html = `<!doctype html>
     font-weight: 700;
     line-height: 1.32;
     letter-spacing: -0.02em;
-    color: #111113;
+    color: #13110F;
   }
   #headline-wrap {
     position: absolute;
@@ -137,7 +137,7 @@ const html = `<!doctype html>
     font-weight: 700;
     line-height: 1.24;
     letter-spacing: -0.02em;
-    color: #111113;
+    color: #13110F;
     white-space: pre-line;
   }
   #macro-wrap {
@@ -156,7 +156,7 @@ const html = `<!doctype html>
     height: 100%;
     border-radius: 36px;
     background: #FFFFFF;
-    border: 1.5px solid #DCDCD6;
+    border: 1.5px solid #DCDAD5;
     box-shadow:
       0 18px 48px rgba(17,17,19,0.08),
       0 4px 12px rgba(17,17,19,0.04);
@@ -194,13 +194,13 @@ const html = `<!doctype html>
     font-size: 21px;
     font-weight: 600;
     letter-spacing: 0.16em;
-    color: #52525B;
+    color: #4D4A44;
     margin-bottom: 6px;
     padding-left: 4px;
   }
   .rule-row {
     height: 132px;
-    background: #FAFAF8;
+    background: #FBFAF8;
     border: 1px solid #E6E6E1;
     border-radius: 22px;
     padding: 0 28px;
@@ -215,13 +215,13 @@ const html = `<!doctype html>
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
     font-size: 26px;
     font-weight: 600;
-    color: #63636E;
+    color: #5E5C57;
     flex: 0 0 42px;
   }
   .rule-text {
     font-size: 35px;
     font-weight: 600;
-    color: #111113;
+    color: #13110F;
     letter-spacing: -0.015em;
     flex: 1 1 auto;
   }
@@ -229,9 +229,9 @@ const html = `<!doctype html>
     width: 50px;
     height: 50px;
     border-radius: 999px;
-    background: #ECFDF5;
-    border: 1.5px solid #A7F3D0;
-    color: #047857;
+    background: #E8F9EF;
+    border: 1.5px solid #A9DEC0;
+    color: #005F3A;
     font-size: 26px;
     font-weight: 700;
     display: flex;
@@ -253,13 +253,13 @@ const html = `<!doctype html>
   .tacit-divider {
     width: 120px;
     height: 2px;
-    background: #DCDCD6;
+    background: #DCDAD5;
   }
   .tacit-badge {
     font-size: 29px;
     font-weight: 600;
     color: #FFFFFF;
-    background: #111113;
+    background: #13110F;
     border-radius: 999px;
     padding: 16px 46px;
     letter-spacing: 0.03em;
@@ -313,7 +313,7 @@ const html = `<!doctype html>
     margin-left: -15px;
     margin-top: -15px;
     border-radius: 999px;
-    background: #111113;
+    background: #13110F;
     opacity: 0;
     transform: scale(0.4);
     pointer-events: none;
@@ -351,13 +351,13 @@ const html = `<!doctype html>
     font-size: 112px;
     font-weight: 700;
     letter-spacing: -0.03em;
-    color: #111113;
+    color: #13110F;
     line-height: 1.05;
   }
   #endcard .sub {
     font-size: 38px;
     font-weight: 500;
-    color: #52525B;
+    color: #4D4A44;
     margin-top: 18px;
     letter-spacing: 0.04em;
   }
@@ -371,7 +371,7 @@ const html = `<!doctype html>
   #endcard .url {
     font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
     font-size: 27px;
-    color: #52525B;
+    color: #4D4A44;
     margin-top: 38px;
     letter-spacing: 0.02em;
   }
@@ -500,7 +500,7 @@ window.renderFrame = function(frame) {
   el('emerald-glow').style.opacity = '0';
   el('snap-flash').style.opacity = '0';
   el('tacit-layer').style.opacity = '0';
-  el('macro-card').style.borderColor = '#DCDCD6';
+  el('macro-card').style.borderColor = '#DCDAD5';
   el('opening').style.opacity = '0';
   el('endcard').style.opacity = '0';
   setRipple('start', -1, 0, 1);

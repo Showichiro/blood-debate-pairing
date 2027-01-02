@@ -109,99 +109,99 @@ fn rgb(hex: u32) -> ui.Color {
 fn palette(is_dark: bool) -> Palette {
     if is_dark {
         return Palette {
-            bg_root: rgb(0x0B0B0Eu32)
-            bg_surface: rgb(0x16161Bu32)
-            bg_rail: rgb(0x1D1D24u32)
-            bg_hover: rgb(0x282832u32)
-            bg_pressed: rgb(0x32323Eu32)
-            bg_btn_quiet: rgb(0x1D1D24u32)
-            bg_pill_subtle: rgb(0x22222Au32)
-            bg_active: rgb(0x2A2A34u32)
-            bg_tab_active: rgb(0x2A2A34u32)
-            border: rgb(0x36363Fu32)
-            border_divider: rgb(0x2C2C35u32)
-            border_quiet: rgb(0x3F3F4Au32)
-            border_control: rgb(0x525260u32)
-            border_tab_active: rgb(0x636374u32)
-            border_active: rgb(0x8A8A98u32)
-            text_main: rgb(0xFAFAFAu32)
-            text_sec: rgb(0xB4B4BEu32)
-            text_muted: rgb(0xA1A1AEu32)
-            text_dim: rgb(0x9898A6u32)
-            text_subtle: rgb(0x8E8E9Cu32)
-            cta_bg: rgb(0xFAFAFAu32)
+            bg_root: rgb(0x0C0B08u32)
+            bg_surface: rgb(0x191714u32)
+            bg_rail: rgb(0x201F1Bu32)
+            bg_hover: rgb(0x2C2A25u32)
+            bg_pressed: rgb(0x37352Fu32)
+            bg_btn_quiet: rgb(0x201F1Bu32)
+            bg_pill_subtle: rgb(0x25231Fu32)
+            bg_active: rgb(0x2F2D28u32)
+            bg_tab_active: rgb(0x2F2D28u32)
+            border: rgb(0x3B3934u32)
+            border_divider: rgb(0x2E2C28u32)
+            border_quiet: rgb(0x46433Eu32)
+            border_control: rgb(0x595650u32)
+            border_tab_active: rgb(0x69665Fu32)
+            border_active: rgb(0x8F8C84u32)
+            text_main: rgb(0xF8F7F4u32)
+            text_sec: rgb(0xC0BDB8u32)
+            text_muted: rgb(0xACA9A3u32)
+            text_dim: rgb(0x9F9C97u32)
+            text_subtle: rgb(0x95928Cu32)
+            cta_bg: rgb(0xF8F7F4u32)
             cta_hov: rgb(0xFFFFFFu32)
-            cta_prs: rgb(0xE4E4E7u32)
-            cta_fg: rgb(0x09090Bu32)
+            cta_prs: rgb(0xE3E1DDu32)
+            cta_fg: rgb(0x0B0A07u32)
             aff: SideColors {
-                bg: rgb(0x142238u32), hov: rgb(0x1C3050u32), prs: rgb(0x243D66u32),
-                border: rgb(0x3B6FD4u32), text: rgb(0xDBEAFEu32),
-                tag_bg: rgb(0x3B82F6u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x93C5FDu32),
+                bg: rgb(0x152236u32), hov: rgb(0x1D2F4Bu32), prs: rgb(0x243C5Fu32),
+                border: rgb(0x3868B0u32), text: rgb(0xD9E9FFu32),
+                tag_bg: rgb(0x085DC7u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x9CC5FFu32),
             }
             neg: SideColors {
-                bg: rgb(0x2D1A10u32), hov: rgb(0x3D2416u32), prs: rgb(0x4D2E1Cu32),
-                border: rgb(0xC26128u32), text: rgb(0xFFEDD5u32),
-                tag_bg: rgb(0xEA580Cu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0xFDBA74u32),
+                bg: rgb(0x321A0Eu32), hov: rgb(0x442414u32), prs: rgb(0x562E19u32),
+                border: rgb(0xAD582Cu32), text: rgb(0xFFE3D6u32),
+                tag_bg: rgb(0xAD4300u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0xFCB493u32),
             }
             judge: SideColors {
-                bg: rgb(0x22222Au32), hov: rgb(0x2C2C36u32), prs: rgb(0x363642u32),
-                border: rgb(0x3F3F4Au32), text: rgb(0xE4E4E7u32),
-                tag_bg: rgb(0x3F3F4Au32), tag_fg: rgb(0xFAFAFAu32), hdr_text: rgb(0xB4B4BEu32),
+                bg: rgb(0x25231Fu32), hov: rgb(0x302E29u32), prs: rgb(0x3C3933u32),
+                border: rgb(0x494640u32), text: rgb(0xE5E3DEu32),
+                tag_bg: rgb(0x494640u32), tag_fg: rgb(0xF8F7F4u32), hdr_text: rgb(0xBDBAB5u32),
             }
-            ok: BadgeColors { bg: rgb(0x0E2920u32), hov: rgb(0x14382Cu32), prs: rgb(0x1B4A3Au32), border: rgb(0x287A5Cu32), text: rgb(0x6EE7B7u32) }
-            warn: BadgeColors { bg: rgb(0x2B2110u32), hov: rgb(0x3A2D15u32), prs: rgb(0x47371Au32), border: rgb(0xA17526u32), text: rgb(0xFDE68Au32) }
-            danger: BadgeColors { bg: rgb(0x3B181Bu32), hov: rgb(0x4B2024u32), prs: rgb(0x5C272Cu32), border: rgb(0xB94A4Eu32), text: rgb(0xFCA5A5u32) }
-            row_danger: rgb(0x2A1416u32)
-            row_warn: rgb(0x261F10u32)
-            row_locked: rgb(0x1E1E26u32)
+            ok: BadgeColors { bg: rgb(0x12281Du32), hov: rgb(0x173727u32), prs: rgb(0x1D4632u32), border: rgb(0x277552u32), text: rgb(0x8BEAB9u32) }
+            warn: BadgeColors { bg: rgb(0x2F2210u32), hov: rgb(0x412D14u32), prs: rgb(0x513919u32), border: rgb(0xA2702Bu32), text: rgb(0xFFD589u32) }
+            danger: BadgeColors { bg: rgb(0x3B1818u32), hov: rgb(0x4E2121u32), prs: rgb(0x612A2Au32), border: rgb(0xAE4748u32), text: rgb(0xFFB1ADu32) }
+            row_danger: rgb(0x291312u32)
+            row_warn: rgb(0x241A0Fu32)
+            row_locked: rgb(0x211F1Bu32)
         }
     }
     Palette {
-        bg_root: rgb(0xF7F7F5u32)
+        bg_root: rgb(0xF7F6F3u32)
         bg_surface: rgb(0xFFFFFFu32)
-        bg_rail: rgb(0xECECE8u32)
-        bg_hover: rgb(0xF4F4F5u32)
-        bg_pressed: rgb(0xE4E4E7u32)
+        bg_rail: rgb(0xEDECE8u32)
+        bg_hover: rgb(0xF3F1EDu32)
+        bg_pressed: rgb(0xE5E3DFu32)
         bg_btn_quiet: rgb(0xFFFFFFu32)
-        bg_pill_subtle: rgb(0xFAFAF8u32)
-        bg_active: rgb(0xEFEFEBu32)
+        bg_pill_subtle: rgb(0xFBFAF8u32)
+        bg_active: rgb(0xECEAE6u32)
         bg_tab_active: rgb(0xFFFFFFu32)
-        border: rgb(0xDCDCD6u32)
-        border_divider: rgb(0xECECE7u32)
-        border_quiet: rgb(0xD4D4D8u32)
-        border_control: rgb(0xD4D4D8u32)
-        border_tab_active: rgb(0xD4D4D8u32)
-        border_active: rgb(0xA1A1AAu32)
-        text_main: rgb(0x111113u32)
-        text_sec: rgb(0x52525Bu32)
-        text_muted: rgb(0x52525Bu32)
-        text_dim: rgb(0x63636Eu32)
-        text_subtle: rgb(0x63636Eu32)
-        cta_bg: rgb(0x111113u32)
-        cta_hov: rgb(0x27272Au32)
-        cta_prs: rgb(0x3F3F46u32)
+        border: rgb(0xDCDAD5u32)
+        border_divider: rgb(0xEBEAE6u32)
+        border_quiet: rgb(0xD3D0CBu32)
+        border_control: rgb(0xD3D0CBu32)
+        border_tab_active: rgb(0xCDCAC5u32)
+        border_active: rgb(0x9B9891u32)
+        text_main: rgb(0x13110Fu32)
+        text_sec: rgb(0x4D4A44u32)
+        text_muted: rgb(0x504D47u32)
+        text_dim: rgb(0x5E5C57u32)
+        text_subtle: rgb(0x5E5C57u32)
+        cta_bg: rgb(0x13110Fu32)
+        cta_hov: rgb(0x282622u32)
+        cta_prs: rgb(0x3F3D38u32)
         cta_fg: rgb(0xFFFFFFu32)
         aff: SideColors {
-            bg: rgb(0xEFF6FFu32), hov: rgb(0xDBEAFEu32), prs: rgb(0xBFDBFEu32),
-            border: rgb(0xBFDBFEu32), text: rgb(0x1E3A8Au32),
-            tag_bg: rgb(0x1D4ED8u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x1D4ED8u32),
+            bg: rgb(0xECF4FFu32), hov: rgb(0xD9E9FFu32), prs: rgb(0xC2DAFEu32),
+            border: rgb(0xBED6F9u32), text: rgb(0x00357Bu32),
+            tag_bg: rgb(0x0050BCu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x004BB0u32),
         }
         neg: SideColors {
-            bg: rgb(0xFFF7EDu32), hov: rgb(0xFFEDD5u32), prs: rgb(0xFED7AAu32),
-            border: rgb(0xFED7AAu32), text: rgb(0x7C2D12u32),
-            tag_bg: rgb(0xC2410Cu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0xC2410Cu32),
+            bg: rgb(0xFFF2EBu32), hov: rgb(0xFFE3D6u32), prs: rgb(0xFFD1BBu32),
+            border: rgb(0xFCCBB4u32), text: rgb(0x6A2900u32),
+            tag_bg: rgb(0xA83E00u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x9A3900u32),
         }
         judge: SideColors {
-            bg: rgb(0xF4F4F5u32), hov: rgb(0xE4E4E7u32), prs: rgb(0xD4D4D8u32),
-            border: rgb(0xD4D4D8u32), text: rgb(0x27272Au32),
-            tag_bg: rgb(0x52525Bu32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x52525Bu32),
+            bg: rgb(0xF3F2EEu32), hov: rgb(0xE5E3DFu32), prs: rgb(0xD5D2CDu32),
+            border: rgb(0xD3D0CBu32), text: rgb(0x2B2924u32),
+            tag_bg: rgb(0x4E4B46u32), tag_fg: rgb(0xFFFFFFu32), hdr_text: rgb(0x4E4B46u32),
         }
-        ok: BadgeColors { bg: rgb(0xECFDF5u32), hov: rgb(0xD1FAE5u32), prs: rgb(0xA7F3D0u32), border: rgb(0xA7F3D0u32), text: rgb(0x047857u32) }
-        warn: BadgeColors { bg: rgb(0xFFFBEBu32), hov: rgb(0xFEF3C7u32), prs: rgb(0xFDE68Au32), border: rgb(0xFCD34Du32), text: rgb(0x92400Eu32) }
-        danger: BadgeColors { bg: rgb(0xFEE2E2u32), hov: rgb(0xFECACAu32), prs: rgb(0xFCA5A5u32), border: rgb(0xFCA5A5u32), text: rgb(0xB91C1Cu32) }
-        row_danger: rgb(0xFEF2F2u32)
-        row_warn: rgb(0xFFFBEBu32)
-        row_locked: rgb(0xF4F4F5u32)
+        ok: BadgeColors { bg: rgb(0xE8F9EFu32), hov: rgb(0xD1F1DEu32), prs: rgb(0xB7E7CCu32), border: rgb(0xA9DEC0u32), text: rgb(0x005F3Au32) }
+        warn: BadgeColors { bg: rgb(0xFFF4E4u32), hov: rgb(0xFFE7C7u32), prs: rgb(0xFFD6A5u32), border: rgb(0xF7BF77u32), text: rgb(0x714200u32) }
+        danger: BadgeColors { bg: rgb(0xFFE3E2u32), hov: rgb(0xFFD1CFu32), prs: rgb(0xFCBAB6u32), border: rgb(0xF8AEAAu32), text: rgb(0x951D28u32) }
+        row_danger: rgb(0xFFF1F0u32)
+        row_warn: rgb(0xFFF4E5u32)
+        row_locked: rgb(0xF1F0ECu32)
     }
 }
 

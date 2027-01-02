@@ -36,7 +36,7 @@
   </defs>
 
   <!-- Outer Canvas -->
-  <rect x="0.5" y="0.5" width="1199" height="419" rx="20" fill="#F7F7F5" stroke="#E4E4E0" stroke-width="1"/>
+  <rect x="0.5" y="0.5" width="1199" height="419" rx="20" fill="#F7F6F3" stroke="#E4E4E0" stroke-width="1"/>
   <rect x="1" y="1" width="1198" height="418" rx="19.5" fill="url(#grid-light)" opacity="0.65"/>
 
   <!-- Left Brand Column -->
@@ -44,116 +44,116 @@
     <!-- Option A Pairing Matrix "T" Mark (56x56) -->
     <g transform="scale(0.875)">
       <rect x="1" y="1" width="62" height="62" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2"/>
-      <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F4F4F5"/>
-      <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F4F4F5"/>
-      <rect x="13" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-      <rect x="41" y="27" width="10" height="9" rx="2" fill="#52525B"/>
-      <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
-      <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3F46"/>
+      <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
+      <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
+      <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+      <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
+      <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+      <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
     </g>
-    <text x="72" y="28" class="t-sans" font-size="30" font-weight="700" letter-spacing="-0.6" fill="#111113">Tabula</text>
-    <text x="72" y="50" class="t-sans" font-size="14" font-weight="500" fill="#52525B">ディベート対戦表</text>
+    <text x="72" y="28" class="t-sans" font-size="30" font-weight="700" letter-spacing="-0.6" fill="#13110F">Tabula</text>
+    <text x="72" y="50" class="t-sans" font-size="14" font-weight="500" fill="#4D4A44">ディベート対戦表</text>
 
     <!-- Headline -->
-    <text x="0" y="128" class="t-sans" font-size="42" font-weight="700" letter-spacing="-1.0" fill="#111113">大会も練習会も、</text>
-    <text x="0" y="182" class="t-sans" font-size="42" font-weight="700" letter-spacing="-1.0" fill="#111113">もっと気軽に。</text>
+    <text x="0" y="128" class="t-sans" font-size="42" font-weight="700" letter-spacing="-1.0" fill="#13110F">大会も練習会も、</text>
+    <text x="0" y="182" class="t-sans" font-size="42" font-weight="700" letter-spacing="-1.0" fill="#13110F">もっと気軽に。</text>
 
     <!-- Subtitle -->
-    <text x="0" y="226" class="t-sans" font-size="16" font-weight="400" fill="#52525B">運営のノウハウをアルゴリズム化。対戦表の作成から配布まで、ワンストップで。</text>
+    <text x="0" y="226" class="t-sans" font-size="16" font-weight="400" fill="#4D4A44">運営のノウハウをアルゴリズム化。対戦表の作成から配布まで、ワンストップで。</text>
 
     <!-- URL Pill -->
     <g transform="translate(0, 256)">
-      <rect x="0" y="0" width="214" height="34" rx="8" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
-      <circle cx="17" cy="17" r="4" fill="#059669"/>
-      <text x="29" y="22" class="t-mono" font-size="13" font-weight="500" fill="#111113">tabula.showichiro.dev</text>
+      <rect x="0" y="0" width="214" height="34" rx="8" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1"/>
+      <circle cx="17" cy="17" r="4" fill="#005F3A"/>
+      <text x="29" y="22" class="t-mono" font-size="13" font-weight="500" fill="#13110F">tabula.showichiro.dev</text>
     </g>
   </g>
 
   <!-- Right Mini Pairing Card -->
   <g transform="translate(626, 48)" filter="url(#card-shadow-light)">
-    <rect x="0" y="0" width="510" height="278" rx="14" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
+    <rect x="0" y="0" width="510" height="278" rx="14" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1"/>
     <!-- Card Header -->
-    <path d="M14,0 H496 A14,14 0 0 1 510,14 V50 H0 V14 A14,14 0 0 1 14,0 Z" fill="#FAFAF8"/>
-    <line x1="0" y1="50" x2="510" y2="50" stroke="#ECECE7" stroke-width="1"/>
-    <text x="20" y="31" class="t-sans" font-size="16" font-weight="700" fill="#111113">Round 1</text>
-    <text x="92" y="30" class="t-sans" font-size="12.5" font-weight="500" fill="#63636E">3試合</text>
+    <path d="M14,0 H496 A14,14 0 0 1 510,14 V50 H0 V14 A14,14 0 0 1 14,0 Z" fill="#FBFAF8"/>
+    <line x1="0" y1="50" x2="510" y2="50" stroke="#EBEAE6" stroke-width="1"/>
+    <text x="20" y="31" class="t-sans" font-size="16" font-weight="700" fill="#13110F">Round 1</text>
+    <text x="92" y="30" class="t-sans" font-size="12.5" font-weight="500" fill="#5E5C57">3試合</text>
 
     <!-- Animated OK Status Pill -->
     <g transform="translate(394, 12)">
       <g class="ok-pill">
-        <rect x="0" y="0" width="96" height="26" rx="13" fill="#ECFDF5" stroke="#A7F3D0" stroke-width="1"/>
-        <circle cx="16" cy="13" r="4" fill="#059669" class="ok-ring"/>
-        <circle cx="16" cy="13" r="3.5" fill="#059669"/>
-        <text x="27" y="17.5" class="t-sans" font-size="12" font-weight="700" fill="#047857">制約 OK</text>
+        <rect x="0" y="0" width="96" height="26" rx="13" fill="#E8F9EF" stroke="#A9DEC0" stroke-width="1"/>
+        <circle cx="16" cy="13" r="4" fill="#005F3A" class="ok-ring"/>
+        <circle cx="16" cy="13" r="3.5" fill="#005F3A"/>
+        <text x="27" y="17.5" class="t-sans" font-size="12" font-weight="700" fill="#005F3A">制約 OK</text>
       </g>
     </g>
 
     <!-- Row 1 -->
     <g transform="translate(0, 50)">
       <g class="row-1">
-        <text x="20" y="22" class="t-mono" font-size="11.5" font-weight="600" fill="#63636E">Room 1</text>
-        <text x="490" y="22" text-anchor="end" class="t-sans" font-size="11.5" font-weight="500" fill="#63636E">J: 田中</text>
-        <rect x="20" y="30" width="215" height="32" rx="7" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-        <rect x="27" y="36" width="34" height="20" rx="4" fill="#1D4ED8"/>
+        <text x="20" y="22" class="t-mono" font-size="11.5" font-weight="600" fill="#5E5C57">Room 1</text>
+        <text x="490" y="22" text-anchor="end" class="t-sans" font-size="11.5" font-weight="500" fill="#5E5C57">J: 田中</text>
+        <rect x="20" y="30" width="215" height="32" rx="7" fill="#ECF4FF" stroke="#BED6F9" stroke-width="1"/>
+        <rect x="27" y="36" width="34" height="20" rx="4" fill="#0050BC"/>
         <text x="44" y="50" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#FFFFFF">Aff</text>
-        <text x="70" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#1E3A8A">早稲田A</text>
-        <text x="255" y="50" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="500" fill="#63636E">vs</text>
-        <rect x="275" y="30" width="215" height="32" rx="7" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1"/>
-        <rect x="282" y="36" width="34" height="20" rx="4" fill="#C2410C"/>
+        <text x="70" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#00357B">早稲田A</text>
+        <text x="255" y="50" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="500" fill="#5E5C57">vs</text>
+        <rect x="275" y="30" width="215" height="32" rx="7" fill="#FFF2EB" stroke="#FCCBB4" stroke-width="1"/>
+        <rect x="282" y="36" width="34" height="20" rx="4" fill="#A83E00"/>
         <text x="299" y="50" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#FFFFFF">Neg</text>
-        <text x="325" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#7C2D12">慶應A</text>
+        <text x="325" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#6A2900">慶應A</text>
       </g>
-      <line x1="20" y1="75" x2="490" y2="75" stroke="#ECECE7" stroke-width="1"/>
+      <line x1="20" y1="75" x2="490" y2="75" stroke="#EBEAE6" stroke-width="1"/>
     </g>
 
     <!-- Row 2 -->
     <g transform="translate(0, 126)">
       <g class="row-2">
-        <text x="20" y="22" class="t-mono" font-size="11.5" font-weight="600" fill="#63636E">Room 2</text>
-        <text x="490" y="22" text-anchor="end" class="t-sans" font-size="11.5" font-weight="500" fill="#63636E">J: 佐藤</text>
-        <rect x="20" y="30" width="215" height="32" rx="7" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-        <rect x="27" y="36" width="34" height="20" rx="4" fill="#1D4ED8"/>
+        <text x="20" y="22" class="t-mono" font-size="11.5" font-weight="600" fill="#5E5C57">Room 2</text>
+        <text x="490" y="22" text-anchor="end" class="t-sans" font-size="11.5" font-weight="500" fill="#5E5C57">J: 佐藤</text>
+        <rect x="20" y="30" width="215" height="32" rx="7" fill="#ECF4FF" stroke="#BED6F9" stroke-width="1"/>
+        <rect x="27" y="36" width="34" height="20" rx="4" fill="#0050BC"/>
         <text x="44" y="50" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#FFFFFF">Aff</text>
-        <text x="70" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#1E3A8A">慶應B</text>
-        <text x="255" y="50" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="500" fill="#63636E">vs</text>
-        <rect x="275" y="30" width="215" height="32" rx="7" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1"/>
-        <rect x="282" y="36" width="34" height="20" rx="4" fill="#C2410C"/>
+        <text x="70" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#00357B">慶應B</text>
+        <text x="255" y="50" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="500" fill="#5E5C57">vs</text>
+        <rect x="275" y="30" width="215" height="32" rx="7" fill="#FFF2EB" stroke="#FCCBB4" stroke-width="1"/>
+        <rect x="282" y="36" width="34" height="20" rx="4" fill="#A83E00"/>
         <text x="299" y="50" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#FFFFFF">Neg</text>
-        <text x="325" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#7C2D12">東大A</text>
+        <text x="325" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#6A2900">東大A</text>
       </g>
-      <line x1="20" y1="75" x2="490" y2="75" stroke="#ECECE7" stroke-width="1"/>
+      <line x1="20" y1="75" x2="490" y2="75" stroke="#EBEAE6" stroke-width="1"/>
     </g>
 
     <!-- Row 3 -->
     <g transform="translate(0, 202)">
       <g class="row-3">
-        <text x="20" y="22" class="t-mono" font-size="11.5" font-weight="600" fill="#63636E">Room 3</text>
-        <text x="490" y="22" text-anchor="end" class="t-sans" font-size="11.5" font-weight="500" fill="#63636E">J: 高橋</text>
-        <rect x="20" y="30" width="215" height="32" rx="7" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/>
-        <rect x="27" y="36" width="34" height="20" rx="4" fill="#1D4ED8"/>
+        <text x="20" y="22" class="t-mono" font-size="11.5" font-weight="600" fill="#5E5C57">Room 3</text>
+        <text x="490" y="22" text-anchor="end" class="t-sans" font-size="11.5" font-weight="500" fill="#5E5C57">J: 高橋</text>
+        <rect x="20" y="30" width="215" height="32" rx="7" fill="#ECF4FF" stroke="#BED6F9" stroke-width="1"/>
+        <rect x="27" y="36" width="34" height="20" rx="4" fill="#0050BC"/>
         <text x="44" y="50" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#FFFFFF">Aff</text>
-        <text x="70" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#1E3A8A">早稲田B</text>
-        <text x="255" y="50" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="500" fill="#63636E">vs</text>
-        <rect x="275" y="30" width="215" height="32" rx="7" fill="#FFF7ED" stroke="#FED7AA" stroke-width="1"/>
-        <rect x="282" y="36" width="34" height="20" rx="4" fill="#C2410C"/>
+        <text x="70" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#00357B">早稲田B</text>
+        <text x="255" y="50" text-anchor="middle" class="t-sans" font-size="11.5" font-weight="500" fill="#5E5C57">vs</text>
+        <rect x="275" y="30" width="215" height="32" rx="7" fill="#FFF2EB" stroke="#FCCBB4" stroke-width="1"/>
+        <rect x="282" y="36" width="34" height="20" rx="4" fill="#A83E00"/>
         <text x="299" y="50" text-anchor="middle" class="t-sans" font-size="10.5" font-weight="700" fill="#FFFFFF">Neg</text>
-        <text x="325" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#7C2D12">上智A</text>
+        <text x="325" y="51" class="t-sans" font-size="13.5" font-weight="600" fill="#6A2900">上智A</text>
       </g>
     </g>
   </g>
 
   <!-- Feature Pills under Card -->
   <g transform="translate(684, 344)">
-    <rect x="0" y="0" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
-    <text x="55" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3F46">自動最適化</text>
+    <rect x="0" y="0" width="110" height="30" rx="15" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1"/>
+    <text x="55" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3D38">自動最適化</text>
 
-    <rect x="122" y="0" width="96" height="30" rx="15" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
-    <text x="170" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3F46">URL共有</text>
+    <rect x="122" y="0" width="96" height="30" rx="15" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1"/>
+    <text x="170" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3D38">URL共有</text>
 
-    <rect x="230" y="0" width="112" height="30" rx="15" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
-    <text x="286" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3F46">オフラインPWA</text>
+    <rect x="230" y="0" width="112" height="30" rx="15" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1"/>
+    <text x="286" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3D38">オフラインPWA</text>
 
-    <rect x="354" y="0" width="98" height="30" rx="15" fill="#FFFFFF" stroke="#DCDCD6" stroke-width="1"/>
-    <text x="403" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3F46">A4印刷対応</text>
+    <rect x="354" y="0" width="98" height="30" rx="15" fill="#FFFFFF" stroke="#DCDAD5" stroke-width="1"/>
+    <text x="403" y="19.5" text-anchor="middle" class="t-sans" font-size="12" font-weight="600" fill="#3F3D38">A4印刷対応</text>
   </g>
 </svg>
