@@ -1,32 +1,35 @@
 import path from 'node:path';
 import { chromium } from './node_modules/playwright-core/index.mjs';
+import { buildPalettes, buildBrandTokens, OPTION_C_PATHS } from '../scripts/palette.mjs';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
 const outDir = path.join(rootDir, 'web', 'public');
 const chromePath = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
-// Option A: Pairing Matrix "T" (rounded container for favicon)
-const markRoundedSvg = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="100%" height="100%">
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2"/>
-  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
-  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
-  <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
-  <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
-  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
-  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+const { light } = buildPalettes();
+const brand = buildBrandTokens().light;
+
+// Option C: Editorial Swiss Tabula Seal (transparent outer canvas for 32px favicon & OGP lockup)
+const markSealSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%" role="img" aria-label="Tabula">
+  <title>Tabula</title>
+  <path fill="${brand.crown}" d="${OPTION_C_PATHS.crown}"/>
+  <path fill="${brand.aff}" d="${OPTION_C_PATHS.aff}"/>
+  <path fill="${brand.neg}" d="${OPTION_C_PATHS.neg}"/>
 </svg>`;
 
-// Solid full-bleed square version for iOS Apple Touch Icon & PWA icons (no transparent outer corners)
-const markFullBleedSvg = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="100%" height="100%">
-  <rect x="0" y="0" width="64" height="64" fill="#09090B"/>
-  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
-  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
-  <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
-  <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
-  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
-  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+// Opaque Warm Paper (#F7F6F3) full-bleed square tile for iOS Apple Touch Icon & PWA icons.
+// translate(8,8) scale(0.75) frames the r=28 seal at 42/64 (65.625%) inside squircle/circle safe zones
+// while keeping all negative-space "T" straight edges on exact integers (23, 29, 35 in 64x64).
+const markTileSvg = `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%" role="img" aria-label="Tabula">
+  <title>Tabula</title>
+  <rect x="0" y="0" width="64" height="64" fill="${brand.bg}"/>
+  <g transform="translate(8, 8) scale(0.75)">
+    <path fill="${brand.crown}" d="${OPTION_C_PATHS.crown}"/>
+    <path fill="${brand.aff}" d="${OPTION_C_PATHS.aff}"/>
+    <path fill="${brand.neg}" d="${OPTION_C_PATHS.neg}"/>
+  </g>
 </svg>`;
 
 const ogpHtml = `<!doctype html>
@@ -39,9 +42,9 @@ const ogpHtml = `<!doctype html>
     width: 1200px;
     height: 630px;
     overflow: hidden;
-    background: #F7F6F3;
-    color: #13110F;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
+    background: ${light.bg_root};
+    color: ${light.text_main};
+    font-family: "Inter", "IBM Plex Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", sans-serif;
   }
   .canvas {
     position: relative;
@@ -49,15 +52,15 @@ const ogpHtml = `<!doctype html>
     height: 630px;
     background:
       radial-gradient(700px 460px at 82% 45%, rgba(255, 255, 255, 0.72), transparent 72%),
-      linear-gradient(to right, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(17, 17, 19, 0.04) 1px, transparent 1px),
-      #F7F6F3;
+      linear-gradient(to right, rgba(19, 17, 15, 0.038) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(19, 17, 15, 0.038) 1px, transparent 1px),
+      ${light.bg_root};
     background-size: 100% 100%, 60px 60px, 60px 60px, 100% 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 60px 68px;
-    border: 1px solid #E4E4DE;
+    border: 1px solid ${light.border};
   }
   .left {
     width: 540px;
@@ -74,7 +77,6 @@ const ogpHtml = `<!doctype html>
     width: 68px;
     height: 68px;
     flex: 0 0 68px;
-    filter: drop-shadow(0 8px 18px rgba(17, 17, 19, 0.14));
   }
   .brand-text {
     display: flex;
@@ -86,12 +88,12 @@ const ogpHtml = `<!doctype html>
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.05;
-    color: #13110F;
+    color: ${light.text_main};
   }
   .brand-sub {
     font-size: 18px;
     font-weight: 500;
-    color: #4D4A44;
+    color: ${light.text_sec};
     line-height: 1.2;
   }
   .headline {
@@ -99,19 +101,19 @@ const ogpHtml = `<!doctype html>
     font-weight: 700;
     line-height: 1.24;
     letter-spacing: -0.025em;
-    color: #13110F;
+    color: ${light.text_main};
   }
   .subtitle {
     font-size: 21px;
     font-weight: 400;
     line-height: 1.55;
-    color: #4D4A44;
+    color: ${light.text_sec};
     max-width: 500px;
   }
   .url {
     font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
     font-size: 16px;
-    color: #4D4A44;
+    color: ${light.text_sec};
     letter-spacing: 0.01em;
     margin-top: 6px;
   }
@@ -122,19 +124,19 @@ const ogpHtml = `<!doctype html>
     gap: 16px;
   }
   .card {
-    background: #FFFFFF;
-    border: 1px solid #DCDAD5;
+    background: ${light.bg_surface};
+    border: 1px solid ${light.border};
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 16px 40px rgba(17, 17, 19, 0.07);
+    box-shadow: 0 16px 40px rgba(19, 17, 15, 0.07);
   }
   .card-hdr {
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 16px 22px;
-    border-bottom: 1px solid #EBEAE6;
-    background: #FBFAF8;
+    border-bottom: 1px solid ${light.border_divider};
+    background: ${light.bg_pill_subtle};
   }
   .round-title {
     display: flex;
@@ -144,12 +146,12 @@ const ogpHtml = `<!doctype html>
   .round-name {
     font-size: 19px;
     font-weight: 700;
-    color: #13110F;
+    color: ${light.text_main};
     letter-spacing: -0.01em;
   }
   .round-meta {
     font-size: 13px;
-    color: #4D4A44;
+    color: ${light.text_sec};
     font-variant-numeric: tabular-nums;
   }
   .ok-pill {
@@ -158,9 +160,9 @@ const ogpHtml = `<!doctype html>
     gap: 6px;
     padding: 6px 12px;
     border-radius: 8px;
-    background: #E8F9EF;
-    border: 1px solid #A9DEC0;
-    color: #005F3A;
+    background: ${light.ok.bg};
+    border: 1px solid ${light.ok.border};
+    color: ${light.ok.text};
     font-size: 14px;
     font-weight: 600;
     line-height: 1;
@@ -174,7 +176,7 @@ const ogpHtml = `<!doctype html>
     display: flex;
     flex-direction: column;
     gap: 10px;
-    border-bottom: 1px solid #EBEAE6;
+    border-bottom: 1px solid ${light.border_divider};
   }
   .row:last-child {
     border-bottom: 0;
@@ -188,13 +190,13 @@ const ogpHtml = `<!doctype html>
   .match-room {
     font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, monospace;
     font-size: 13px;
-    color: #4D4A44;
+    color: ${light.text_sec};
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .row-judge {
     font-size: 13px;
-    color: #4D4A44;
+    color: ${light.text_sec};
     font-weight: 500;
   }
   .match-teams {
@@ -214,14 +216,14 @@ const ogpHtml = `<!doctype html>
     min-width: 0;
   }
   .chip-aff {
-    background: #ECF4FF;
-    border: 1px solid #BED6F9;
-    color: #00357B;
+    background: ${light.aff.bg};
+    border: 1px solid ${light.aff.border};
+    color: ${light.aff.text};
   }
   .chip-neg {
-    background: #FFF2EB;
-    border: 1px solid #FCCBB4;
-    color: #6A2900;
+    background: ${light.neg.bg};
+    border: 1px solid ${light.neg.border};
+    color: ${light.neg.text};
   }
   .pill {
     display: inline-flex;
@@ -233,14 +235,14 @@ const ogpHtml = `<!doctype html>
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.02em;
-    color: #FFFFFF;
+    color: ${light.aff.tag_fg};
     flex: 0 0 36px;
   }
-  .pill-aff { background: #0050BC; }
-  .pill-neg { background: #A83E00; }
+  .pill-aff { background: ${light.aff.tag_bg}; }
+  .pill-neg { background: ${light.neg.tag_bg}; }
   .vs {
     font-size: 12px;
-    color: #71717A;
+    color: ${light.text_dim};
     font-weight: 600;
     flex: 0 0 auto;
   }
@@ -252,9 +254,9 @@ const ogpHtml = `<!doctype html>
   .mini-tag {
     padding: 7px 13px;
     border-radius: 8px;
-    background: #FFFFFF;
-    border: 1px solid #DCDAD5;
-    color: #3F3D38;
+    background: ${light.bg_surface};
+    border: 1px solid ${light.border};
+    color: ${light.cta_prs};
     font-size: 13px;
     font-weight: 500;
   }
@@ -264,7 +266,7 @@ const ogpHtml = `<!doctype html>
   <div class="canvas">
     <div class="left">
       <div class="brand">
-        <div class="icon-box">${markRoundedSvg}</div>
+        <div class="icon-box">${markSealSvg}</div>
         <div class="brand-text">
           <div class="brand-name">Tabula</div>
           <div class="brand-sub">ディベート対戦表</div>
@@ -341,31 +343,31 @@ const browser = await chromium.launch({
 });
 
 try {
-  // 1. favicon-32.png (transparent outer corners around rounded rect)
+  // 1. favicon-32.png (transparent outer canvas around Option C Swiss circular seal)
   {
     const ctx = await browser.newContext({ viewport: { width: 32, height: 32 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
-    await page.setContent(iconHtml(markRoundedSvg, 32));
+    await page.setContent(iconHtml(markSealSvg, 32));
     await page.screenshot({ path: path.join(outDir, 'favicon-32.png'), omitBackground: true });
     await ctx.close();
     console.log('wrote web/public/favicon-32.png');
   }
 
-  // 2. apple-touch-icon.png (180x180 solid full-bleed #09090B)
+  // 2. apple-touch-icon.png (180x180 opaque Warm Paper #F7F6F3 + Option C seal)
   {
     const ctx = await browser.newContext({ viewport: { width: 180, height: 180 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
-    await page.setContent(iconHtml(markFullBleedSvg, 180));
+    await page.setContent(iconHtml(markTileSvg, 180));
     await page.screenshot({ path: path.join(outDir, 'apple-touch-icon.png'), omitBackground: false });
     await ctx.close();
     console.log('wrote web/public/apple-touch-icon.png');
   }
 
-  // 3. icon-192.png & icon-512.png (solid full-bleed #09090B)
+  // 3. icon-192.png & icon-512.png (opaque Warm Paper #F7F6F3 + Option C seal)
   for (const size of [192, 512]) {
     const ctx = await browser.newContext({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
-    await page.setContent(iconHtml(markFullBleedSvg, size));
+    await page.setContent(iconHtml(markTileSvg, size));
     await page.screenshot({ path: path.join(outDir, `icon-${size}.png`), omitBackground: false });
     await ctx.close();
     console.log(`wrote web/public/icon-${size}.png`);

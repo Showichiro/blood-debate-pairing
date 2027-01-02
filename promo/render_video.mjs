@@ -27,16 +27,13 @@ const imgs = {
   v04: loadDataUri('v3_04_viewer_own.png'),
 };
 
-// Option A Pairing Matrix "T" brand icon
+// Option C Editorial Swiss Tabula Seal brand icon (OKLCH Warm Paper Light tokens)
 const brandIconSvg = `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" width="96" height="96">
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2"/>
-  <rect x="13" y="14" width="38" height="8" rx="2.5" fill="#F3F1ED"/>
-  <rect x="28" y="21" width="8" height="29" rx="2.5" fill="#F3F1ED"/>
-  <rect x="13" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
-  <rect x="41" y="27" width="10" height="9" rx="2" fill="#4D4A44"/>
-  <rect x="13" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
-  <rect x="41" y="40" width="10" height="9" rx="2" fill="#3F3D38"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="96" height="96" role="img" aria-label="Tabula">
+  <title>Tabula</title>
+  <path fill="#13110F" d="M6.7 20 A28 28 0 0 1 57.3 20 Z"/>
+  <path fill="#0050BC" d="M4.29 28 H28 V59.71 A28 28 0 0 1 4.29 28 Z"/>
+  <path fill="#A83E00" d="M36 28 H59.71 A28 28 0 0 1 36 59.71 Z"/>
 </svg>`;
 
 // Exact measured Warm Paper Light crop geometry in 390x844 CSS coordinates (1-row header decluttered UI):
@@ -345,7 +342,6 @@ const html = `<!doctype html>
   }
   #endcard .logo {
     margin-bottom: 28px;
-    filter: drop-shadow(0 12px 24px rgba(17,17,19,0.14));
   }
   #endcard .brand {
     font-size: 112px;
@@ -364,7 +360,7 @@ const html = `<!doctype html>
   #endcard .tagline {
     font-size: 42px;
     font-weight: 600;
-    color: #18181B;
+    color: #13110F;
     margin-top: 52px;
     letter-spacing: -0.01em;
   }

@@ -1,34 +1,38 @@
 # Tabula Design System (Unified HIG Specification)
 
-Concise project reference for **blood-debate-pairing (Tabula)**, aligned to the unified Apple HIG-backbone design system across both the Blood Wasm canvas UI (`view_web.blood`) and the HTML/CSS shell & modals (`build-web.ps1` -> `docs/index.html`, `docs/render.js`, `docs/host.js`).
+Concise project reference for **blood-debate-pairing (Tabula)**, aligned to the unified Apple HIG-backbone design system across the Blood Wasm canvas UI (`blood/theme.blood`), the HTML/CSS shell & modals (`web/styles.css`, `build-web.ps1` -> `docs/`), and all brand assets (`scripts/palette.mjs`).
 
 ---
 
-## 1. Palette (Calm Minimal Monochrome + WCAG AA)
+## 1. OKLCH Palette & Brand Identity (Single Source of Truth)
 
-Preserve the calm Notion/Linear minimal monochrome palette. Avoid blue-slate/indigo AI accents. Use high-contrast white (`#F4F4F5`) as the **single primary action accent** per screen.
+`scripts/palette.mjs` (`node scripts/palette.mjs --check`) is the single source of truth for all colors, verified against `blood/theme.blood` and brand SVGs with zero drift. All neutrals share a single warm-stone OKLCH hue (`H_WARM = 85`), paired with perceptually balanced semantic hues for Affirmative (`H_AFF = 258` Cobalt Blue) and Negative (`H_NEG = 46` Terracotta).
 
-| Token | Hex | Blood (`view_web.blood`) | Contrast / Usage |
+| Token | Light ("Warm Paper") | Dark ("Warm Obsidian") | Usage / WCAG 2.1 Contrast |
 | :--- | :--- | :--- | :--- |
-| `--bg-page` | `#09090B` | HTML page | Page canvas |
-| `--bg-root` | `#0E0E10` | `c_bg_root()` | App surface background |
-| `--bg-rail` | `#111114` | `c_bg_rail()` | Tab rail, section headers, modals |
-| `--bg-surface` | `#141417` | `c_bg_surface()` | Cards |
-| `--bg-btn` | `#18181D` | `c_bg_btn_quiet()` | Quiet / secondary buttons, toast |
-| `--bg-hover` | `#202027` | `c_bg_hover()` | Hover state |
-| `--bg-active` | `#262630` | `c_bg_active()` | Active toggle / selected row |
-| `--border-subtle` | `#2C2C34` | `c_border()` | Decorative dividers & card hairlines |
-| `--border-control` | `#62626E` | `c_border_control()` | Interactive control borders (`>= 3:1` vs `#141417`) |
-| `--border-active` | `#8A8A98` | `c_border_active()` | Active control borders (`>= 5:1`) |
-| `--text-main` | `#F4F4F5` | `c_text_main()` | Primary text (`16.6:1`) |
-| `--text-sec` | `#B4B4BE` | `c_text_sec()` | Secondary text (`9.2:1`) |
-| `--text-muted` | `#9A9AA6` | `c_text_muted()` | Muted labels (`6.8:1`) |
-| `c_text_dim` | `#8E8E9A` | `c_text_dim()` | Disabled / inactive text (`5.7:1`) |
-| `c_text_subtle` | `#858592` | `c_text_subtle()` | Subtle separators (`5.0:1`) |
-| `--cta-bg` / `--cta-fg` | `#F4F4F5` / `#09090B` | `c_cta_bg()` / `c_cta_fg()` | Primary CTA (`18.2:1`) |
-| OK (Semantic) | `#6EE7B7` / `#0F1F18` / `#347A5B` | `c_ok_*()` | `✓` prefix required (`11.7:1` text, `3.2:1` border) |
-| Warn (Semantic) | `#FBBF24` / `#1F1A10` / `#8C6820` | `c_warn_*()` | `⚠` prefix required (`10.0:1` text, `3.3:1` border) |
-| Danger (Semantic) | `#F87171` / `#221315` / `#9E3E44` | `c_danger_*()` | `✕` prefix required (`5.7:1` text, `3.1:1` border) |
+| `bg_root` / `--bg-page` | `#F7F6F3` | `#0C0B08` | App & page canvas |
+| `bg_surface` | `#FFFFFF` | `#191714` | Cards & table rows |
+| `bg_rail` | `#EDECE8` | `#201F1B` | Segmented tab rail, modals, quiet controls |
+| `border` / `border_control` | `#DCDAD5` / `#D3D0CB` | `#3B3934` / `#595650` | Card hairlines & interactive control borders |
+| `text_main` | `#13110F` | `#F8F7F4` | Primary ink (`18.8:1` light / `16.7:1` dark, AAA) |
+| `text_sec` | `#4D4A44` | `#C0BDB8` | Secondary labels (`8.8:1` light / `9.6:1` dark, AAA) |
+| `text_muted` / `text_dim` | `#504D47` / `#5E5C57` | `#ACA9A3` / `#9F9C97` | Metadata & muted captions (`>= 4.5:1`, AA) |
+| `cta_bg` / `cta_fg` | `#13110F` / `#FFFFFF` | `#F8F7F4` / `#0B0A07` | Single primary action accent per screen (`> 18:1`, AAA) |
+| `aff` (Semantic Side) | `#0050BC` tag / `#ECF4FF` bg / `#00357B` text | `#085DC7` tag / `#152236` bg / `#D9E9FF` text | Affirmative (left column / badge, `>= 4.5:1` AA) |
+| `neg` (Semantic Side) | `#A83E00` tag / `#FFF2EB` bg / `#6A2900` text | `#AD4300` tag / `#321A0E` bg / `#FFE3D6` text | Negative (right column / badge, `>= 4.5:1` AA) |
+| `ok` / `warn` / `danger` | `#005F3A` / `#714200` / `#951D28` | `#8BEAB9` / `#FFD589` / `#FFB1AD` | Paired with `✓` / `⚠` / `✕` icons (`>= 4.5:1` AA) |
+
+### Brand Mark — Option C (Editorial Swiss *Tabula* Seal)
+
+- **Concept & Geometry:** Analytic circle (`r = 28` centered at `(32, 32)` on an integer `viewBox="0 0 64 64"`) carved in a `1:2` harmonic ratio by a negative-space **"T"**:
+  - Top crown (`y = 4..20`): `M6.7 20 A28 28 0 0 1 57.3 20 Z`
+  - Left Aff quadrant (`x = 4.29..28, y = 28..59.71`): `M4.29 28 H28 V59.71 A28 28 0 0 1 4.29 28 Z`
+  - Right Neg quadrant (`x = 36..59.71, y = 28..59.71`): `M36 28 H59.71 A28 28 0 0 1 36 59.71 Z`
+- **16px Pixel-Grid Alignment:** Every straight edge (`20, 28, 36`, outer tangent `4..60`) is an exact multiple of `4` (`4u = 1.0px @ 16px`, `8u` channel = exact `2.0px @ 16px`) for zero subpixel blur.
+- **Seal Color Variants (`buildBrandTokens()` in `scripts/palette.mjs`):**
+  - **Light / Print / App Tile (`#F7F6F3` Warm Paper):** Crown `#13110F` (`17.43:1`), Aff `#0050BC` (`6.76:1`), Neg `#A83E00` (`5.79:1`).
+  - **Dark Browser Tab & Hero (`#0C0B08` / `#202124`):** Crown `#F8F7F4` (`18.37:1` / `15.03:1`), Aff `#5898F6` (`6.78:1` / `5.55:1`), Neg `#E97D46` (`7.02:1` / `5.74:1`).
+- **Synchronized Sources:** `web/public/favicon.svg` (`prefers-color-scheme: dark` auto-switch), `promo/gen_brand_assets.mjs` (`favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `ogp.png`), `blood/export_svg.blood`, `assets/readme/hero-{light,dark}.svg`, and `promo/render_video.mjs`. Never introduce unbaked dark rounded-rect containers (`#09090B` / `#27272A`).
 
 ---
 
@@ -70,8 +74,8 @@ All `margin`, `padding`, and `gap` values MUST come from this single 4px scale. 
 
 ## 4. Typography & Readability
 
-- **Sans stack:** `-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif`
-- **Mono / Tabular stack:** `ui-monospace, "SF Mono", "Menlo", "Cascadia Mono", monospace` (`FACE_TABULAR_MONO` in Blood canvas; `font-variant-numeric: tabular-nums` in HTML/CSS on all counts, rounds, scores, and previews).
+- **Sans stack:** `"Inter", "IBM Plex Sans JP", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif`
+- **Mono / Tabular stack:** `ui-monospace, "SF Mono", "Menlo", "Cascadia Mono", "IBM Plex Sans JP", monospace` (`FACE_TABULAR_MONO` in Blood canvas; `font-variant-numeric: tabular-nums` in HTML/CSS on all counts, rounds, scores, and previews).
 - **Scale (Productive UI):**
   - `TEXT_TITLE_1`: `24px` (`1.5rem`, 600) — desktop brand / page title
   - `TEXT_TITLE_2`: `20px` (`1.25rem`, 600) — compact brand / modal titles
@@ -86,7 +90,7 @@ All `margin`, `padding`, and `gap` values MUST come from this single 4px scale. 
 ## 5. Accessibility & Usability (Apple HIG Backbone)
 
 - **Hit targets:** `>= 44×44px` (`HIT_COMPACT = 44.0`) on Compact (`< 600px`); `>= 36px` (`HIT_DESKTOP = 36.0`) on Medium+ (`>= 600px`).
-- **Focus rings:** Visible `2px solid #F4F4F5` with `2px` offset on `:focus-visible` across all canvas a11y mirror controls and HTML modal controls; `Escape` closes modals.
+- **Focus rings:** Visible `2px solid var(--focus-ring)` (`#13110F` light / `#F8F7F4` dark) with `2px` offset on `:focus-visible` across all canvas a11y mirror controls and HTML modal controls; `Escape` closes modals.
 - **Non-color-only state:** Always pair status/selection colors with symbols and labels (`✓`, `⚠`, `✕`, `aria-pressed`).
 - **Reduced motion:** Respects `prefers-reduced-motion: reduce` in Blood `openWindow`, HTML CSS transitions/animations, and touch scroll momentum.
 - **200% zoom resilience:** `rem` typography, no rigid `height` clipping on modals/buttons, pinch-zoom enabled.
@@ -95,10 +99,11 @@ All `margin`, `padding`, and `gap` values MUST come from this single 4px scale. 
 
 ## 6. Review Checklist (Run After UI Changes)
 
+- [ ] `node scripts/palette.mjs --check` passes (0 WCAG AA/AAA failures, 0 `blood/theme.blood` or Option C brand drift)
 - [ ] No non-4px `margin` / `padding` / `gap` values (only `0`, `2px` optical-only, `4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80`)
 - [ ] Proximity law holds: inner gap <= card pad <= inter-card gap <= section gap
 - [ ] Only M3 Window Size Class breakpoints (`<600`, `600–839`, `840–1199`, `1200–1599`, `>=1600`)
 - [ ] No text `< 12px`; body `>= 14px`; mobile inputs `>= 16px`; `tabular-nums` / `FACE_TABULAR_MONO` on numbers
-- [ ] Mobile (`390×844`) interactive controls `>= 44×44px`; desktop `>= 32px`
+- [ ] Mobile (`390×844`) interactive controls `>= 44×44px`; desktop `>= 36px`
 - [ ] Contrast `>= 4.5:1` text & `>= 3:1` interactive borders; `:focus-visible >= 2px`; non-color state icons; `prefers-reduced-motion`; 200% zoom safe
-- [ ] Calm monochrome hierarchy with single primary accent (`#F4F4F5`) and `4/8/12px` radii
+- [ ] Warm Paper / Warm Obsidian OKLCH hierarchy with single primary CTA (`#13110F` / `#F8F7F4`) and `4/8/12px` radii

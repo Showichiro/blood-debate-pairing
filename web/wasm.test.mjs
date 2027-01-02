@@ -167,6 +167,8 @@ test('export_schedule_svg and export_schedule_svg_round emit valid UTF-8 SVG pos
   assert.match(svgAll, /Round 2/)
   assert.match(svgAll, /#0050BC/)
   assert.match(svgAll, /#A83E00/)
+  assert.match(svgAll, /M6\.7 20 A28 28 0 0 1 57\.3 20 Z/)
+  assert.doesNotMatch(svgAll, /#09090B/)
 
   const svgR1 = readStr(e.export_schedule_svg_round, 1)
   assert.match(svgR1, /Round 1/)

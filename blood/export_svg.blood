@@ -26,6 +26,17 @@ fn write_svg_rect(
     w.end_element()?
 }
 
+fn write_svg_path(
+    mut w: xml.Writer,
+    fill: str,
+    d: str,
+) fails { xml.Writer.Error } {
+    w.begin_element("path")?
+    w.attr("fill", fill)?
+    w.attr("d", d)?
+    w.end_element()?
+}
+
 fn write_svg_line(
     mut w: xml.Writer,
     x1: str,
@@ -76,16 +87,12 @@ fn write_svg_header(
     w.element("g", { mut w =>
         w.attr("data-print-part", "header")?
         w.attr("data-h", "136")?
-        // Option A Pairing Matrix "T" brand mark (scaled cleanly at 48, 44 -> 56x56)
+        // Option C Editorial Swiss Tabula Seal brand mark (scaled cleanly at 48, 44 -> 56x56)
         w.element("g", { mut w =>
             w.attr("transform", "translate(48,44) scale(0.875)")?
-            write_svg_rect(mut w, "1", "1", "62", "62", "14", "#09090B", "#27272A", "2")?
-            write_svg_rect(mut w, "13", "14", "38", "8", "2.5", "#F4F4F5")?
-            write_svg_rect(mut w, "28", "21", "8", "29", "2.5", "#F4F4F5")?
-            write_svg_rect(mut w, "13", "27", "10", "9", "2", "#52525B")?
-            write_svg_rect(mut w, "41", "27", "10", "9", "2", "#52525B")?
-            write_svg_rect(mut w, "13", "40", "10", "9", "2", "#3F3F46")?
-            write_svg_rect(mut w, "41", "40", "10", "9", "2", "#3F3F46")?
+            write_svg_path(mut w, "#13110F", "M6.7 20 A28 28 0 0 1 57.3 20 Z")?
+            write_svg_path(mut w, "#0050BC", "M4.29 28 H28 V59.71 A28 28 0 0 1 4.29 28 Z")?
+            write_svg_path(mut w, "#A83E00", "M36 28 H59.71 A28 28 0 0 1 36 59.71 Z")?
         })?
         // Title & metadata
         write_svg_text(mut w, "122", "72", "t-sans", "30", "700", "#13110F", "Tabula — ディベート対戦表")?

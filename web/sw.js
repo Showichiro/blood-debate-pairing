@@ -1,5 +1,5 @@
 // Tabula — Offline-first versioned Service Worker (stamped by build-web.ps1)
-const CACHE_NAME = 'tabula-__ASSET_VER__'
+const CACHE_NAME = 'tabula-v5-__ASSET_VER__'
 
 const PRECACHE_URLS = [
   './',
@@ -17,12 +17,12 @@ const PRECACHE_URLS = [
   './trap.js',
   './ui.wgsl',
   './surface.wasm?v=__ASSET_VER__',
-  './favicon.svg',
-  './favicon-32.png',
-  './apple-touch-icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './manifest.webmanifest',
+  './favicon.svg?v=5',
+  './favicon-32.png?v=5',
+  './apple-touch-icon.png?v=5',
+  './icon-192.png?v=5',
+  './icon-512.png?v=5',
+  './manifest.webmanifest?v=5',
 ]
 
 self.addEventListener('install', (event) => {

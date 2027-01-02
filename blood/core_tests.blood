@@ -306,6 +306,8 @@ test "format_schedule_svg emits strictly valid XML 1.0 poster SVG verified by pk
     assert has_team0 && has_team1 && has_judge0
     assert std.text.contains(full, "Team A &amp; B &lt;1&gt;")
     assert !std.text.contains(full, "Team A & B <1>")
+    assert std.text.contains(full, "M6.7 20 A28 28 0 0 1 57.3 20 Z")
+    assert !std.text.contains(full, "#09090B")
 
     let has_hdr = false
     let has_rnd = false

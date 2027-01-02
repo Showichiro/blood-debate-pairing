@@ -199,6 +199,46 @@ export function buildPalettes() {
   return { light, dark };
 }
 
+// Canonical Option C (Editorial Swiss Tabula Seal) geometry on a 64x64 integer canvas (r=28 at (32,32); 4u=1px @ 16px)
+export const OPTION_C_PATHS = Object.freeze({
+  crown: 'M6.7 20 A28 28 0 0 1 57.3 20 Z',
+  aff: 'M4.29 28 H28 V59.71 A28 28 0 0 1 4.29 28 Z',
+  neg: 'M36 28 H59.71 A28 28 0 0 1 36 59.71 Z',
+});
+
+export function buildBrandTokens() {
+  const { light, dark } = buildPalettes();
+  return {
+    light: {
+      bg: light.bg_root,                 // #F7F6F3 Warm Paper
+      crown: light.text_main,            // #13110F Warm Ink (17.43:1 on #F7F6F3)
+      aff: light.aff.tag_bg,             // #0050BC Aff Cobalt (6.76:1 on #F7F6F3)
+      neg: light.neg.tag_bg,             // #A83E00 Neg Terracotta (5.79:1 on #F7F6F3)
+    },
+    dark: {
+      bg: dark.bg_root,                  // #0C0B08 Warm Obsidian
+      tab_bg: '#202124',                 // Browser dark tab surface reference
+      crown: dark.text_main,             // #F8F7F4 Warm Ivory (18.37:1 on #0C0B08, 15.03:1 on #202124)
+      aff: okHex(0.680, 0.155, H_AFF),   // #5898F6 High-contrast Aff Cobalt (6.78:1 on #0C0B08, 5.55:1 on #202124)
+      neg: okHex(0.700, 0.150, H_NEG),   // #E97D46 High-contrast Neg Terracotta (7.02:1 on #0C0B08, 5.74:1 on #202124)
+    },
+  };
+}
+
+function brandContrastChecks(brand) {
+  return [
+    ['brand.light.crown / Warm Paper', brand.light.crown, brand.light.bg, 7.0],
+    ['brand.light.aff / Warm Paper', brand.light.aff, brand.light.bg, 4.5],
+    ['brand.light.neg / Warm Paper', brand.light.neg, brand.light.bg, 4.5],
+    ['brand.dark.crown / Warm Obsidian', brand.dark.crown, brand.dark.bg, 7.0],
+    ['brand.dark.aff / Warm Obsidian', brand.dark.aff, brand.dark.bg, 4.5],
+    ['brand.dark.neg / Warm Obsidian', brand.dark.neg, brand.dark.bg, 4.5],
+    ['brand.dark.crown / Dark Browser Tab', brand.dark.crown, brand.dark.tab_bg, 7.0],
+    ['brand.dark.aff / Dark Browser Tab', brand.dark.aff, brand.dark.tab_bg, 4.5],
+    ['brand.dark.neg / Dark Browser Tab', brand.dark.neg, brand.dark.tab_bg, 4.5],
+  ];
+}
+
 function contrastChecks(name, p) {
   return [
     [`${name}.text_main / bg_surface`, p.text_main, p.bg_surface, 7.0],
@@ -270,54 +310,91 @@ function diffTokens(label, expected, actual, out) {
   }
 }
 
-const args = process.argv.slice(2);
-const palettes = buildPalettes();
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const args = process.argv.slice(2);
+  const palettes = buildPalettes();
 
-if (args.includes('--json')) {
-  console.log(JSON.stringify(palettes, null, 2));
-  process.exit(0);
-}
+  if (args.includes('--json')) {
+    console.log(JSON.stringify(palettes, null, 2));
+    process.exit(0);
+  }
 
-if (args.includes('--check')) {
-  const checks = [
-    ...contrastChecks('light', palettes.light),
-    ...contrastChecks('dark', palettes.dark),
-  ];
-  const failures = [];
-  for (const [label, fg, bg, minRatio] of checks) {
-    const ratio = cr(fg, bg);
-    const pass = ratio >= minRatio;
-    const tag = minRatio >= 7.0 ? 'AAA' : 'AA';
-    if (!pass) {
-      failures.push(`FAIL [${tag}] ${label}: ${fg} on ${bg} = ${ratio.toFixed(2)}:1 (need >= ${minRatio.toFixed(1)}:1)`);
+  if (args.includes('--check')) {
+    const brand = buildBrandTokens();
+    const checks = [
+      ...contrastChecks('light', palettes.light),
+      ...contrastChecks('dark', palettes.dark),
+      ...brandContrastChecks(brand),
+    ];
+    const failures = [];
+    for (const [label, fg, bg, minRatio] of checks) {
+      const ratio = cr(fg, bg);
+      const pass = ratio >= minRatio;
+      const tag = minRatio >= 7.0 ? 'AAA' : 'AA';
+      if (!pass) {
+        failures.push(`FAIL [${tag}] ${label}: ${fg} on ${bg} = ${ratio.toFixed(2)}:1 (need >= ${minRatio.toFixed(1)}:1)`);
+      }
     }
+
+    // Verify zero drift against blood/theme.blood
+    const themeSrc = fs.readFileSync(path.join(ROOT, 'blood/theme.blood'), 'utf8');
+    const darkActual = parseThemeBlock(themeSrc, 'if is_dark {', '    Palette {');
+    const lightActual = parseThemeBlock(themeSrc, '    Palette {', 'fn make_ctx(');
+    const drift = [];
+    diffTokens('dark', palettes.dark, darkActual, drift);
+    diffTokens('light', palettes.light, lightActual, drift);
+
+    // Verify zero brand color/geometry drift across all 6 brand mark sources
+    for (const relPath of [
+      'web/public/favicon.svg',
+      'blood/export_svg.blood',
+      'assets/readme/hero-light.svg',
+      'assets/readme/hero-dark.svg',
+      'promo/render_video.mjs',
+    ]) {
+      const src = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+      for (const [part, d] of Object.entries(OPTION_C_PATHS)) {
+        if (!src.includes(d)) {
+          drift.push(`${relPath} missing Option C ${part} path (${d})`);
+        }
+      }
+      if (/#09090B|#27272A/i.test(src)) {
+        drift.push(`${relPath} retains legacy cool-zinc token (#09090B / #27272A)`);
+      }
+    }
+    const faviconSrc = fs.readFileSync(path.join(ROOT, 'web/public/favicon.svg'), 'utf8');
+    for (const [label, hex] of [
+      ['brand.light.crown', brand.light.crown],
+      ['brand.light.aff', brand.light.aff],
+      ['brand.light.neg', brand.light.neg],
+      ['brand.dark.crown', brand.dark.crown],
+      ['brand.dark.aff', brand.dark.aff],
+      ['brand.dark.neg', brand.dark.neg],
+    ]) {
+      if (!faviconSrc.toUpperCase().includes(hex)) {
+        drift.push(`favicon.svg missing ${label} token ${hex}`);
+      }
+    }
+
+    if (failures.length > 0 || drift.length > 0) {
+      for (const f of failures) console.error(f);
+      for (const d of drift) console.error(`DRIFT ${d}`);
+      process.exit(1);
+    }
+
+    const darkAffTag = cr(palettes.dark.aff.tag_fg, palettes.dark.aff.tag_bg).toFixed(2);
+    const darkNegTag = cr(palettes.dark.neg.tag_fg, palettes.dark.neg.tag_bg).toFixed(2);
+    const lightMain = cr(palettes.light.text_main, palettes.light.bg_surface).toFixed(2);
+    const lightSec = cr(palettes.light.text_sec, palettes.light.bg_surface).toFixed(2);
+    const darkMain = cr(palettes.dark.text_main, palettes.dark.bg_surface).toFixed(2);
+    const darkSec = cr(palettes.dark.text_sec, palettes.dark.bg_surface).toFixed(2);
+    console.log(
+      `OK: ${checks.length}/${checks.length} WCAG 2.1 AA/AAA checks passed, 0 drift vs blood/theme.blood & brand SVGs ` +
+      `(light main=${lightMain}:1 sec=${lightSec}:1; dark main=${darkMain}:1 sec=${darkSec}:1 aff.tag=${darkAffTag}:1 neg.tag=${darkNegTag}:1)`
+    );
+    process.exit(0);
   }
 
-  // Verify zero drift against blood/theme.blood
-  const themeSrc = fs.readFileSync(path.join(ROOT, 'blood/theme.blood'), 'utf8');
-  const darkActual = parseThemeBlock(themeSrc, 'if is_dark {', '    Palette {');
-  const lightActual = parseThemeBlock(themeSrc, '    Palette {', 'fn make_ctx(');
-  const drift = [];
-  diffTokens('dark', palettes.dark, darkActual, drift);
-  diffTokens('light', palettes.light, lightActual, drift);
-
-  if (failures.length > 0 || drift.length > 0) {
-    for (const f of failures) console.error(f);
-    for (const d of drift) console.error(`DRIFT ${d}`);
-    process.exit(1);
-  }
-
-  const darkAffTag = cr(palettes.dark.aff.tag_fg, palettes.dark.aff.tag_bg).toFixed(2);
-  const darkNegTag = cr(palettes.dark.neg.tag_fg, palettes.dark.neg.tag_bg).toFixed(2);
-  const lightMain = cr(palettes.light.text_main, palettes.light.bg_surface).toFixed(2);
-  const lightSec = cr(palettes.light.text_sec, palettes.light.bg_surface).toFixed(2);
-  const darkMain = cr(palettes.dark.text_main, palettes.dark.bg_surface).toFixed(2);
-  const darkSec = cr(palettes.dark.text_sec, palettes.dark.bg_surface).toFixed(2);
-  console.log(
-    `OK: ${checks.length}/${checks.length} WCAG 2.1 AA/AAA checks passed, 0 drift vs blood/theme.blood ` +
-    `(light main=${lightMain}:1 sec=${lightSec}:1; dark main=${darkMain}:1 sec=${darkSec}:1 aff.tag=${darkAffTag}:1 neg.tag=${darkNegTag}:1)`
-  );
-  process.exit(0);
+  console.log(JSON.stringify(palettes, null, 2));
 }
-
-console.log(JSON.stringify(palettes, null, 2));
